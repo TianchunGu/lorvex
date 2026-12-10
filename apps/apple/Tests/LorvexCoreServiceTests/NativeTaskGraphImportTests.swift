@@ -15,11 +15,6 @@ final class NativeTaskGraphImportTests: XCTestCase {
   private static let recurrence = "{\"FREQ\":\"DAILY\",\"INTERVAL\":1}"
   private static let listID = "11111111-1111-4111-8111-111111111111"
   private static let tagID = "22222222-2222-4222-8222-222222222222"
-  /// What the import summary tells the person about a backup that fails the
-  /// whole-backup preflight; the specific finding is in the error's diagnostic.
-  private static let damagedBackupMessage =
-    "This backup is damaged and can’t be imported. Export it again on the device it came from, then try again."
-
   private func makeService() throws -> SwiftLorvexCoreService {
     let schemaURL = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()
@@ -724,7 +719,10 @@ final class NativeTaskGraphImportTests: XCTestCase {
       plan: LorvexDataImporter.plan(for: payload), payload: payload, using: service)
 
     XCTAssertEqual(summary.totalImported, 0)
-    XCTAssertEqual(summary.rejection?.localizedDescription, Self.damagedBackupMessage)
+    guard case .inconsistentTaskRepresentations(let detail)? = summary.rejection else {
+      return XCTFail("Expected inconsistent task representations, got \(String(describing: summary.rejection))")
+    }
+    XCTAssertTrue(detail.contains("identity sets differ"), detail)
     assertPreflightRejects(payload, finding: "identity sets differ")
     let counts = try service.read { db -> (Int, Int, Int) in
       (
@@ -752,7 +750,10 @@ final class NativeTaskGraphImportTests: XCTestCase {
       plan: LorvexDataImporter.plan(for: payload), payload: payload, using: service)
 
     XCTAssertEqual(summary.totalImported, 0)
-    XCTAssertEqual(summary.rejection?.localizedDescription, Self.damagedBackupMessage)
+    guard case .inconsistentTaskRepresentations(let detail)? = summary.rejection else {
+      return XCTFail("Expected inconsistent task representations, got \(String(describing: summary.rejection))")
+    }
+    XCTAssertTrue(detail.contains("different overlapping semantic content"), detail)
     assertPreflightRejects(payload, finding: "contradictory task representations")
     XCTAssertEqual(
       try service.read { db in
@@ -780,7 +781,10 @@ final class NativeTaskGraphImportTests: XCTestCase {
       plan: LorvexDataImporter.plan(for: payload), payload: payload, using: service)
 
     XCTAssertEqual(summary.totalImported, 0)
-    XCTAssertEqual(summary.rejection?.localizedDescription, Self.damagedBackupMessage)
+    guard case .invalidNativeTaskGraph(let detail)? = summary.rejection else {
+      return XCTFail("Expected an invalid native task graph, got \(String(describing: summary.rejection))")
+    }
+    XCTAssertTrue(detail.contains("a task cannot depend on itself"), detail)
     assertPreflightRejects(payload, finding: "invalid native task graph")
     XCTAssertEqual(
       try service.read { db in
