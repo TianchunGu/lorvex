@@ -19,6 +19,32 @@
 `main` 继续作为默认分支，日常工作区停留在 `main`，功能开发使用独立工作区。
 不要重新引入一个长期存在的个人集成分支来代替 `main`。
 
+## Issue 先行与多 Agent 协作分工
+
+统一入口是根目录 [AGENTS.md](../../AGENTS.md)，用于分流工具身份；仓库硬规则和
+Apple 应用操作规范仍以 `CLAUDE.md`、`apps/apple/CLAUDE.md` 为准，保持两份文件原文，
+不将它们改成重定向，也不在入口中复制正文。
+
+1. **问题定位与方案对齐（Antigravity）**：只读排查代码，与用户对齐需求、技术方案及验收边界，
+   按 [codex-issue Skill](../../.agents/skills/codex-issue/SKILL.md) 在 `TianchunGu/lorvex`
+   创建结构化 Issue，并可参与 PR 审查。未经用户当场明确指示，禁止修改工作区代码，
+   尤其不得在日常 `main` 工作区直接写入；即使获明确编码授权，也必须先创建
+   `codex/<功能名>` 分支及独立 worktree。
+2. **独立分支实现与验证（Codex）**：基于 Issue 或用户直接给出的明确实现指令，
+   拉取并快进个人 `main`，创建 `codex/<功能名>` 分支与独立 worktree，按下节完成实现、
+   测试及适用门禁；UI 改动完成受影响平台的无头截图 QA。向 `TianchunGu/lorvex:main`
+   创建关联 Issue 的 Draft PR（如有 Issue，正文写 `Closes #编号`），附验证证据与待人工验收项。
+   不在日常 `main` 工作区直接开发，也不因形式要求为明确的直接指令另建 Issue。
+3. **Review 与合入**：检查方案、最终差异和验证证据，完成必要人工验收；获得用户确认后，
+   个人功能／修复以 Squash and merge 合入 `main`，按下节清理已合并分支与工作区。
+   上游同步 PR 仍使用 Merge commit。建单、提 PR 不自动授权合并、发布或向上游贡献。
+
+开始前先核对工作区；若其他 Agent 留有未提交改动，保留现场，不 reset、stash 或提交他人的文件，
+也不切走其分支。独立实现工作可从最新 `origin/main` 创建 worktree；日常 `main` 的快进等现场
+干净后再做，不用清理并发改动来满足“干净”的形式要求。验证按改动类型选取：Swift 改动运行
+`apps/apple/script/verify_swift.sh`（核心改动另加 `--core`）；推送前运行
+`apps/apple/script/verify_static_gates.sh`；纯文档改动核对内容与静态门禁，不启动应用或截图流程。
+
 ## 个人修改
 
 1. 拉取 `origin`，让本地 `main` 快进至 `origin/main`。
@@ -95,6 +121,7 @@ git merge --no-ff upstream-sync
 ## 后续向上游贡献
 
 向上游贡献是独立决定，不随 fork 内部合并自动发生。获得明确指示后，
-从最新 `upstream-sync` 创建只包含目标功能的贡献分支，排除 fork 专属流程文档和
-其他个人修改，验证后再向 `boyugou/lorvex:main` 创建 Draft PR。
+从最新 `upstream-sync` 创建只包含目标功能的贡献分支，排除 fork 专属的
+`docs/development/FORK_WORKFLOW.md`、根目录 `AGENTS.md` 与整个 `.agents/` 目录，
+以及其他个人修改，验证后再向 `boyugou/lorvex:main` 创建 Draft PR。
 现有上游 PR #16 继续保留原有关系。
