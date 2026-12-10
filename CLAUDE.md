@@ -1,5 +1,13 @@
 # CLAUDE.md — Lorvex
 
+## Fork workflow
+
+In `TianchunGu/lorvex`, `main` is the personal stable branch. Target all personal
+feature and fix PRs at this fork's `main`, using merge commits. `upstream-sync`
+mirrors `boyugou/lorvex:main` without personal commits. A new upstream PR needs
+the owner's explicit decision after personal use. Follow
+[`docs/development/FORK_WORKFLOW.md`](docs/development/FORK_WORKFLOW.md).
+
 This repo holds the Apple-native Lorvex app and the schema, CloudKit, and
 behavior-contract artifacts it owns. Read this first, then `apps/apple/CLAUDE.md`,
 the app's operating manual.
