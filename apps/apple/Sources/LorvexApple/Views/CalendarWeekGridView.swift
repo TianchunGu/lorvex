@@ -66,6 +66,8 @@ struct CalendarWeekGridView: View {
   /// grid will actually draw it at (which would desync the end-edge handle).
   static let minimumBlockMinutes = CalendarGridModel.minBlockMinutes
 
+  @State private var workSessions: [LorvexWorkSession] = []
+
   @State var rescheduleDraft: RescheduleDraft? = nil
   @State var createDraft: CreateDraft? = nil
   /// Where a task dragged over the time grid would start if it were dropped
@@ -272,10 +274,23 @@ struct CalendarWeekGridView: View {
         }
       }
     }
+    .task(id: store.taskDataGeneration) {
+      do {
+        let loaded = try await store.core.loadWorkSessions(taskID: nil)
+        guard !Task.isCancelled else { return }
+        workSessions = loaded
+      } catch {
+        guard !Task.isCancelled else { return }
+        await store.presentUserFacingError(error)
+      }
+    }
   }
 
   private func isEmptyWeek(_ columns: [CalendarGridDay]) -> Bool {
-    columns.allSatisfy(\.isEmpty)
+    columns.allSatisfy { day in
+      day.isEmpty && WorkSessionCalendarLayout.blocks(on: day.date, calendar: calendar,
+        sessions: workSessions, now: Date()).isEmpty
+    }
   }
 
   // MARK: Day column
@@ -284,7 +299,9 @@ struct CalendarWeekGridView: View {
     _ day: CalendarGridDay, dayIndex: Int, totalDays: Int
   ) -> some View {
     GeometryReader { geo in
-      let width = geo.size.width
+      let hasWork = !WorkSessionCalendarLayout.blocks(on: day.date, calendar: calendar,
+        sessions: workSessions, now: Date()).isEmpty
+      let width = hasWork ? geo.size.width * 0.58 : geo.size.width
       ZStack(alignment: .topLeading) {
         // Hour grid lines.
         VStack(spacing: 0) {
@@ -365,12 +382,20 @@ struct CalendarWeekGridView: View {
             on: day,
             dayIndex: dayIndex,
             totalDays: totalDays,
-            columnWidth: width)
+            columnWidth: width, interactionWidth: geo.size.width)
         }
 
         ForEach(day.taskBlocks.filter { $0.lane < maxDisplayedLanes }) { block in
           taskBlock(
-            block, on: day, dayIndex: dayIndex, totalDays: totalDays, columnWidth: width)
+            block, on: day, dayIndex: dayIndex, totalDays: totalDays, columnWidth: width, interactionWidth: geo.size.width)
+        }
+
+        if hasWork {
+          CalendarWorkSessionLayer(store: store, day: day.date, calendar: calendar,
+            sessions: workSessions, hourHeight: hourHeight)
+            .frame(width: geo.size.width - width)
+            .offset(x: width)
+            .zIndex(2)
         }
 
         if let target = timeDropTarget, target.dayIndex == dayIndex {

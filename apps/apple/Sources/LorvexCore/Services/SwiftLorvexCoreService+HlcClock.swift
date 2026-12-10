@@ -176,6 +176,7 @@ extension SwiftLorvexCoreService {
       ("task_calendar_event_links", "version"),
       ("task_checklist_items", "version"),
       ("task_delegations", "version"),
+      ("task_work_sessions", "version"),
       ("task_dependencies", "version"),
       ("task_reminders", "version"),
       ("task_tags", "version"),

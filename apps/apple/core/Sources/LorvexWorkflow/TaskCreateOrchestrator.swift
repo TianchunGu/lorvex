@@ -97,6 +97,9 @@ public enum TaskCreate {
       newlyUnblockedIds = try findActiveTasksDependingOn(db, taskId: typedTaskId)
     }
 
+    if try String.fetchOne(db, sql: "SELECT status FROM tasks WHERE id = ?", arguments: [id]) == StatusName.inProgress {
+      try TaskWorkSessionLifecycle.begin(db, taskId: id, now: now, version: hlc.nextVersionString())
+    }
     let task = try TaskResponse.loadEnrichedTaskJSON(db, taskId: typedTaskId)
     let newlyUnblocked = try TaskResponse.loadEnrichedTasksJSON(
       db, taskIds: newlyUnblockedIds)

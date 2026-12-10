@@ -29,6 +29,12 @@ extension SwiftLorvexCoreService {
   func enqueueTaskDeleteCascade(
     _ db: Database, hlc: HlcSession, deviceId: String, taskId: String
   ) throws {
+    for record in try TaskWorkSessionRepo.all(db, taskId: taskId) {
+      let payload = try OutboxEnqueue.readEntityPayloadSnapshot(
+        db, entityType: EntityName.taskWorkSession, entityId: record.id)
+      try enqueueDelete(db, hlc: hlc, deviceId: deviceId, kind: .taskWorkSession,
+                        entityId: record.id, payload: payload)
+    }
     // task_tags (composite PK {task_id}:{tag_id})
     let tagRows = try Row.fetchAll(
       db, sql: "SELECT task_id, tag_id, version, created_at FROM task_tags WHERE task_id = ?",

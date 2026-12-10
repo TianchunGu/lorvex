@@ -322,7 +322,7 @@ enum SyncPayloadContractRegistry {
 
     switch envelope.entityType {
     case .task, .list, .habit, .tag, .calendarEvent, .calendarSeriesCutover, .memory,
-      .taskReminder, .taskChecklistItem, .habitReminderPolicy:
+      .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy:
       return mismatch("id", envelope.entityId)
     case .preference:
       return mismatch("key", envelope.entityId)

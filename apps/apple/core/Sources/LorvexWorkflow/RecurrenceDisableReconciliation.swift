@@ -211,6 +211,7 @@ enum RecurrenceDisableReconciliation {
           + "schedule_version = ?1, version = MAX(version, ?1), updated_at = ?2 "
           + "WHERE id = ?3",
         arguments: [decisionVersion, now, successorId])
+      try TaskWorkSessionLifecycle.endTask(db, taskId: successorId, now: now, version: decisionVersion)
       effects.taskUpsertIds.append(successorId)
       effects.cancelledSuccessorIds.append(successorId)
       effects.reminderUpsertIds.append(contentsOf:

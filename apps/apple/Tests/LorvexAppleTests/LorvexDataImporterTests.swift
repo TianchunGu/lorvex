@@ -688,7 +688,7 @@ func decodeRejectsANativeZipWithAnIncompatibleManifestVersion() throws {
   ])
   #expect(
     throws: LorvexDataImporter.ImportError.incompatibleManifest(
-      found: "999", supported: ExportManifest.currentSchemaVersion)
+      found: "999", supported: ExportManifest.supportedSchemaVersionsDescription)
   ) {
     _ = try LorvexDataImporter.decode(zip)
   }
@@ -779,7 +779,7 @@ func singleFileJsonExportIsVersionedAndRejectsAFutureFormat() throws {
   // A future version is rejected, not silently mis-decoded.
   #expect(
     throws: LorvexDataImporter.ImportError.incompatibleFormatVersion(
-      found: "999", supported: LorvexDataExportPayload.currentFormatVersion)
+      found: "999", supported: LorvexDataExportPayload.supportedFormatVersionsDescription)
   ) {
     _ = try LorvexDataImporter.decode(Data(#"{"formatVersion":"999","tasks":[]}"#.utf8))
   }

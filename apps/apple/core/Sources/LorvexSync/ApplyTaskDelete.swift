@@ -105,6 +105,10 @@ extension ApplyTask {
       parentId: taskId, entityType: EdgeName.taskDelegation,
       composeId: { "\(taskId):\($0)" }, version: version, deletedAt: deletedAt)
     try ApplyAggregate.tombstoneChildRows(
+      db, selectSQL: "SELECT id, version FROM task_work_sessions WHERE task_id = ?",
+      parentId: taskId, entityType: EntityName.taskWorkSession, version: version,
+      deletedAt: deletedAt)
+    try ApplyAggregate.tombstoneChildRows(
       db, selectSQL: "SELECT id, version FROM task_reminders WHERE task_id = ?",
       parentId: taskId, entityType: EntityName.taskReminder, version: version,
       deletedAt: deletedAt)

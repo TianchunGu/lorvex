@@ -57,7 +57,7 @@ public enum InboundReloadScope {
     var domains: Set<InboundReloadDomain> = []
     for kind in kinds {
       switch kind {
-      case .task:
+      case .task, .taskWorkSession:
         // A task can move lists, (re)schedule, gain or lose a time of day, and
         // land on the day's completion evidence, so its blast radius is every
         // task-bearing surface.

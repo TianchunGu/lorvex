@@ -30,5 +30,9 @@
   "008": {
     "name": "008_task_recurrence_releases.sql",
     "sha256": "099e355ef80da61ec9055db84c75bb27b36832b9d36b8eb56c3b94de29910413"
+  },
+  "009": {
+    "name": "009_task_work_sessions.sql",
+    "sha256": "6e35acb4cbfce42464b1a2aca4e6be72aaee25da48d7d4242c5a316cbe76a1c7"
   }
 }

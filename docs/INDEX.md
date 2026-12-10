@@ -10,6 +10,7 @@ app.
 - [`../ROADMAP.md`](../ROADMAP.md) — open work, grouped by what moves it forward.
 - [`development/NEW_MACHINE.md`](development/NEW_MACHINE.md) — setting up a development machine, the local files a clone lacks, privacy rules, and releasing.
 - [`development/FORK_WORKFLOW.md`](development/FORK_WORKFLOW.md) — personal fork branches, protected-main PRs, and upstream synchronization.
+- [`development/TASK_TIME_TRACKING.md`](development/TASK_TIME_TRACKING.md) — actual work intervals, daily list totals, interruption recovery, and compatibility.
 
 ## Releases
 

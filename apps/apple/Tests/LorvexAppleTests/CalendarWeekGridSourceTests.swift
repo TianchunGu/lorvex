@@ -249,7 +249,8 @@ func calendarWeekGridLeavesAnEmptyRangeBareUnlessAccessIsOff() throws {
   )
 
   #expect(source.contains("private func isEmptyWeek(_ columns: [CalendarGridDay]) -> Bool"))
-  #expect(source.contains("columns.allSatisfy(\\.isEmpty)"))
+  #expect(source.contains("columns.allSatisfy { day in"))
+  #expect(source.contains("day.isEmpty && WorkSessionCalendarLayout.blocks"))
   // An empty day or week is a bare grid, like the month: no banner restating
   // the empty hours, and no create button beside the toolbar's.
   #expect(!source.contains("CalendarWeekEmptyOverlay"))

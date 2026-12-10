@@ -680,6 +680,14 @@ final class SyncFieldRoundTripProbeTests: XCTestCase {
         parents: [.task]))
   }
 
+  func testRoundTripTaskWorkSession() throws {
+    try runProbe(ProbeSpec(kind: .taskWorkSession, entityId: uuid(110), table: "task_work_sessions",
+      pkColumns: ["id"], pkValues: [uuid(110)], isEdge: false,
+      overrides: ["id": .text(uuid(110)), "task_id": .text(pTask), "list_id": .text(pList),
+        "started_at": .text("2026-01-01T01:00:00.000Z"), "ended_at": .text("2026-01-01T02:00:00.000Z"),
+        "needs_review": .int(1)], parents: [.task], expectedPayloadSchemaVersion: 6))
+  }
+
   func testRoundTripHabitReminderPolicy() throws {
     try runProbe(
       ProbeSpec(
@@ -761,7 +769,7 @@ final class SyncFieldRoundTripProbeTests: XCTestCase {
       EntityName.calendarEvent, EntityName.calendarSeriesCutover,
       EntityName.preference, EntityName.memory,
       EntityName.dailyReview, EntityName.dailyBriefing,
-      EntityName.taskReminder, EntityName.taskChecklistItem,
+      EntityName.taskReminder, EntityName.taskChecklistItem, EntityName.taskWorkSession,
       EntityName.habitReminderPolicy, EdgeName.taskTag, EdgeName.taskDependency,
       EdgeName.taskCalendarEventLink, EdgeName.habitCompletion, EdgeName.habitSkip,
       EdgeName.taskDelegation,

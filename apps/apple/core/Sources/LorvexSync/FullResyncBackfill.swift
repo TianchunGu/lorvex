@@ -432,6 +432,15 @@ extension Outbox {
       }
     case .task:
       for row in try Row.fetchAll(
+        db, sql: "SELECT id, version FROM task_work_sessions WHERE task_id = ?",
+        arguments: [parentId])
+      {
+        let id: String = row["id"]
+        try reassert(.taskWorkSession, entityId: id, stored: row["version"]) {
+          try OutboxEnqueue.readEntityPayloadSnapshot(db, entityType: EntityName.taskWorkSession, entityId: id)
+        }
+      }
+      for row in try Row.fetchAll(
         db, sql: "SELECT id, version FROM task_checklist_items WHERE task_id = ?",
         arguments: [parentId])
       {

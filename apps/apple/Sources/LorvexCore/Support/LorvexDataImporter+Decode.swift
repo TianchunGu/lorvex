@@ -51,6 +51,8 @@ extension LorvexDataImporter {
       if version == LorvexDataExportPayload.firstPublicFormatVersion {
         payload = try BackupV1Archive.decodeJSON(data)
         try BackupV1SingleFileInventory.validate(data, payload: payload)
+      } else if version == BackupV2Archive.version {
+        payload = try BackupV2Archive.decodeJSON(data)
       } else {
         // Adding a version to `supportedFormatVersions` must be paired with an
         // explicit decoder branch. Fail closed if those declarations drift.
@@ -117,6 +119,11 @@ extension LorvexDataImporter {
       throw ImportError.incompatibleManifest(
         found: versionEnvelope.schemaVersion,
         supported: ExportManifest.supportedSchemaVersionsDescription)
+    }
+    if versionEnvelope.schemaVersion == BackupV2Archive.version {
+      let payload = try BackupV2Archive.decodeZip(entries: entries, manifestData: manifestData)
+      try BackupV1PayloadPreflight.validate(payload)
+      return DecodedImport(payload: payload)
     }
     if versionEnvelope.schemaVersion == ExportManifest.firstPublicSchemaVersion {
       let payload = try BackupV1Archive.decodeZip(

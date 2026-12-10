@@ -174,6 +174,7 @@ extension SwiftLorvexCoreService {
             }) {
               let session = HlcSession(handle: transactionClock)
               let result = try body(db, session, deviceId)
+              try flushWorkSessionChanges(db, hlc: session, deviceId: deviceId)
               try reconcilePendingInboxAfterLocalWrite(
                 db, hlc: session, deviceId: deviceId)
               // Same BEGIN IMMEDIATE as the domain effect: a crash can expose

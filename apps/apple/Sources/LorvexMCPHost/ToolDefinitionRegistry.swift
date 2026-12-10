@@ -5,6 +5,7 @@ enum ToolDefinitionRegistry {
   /// `tools/list` order as part of the frozen wire contract.
   static let all: [ToolDefinition] = (
     TaskToolDefinitions.all
+      + WorkSessionToolDefinitions.all
       + ContentToolDefinitions.all
       + DayPlanningToolDefinitions.all
       + HabitToolDefinitions.all

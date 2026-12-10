@@ -240,7 +240,7 @@ enum ApplyRedirect {
     case .habitCompletion: fields = ["habit_id", "completed_date"]
     case .habitSkip: fields = ["habit_id", "skipped_date"]
     case .taskDelegation: fields = ["task_id", "assignee"]
-    case .taskReminder, .taskChecklistItem: fields = ["task_id"]
+    case .taskReminder, .taskChecklistItem, .taskWorkSession: fields = ["task_id"]
     case .habitReminderPolicy: fields = ["habit_id"]
     case .aiChangelog, .entityRedirect, .deviceState, .importSession, .dailySchedule:
       return false

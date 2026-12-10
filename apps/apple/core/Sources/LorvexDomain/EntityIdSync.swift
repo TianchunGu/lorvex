@@ -132,7 +132,7 @@ public enum SyncEntityId {
   ) -> Result<Void, ValidationError> {
     switch kind {
     case .task, .habit, .tag, .calendarEvent, .calendarSeriesCutover, .memory,
-      .taskReminder, .taskChecklistItem, .habitReminderPolicy, .aiChangelog:
+      .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy, .aiChangelog:
       return validateCanonicalUuid(entityId)
     case .list:
       if entityId == ListId.inboxSentinel {

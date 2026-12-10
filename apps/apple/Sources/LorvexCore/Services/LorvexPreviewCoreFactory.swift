@@ -115,6 +115,7 @@ public enum LorvexPreviewCoreFactory {
         let pool = try await seedTodayPool(core, text: text)
         try await seedDelegations(core, pool: pool, text: text)
       }
+      try await seedWorkIntervals(core, now: previewWallClock())
       try seedAssistantSessions(core, now: previewWallClock())
       try await dayState?.apply(to: core, text: text)
       if stress, let anchor = logicalDayAnchor() {

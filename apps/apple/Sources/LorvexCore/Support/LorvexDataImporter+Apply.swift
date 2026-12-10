@@ -30,6 +30,7 @@ extension LorvexDataImporter {
   ) async -> LorvexImportSummary {
     do {
       try BackupV1PayloadPreflight.validate(payload)
+      try payload.workSessionBackup?.validate(taskIDs: Set((payload.tasks ?? []).map(\.id)))
     } catch {
       // The preflight judges the backup as a whole, and its findings can span
       // several categories, so a refusal belongs to no single category.
@@ -76,6 +77,15 @@ extension LorvexDataImporter {
           using: core)
       }
       await run(.habits) { await applyHabits(payload.habits ?? [], using: core) }
+      if plan.entries.contains(where: { $0.category == .tasks && $0.isSupported }),
+        let history = payload.workSessionBackup
+      {
+        do { _ = try await core.importWorkSessionBackup(history) }
+        catch {
+          issues.append(LorvexImportIssue(category: .tasks, record: .wholeCategory,
+            outcome: .restoredWithout(.history), detail: "Work intervals: \(error.localizedDescription)"))
+        }
+      }
       await run(.calendarEvents) {
         await applyCalendarBundle(
           cutovers: payload.calendarSeriesCutovers ?? [],

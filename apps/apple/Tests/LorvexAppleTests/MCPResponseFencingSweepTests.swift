@@ -162,6 +162,7 @@ struct MCPResponseFencingSweepTests {
     var list = ""
     var task = ""
     var blocked = ""
+    var workSession = ""
     var habit = ""
     var event = ""
     /// A recent day: a daily review refuses a date more than a week old.
@@ -264,6 +265,12 @@ struct MCPResponseFencingSweepTests {
         ]))
     _ = try await call(
       "set_task_ai_notes", ["task_id": .string(data.task), "notes": Self.text("taskAiNotes")])
+    _ = try await call("start_task", ["id": .string(data.task)])
+    _ = try await call("pause_task", ["id": .string(data.task)])
+    data.workSession = try #require(try await service.loadWorkSessions(taskID: data.task).first).id
+    _ = try await call("update_work_session", ["id": .string(data.workSession),
+      "started_at": "2026-05-30T08:00:00.000Z", "ended_at": "2026-05-30T08:25:00.000Z"])
+
     // The hand-off stays on the task, so every read of it carries the request.
     _ = try await call(
       "delegate_task", ["id": .string(data.task), "request": Self.text("delegationRequest")])
@@ -429,6 +436,10 @@ struct MCPResponseFencingSweepTests {
     }
     let task = Value.string(data.task)
     let blocked = Value.string(data.blocked)
+    _ = try await call("update_work_session", ["id": .string(data.workSession),
+      "started_at": "2026-05-30T08:00:00.000Z", "ended_at": "2026-05-30T08:20:00.000Z"])
+    _ = try await call("delete_work_session", ["id": .string(data.workSession)])
+
 
     // Undoing the rewrite of the task's text brings the earlier text back, fenced.
     let changes = try await call("get_ai_changelog", ["entity_id": task, "operation": "update"])?
@@ -600,6 +611,8 @@ struct MCPResponseFencingSweepTests {
       ("get_upcoming_tasks", ["days": 3650]),
       ("get_upcoming_tasks", ["days": 3650, "shape": "full"]),
       ("get_weekly_brief", [:]),
+      ("list_work_sessions", [:]),
+      ("get_work_summary", ["date": "2026-05-30"]),
       ("list_all_tags", [:]),
       ("list_daily_backups", [:]),
       ("list_tasks", [:]),

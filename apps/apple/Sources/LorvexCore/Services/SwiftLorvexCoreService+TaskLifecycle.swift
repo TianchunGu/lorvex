@@ -234,7 +234,10 @@ extension SwiftLorvexCoreService {
     }
     let oldStatus = try LifecycleStatus.parsePersistedTaskStatus(
       taskId: typedId, raw: row.core.status)
-    guard oldStatus != .inProgress else { return false }
+    if oldStatus == .inProgress {
+      return try TaskWorkSessionLifecycle.begin(
+        db, taskId: id, now: SyncTimestampFormat.syncTimestampNow(), version: hlc.nextVersionString(), alreadyStarted: true)
+    }
     guard oldStatus == .open else {
       throw TaskLifecycleError.startRequiresOpenTask(status: oldStatus)
     }

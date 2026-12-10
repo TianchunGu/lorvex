@@ -704,7 +704,19 @@
     /// Announce a settled workspace, then keep it on screen until the capture
     /// driver says it is done shooting — or until ``captureAckTimeout`` passes
     /// when no driver is listening.
+    @MainActor
     static func emitStop(_ name: String) async {
+      // A native sheet can become the only capturable window in dark mode.
+      // Aim this optional editor stop at that sheet without activating it.
+      let editorParent = name == "tasks-inspector"
+        && CommandLine.arguments.contains("-uiPreviewWorkSessionEditor")
+        ? NSApp.windows.first(where: { $0.attachedSheet?.isVisible == true }) : nil
+      if let sheet = editorParent?.attachedSheet {
+        emit("LORVEX_UI_PREVIEW_WINDOW=\(sheet.windowNumber)")
+      }
+      defer {
+        if let editorParent { emit("LORVEX_UI_PREVIEW_WINDOW=\(editorParent.windowNumber)") }
+      }
       emit("LORVEX_UI_PREVIEW_STOP=\(name)")
       await MacAccessibilityDump.dump(stop: name)
       guard let directory = captureAckDirectory else {
