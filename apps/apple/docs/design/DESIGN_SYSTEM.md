@@ -640,11 +640,21 @@ than work. A task pushed off three or more times carries a "Pushed N times"
 chip. The schedule beside the list (on iPhone, a sheet opened from the day
 strip) draws what is on the clock: calendar holds and the day's timed tasks
 (`LorvexTodayTimeline.build`). On macOS it is a rail beside the column, the
-Calendar's day grid for today (`CalendarGridModel`), 320 to 460 pt wide, with
+Calendar's day grid for today (`CalendarGridModel`), 320 to 520 pt wide, with
 an all-day strip on a day that has an all-day event; a window too narrow for
 a 480 pt column beside it, and Today in a window of its own, move the
 schedule into the column as rows above the tasks without a time
-(`TodayPageLayout`).
+(`TodayPageLayout`). The main window keeps three columns: sidebar, Today,
+and either the rail or the inspector. The right pane prefers 35% of the area
+right of the sidebar, clamped to 320–520 pt, and the rail leaves at least
+480 pt of column content plus insets. Every workspace's main inspector uses
+that preference and allows manual resizing from 300 to 520 pt; minimum-window
+budgets keep the 320 pt baseline. Today's column fills the remaining space up
+to the shared 1180 pt task reading limit and centers beyond it. Its leading
+inset matches workspace titles (53 pt); the trailing inset is 32 pt beside a
+right pane, otherwise 53 pt, including in a separate Today window. Opening an
+inspector keeps the schedule's placement and preserves the hidden rail's scroll
+position until it closes.
 
 On the Mac, after the briefing, the current task row offers Start or
 Continue while the calendar permits work. It shows the time until the next

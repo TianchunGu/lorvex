@@ -56,7 +56,7 @@ struct ContentView: View {
           }
           .inspectorColumnWidth(
             min: MainWindowLayoutMetrics.inspectorMinWidth,
-            ideal: MainWindowLayoutMetrics.inspectorIdealWidth,
+            ideal: MainWindowLayoutMetrics.rightColumnWidth(in: layout.detailAreaWidth),
             max: MainWindowLayoutMetrics.inspectorMaxWidth
           )
         }
