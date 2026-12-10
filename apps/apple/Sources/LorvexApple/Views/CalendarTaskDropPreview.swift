@@ -12,15 +12,29 @@ final class CalendarTaskDropPreview {
 
   func ranges(startMinute: Int, resolve: (LorvexTask.ID) -> LorvexTask?) -> [Range<Int>] {
     let pasteboard = NSPasteboard(name: .drag)
-    if changeCount != pasteboard.changeCount {
+    return ranges(startMinute: startMinute, changeCount: pasteboard.changeCount,
+      readTaskData: { pasteboard.data(forType: NSPasteboard.PasteboardType(UTType.lorvexTask.identifier)) },
+      resolve: resolve)
+  }
+
+  func ranges(startMinute: Int, changeCount: Int, readTaskData: () -> Data?,
+    resolve: (LorvexTask.ID) -> LorvexTask?
+  ) -> [Range<Int>] {
+    if self.changeCount != changeCount {
+      self.changeCount = changeCount
       taskIDs = []
-      if let data = pasteboard.data(forType: NSPasteboard.PasteboardType(UTType.lorvexTask.identifier)),
+      if let data = readTaskData(),
         let reference = try? JSONDecoder().decode(LorvexTaskRef.self, from: data) {
         taskIDs = reference.taskIDs
-        changeCount = pasteboard.changeCount
       }
     }
     return Self.ranges(startMinute: startMinute, taskIDs: taskIDs, resolve: resolve)
+  }
+
+  static func task(id: LorvexTask.ID, in store: AppStore) -> LorvexTask? {
+    store.todayTask(id: id)
+      ?? store.scheduledTasks.first { $0.id == id }
+      ?? store.calendarUnplannedTasks?.first { $0.id == id }
   }
 
   static func ranges(startMinute: Int, taskIDs: [LorvexTask.ID],

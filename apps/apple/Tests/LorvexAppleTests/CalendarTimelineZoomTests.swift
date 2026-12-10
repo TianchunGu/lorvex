@@ -1,5 +1,6 @@
 import AppKit
 import LorvexCore
+import SwiftUI
 import Testing
 
 @testable import LorvexApple
@@ -94,6 +95,70 @@ import Testing
       resolve: { tasks[$0] }) == [545..<575, 575..<635])
     #expect(CalendarTaskDropPreview.ranges(startMinute: 545, taskIDs: ["unknown"],
       resolve: { tasks[$0] }).isEmpty)
+  }
+
+  @MainActor @Test func taskDropPreviewResolvesTasksOnlyLoadedInTheCalendarRail() throws {
+    let store = AppStore(core: try makeInMemoryCore())
+    let task = LorvexTask(id: "unplanned", title: "From the calendar rail", notes: "", priority: .p2,
+      status: .open, dueDate: nil, plannedDate: nil, plannedTime: nil,
+      estimatedMinutes: 30, tags: [])
+    store.calendarStorage.unplanned.tasks = [task]
+    #expect(store.todayTask(id: task.id) == nil)
+    #expect(!store.scheduledTasks.contains { $0.id == task.id })
+    let ranges = CalendarTaskDropPreview.ranges(startMinute: 545, taskIDs: [task.id]) {
+      CalendarTaskDropPreview.task(id: $0, in: store)
+    }
+    #expect(ranges == [545..<575])
+    #expect(CalendarTaskDropPreview.task(id: "unknown", in: store) == nil)
+  }
+
+  @MainActor @Test func missingOrMalformedTaskDataIsReadOnlyOncePerPasteboardChange() throws {
+    let task = LorvexTask(id: "task", title: "Task", notes: "", priority: .p2,
+      status: .open, dueDate: nil, plannedDate: nil, plannedTime: nil,
+      estimatedMinutes: 30, tags: [])
+    let data = try JSONEncoder().encode(LorvexTaskRef(id: task.id, title: task.title))
+    for missingData: Data? in [nil, Data("not-json".utf8)] {
+      let preview = CalendarTaskDropPreview()
+      var reads = 0
+      for minute in 545...550 {
+        let ranges = preview.ranges(startMinute: minute, changeCount: 1,
+          readTaskData: { reads += 1; return missingData }, resolve: { _ in task })
+        #expect(ranges.isEmpty)
+      }
+      #expect(reads == 1)
+      let ranges = preview.ranges(startMinute: 545, changeCount: 2,
+        readTaskData: { reads += 1; return data }, resolve: { _ in task })
+      #expect(ranges == [545..<575])
+      #expect(reads == 2)
+      #expect(preview.ranges(startMinute: 550, changeCount: 2,
+        readTaskData: { reads += 1; return nil }, resolve: { _ in task }) == [550..<580])
+      #expect(reads == 2)
+      #expect(preview.ranges(startMinute: 545, changeCount: 3,
+        readTaskData: { reads += 1; return nil }, resolve: { _ in task }).isEmpty)
+      #expect(reads == 3)
+    }
+  }
+
+  @MainActor @Test func unknownTaskStillDrawsItsStartLineWithoutADurationBlock() throws {
+    let ranges = CalendarTaskDropPreview.ranges(startMinute: 545, taskIDs: ["unknown"], resolve: { _ in nil })
+    let target = CalendarWeekGridView.TimeDropTarget(dayIndex: 0, startMinute: 545, ranges: ranges)
+    #expect(target.ranges.isEmpty)
+    #expect(target.startMinute == 545)
+    let renderer = ImageRenderer(content: ZStack(alignment: .topLeading) {
+      CalendarWeekGridView.timeDropPreview(target, hourHeight: 60)
+    }.frame(width: 200, height: 650, alignment: .topLeading).tint(.blue))
+    renderer.scale = 1
+    let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+    let covered = (0..<bitmap.pixelsHigh).filter {
+      (bitmap.colorAt(x: 190, y: $0)?.alphaComponent ?? 0) > 0.01
+    }
+    #expect(covered == [544, 545], "Only the two-point start line should cover the trailing edge")
+    if let directory = ProcessInfo.processInfo.environment["LORVEX_CALENDAR_DROP_CAPTURE_DIR"] {
+      let destination = URL(fileURLWithPath: directory, isDirectory: true)
+      try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+      try #require(bitmap.representation(using: .png, properties: [:]))
+        .write(to: destination.appendingPathComponent("unknown-task-start-line.png"))
+    }
   }
 
   @Test func existingOffsetsSurviveMovesAndZooming() {

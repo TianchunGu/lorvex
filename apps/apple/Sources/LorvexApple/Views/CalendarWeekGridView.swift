@@ -409,7 +409,7 @@ struct CalendarWeekGridView: View {
         }
 
         if let target = timeDropTarget, target.dayIndex == dayIndex {
-          timeDropPreview(target)
+          Self.timeDropPreview(target, hourHeight: hourHeight)
         }
 
         overflowBadge(for: day)
@@ -437,7 +437,7 @@ struct CalendarWeekGridView: View {
             let target = startMinute.map { minute in
               TimeDropTarget(dayIndex: dayIndex, startMinute: minute,
                 ranges: taskDropPreview.ranges(startMinute: minute) { id in
-                  store.todayTask(id: id) ?? store.scheduledTasks.first { $0.id == id }
+                  CalendarTaskDropPreview.task(id: id, in: store)
                 })
             }
             if target == nil, timeDropTarget?.dayIndex != dayIndex { return }
@@ -455,23 +455,33 @@ struct CalendarWeekGridView: View {
 
   /// The mark of where a dragged task would start: a line across the column at
   /// the snapped minute, with that time at its leading edge.
-  private func timeDropPreview(_ target: TimeDropTarget) -> some View {
-    ForEach(Array(target.ranges.enumerated()), id: \.offset) { _, range in
-      Rectangle().fill(.tint.opacity(0.12))
-        .frame(height: CGFloat(range.count) / 60 * hourHeight)
-        .offset(y: CGFloat(range.lowerBound) / 60 * hourHeight)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-      timeDropIndicator(range: range)
+  @ViewBuilder
+  nonisolated static func timeDropPreview(_ target: TimeDropTarget, hourHeight: CGFloat) -> some View {
+    if target.ranges.isEmpty {
+      timeDropIndicator(startMinute: target.startMinute,
+        label: lorvexClockTimeLabel(minutes: target.startMinute), hourHeight: hourHeight)
+    } else {
+      ForEach(Array(target.ranges.enumerated()), id: \.offset) { _, range in
+        Rectangle().fill(.tint.opacity(0.12))
+          .frame(height: CGFloat(range.count) / 60 * hourHeight)
+          .offset(y: CGFloat(range.lowerBound) / 60 * hourHeight)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        timeDropIndicator(startMinute: range.lowerBound,
+          label: lorvexClockRangeLabel(startMinutes: range.lowerBound, endMinutes: range.upperBound),
+          hourHeight: hourHeight)
+      }
     }
   }
 
-  private func timeDropIndicator(range: Range<Int>) -> some View {
+  nonisolated private static func timeDropIndicator(
+    startMinute: Int, label: String, hourHeight: CGFloat
+  ) -> some View {
     ZStack(alignment: .topLeading) {
       Rectangle()
         .fill(.tint)
         .frame(height: 2)
-      Text(lorvexClockRangeLabel(startMinutes: range.lowerBound, endMinutes: range.upperBound))
+      Text(label)
         .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
         .foregroundStyle(.white)
         .padding(.horizontal, LorvexDesign.Spacing.xs)
@@ -480,7 +490,7 @@ struct CalendarWeekGridView: View {
         .padding(.leading, LorvexDesign.Spacing.xxs)
         .padding(.top, LorvexDesign.Spacing.xxs)
     }
-    .offset(y: CGFloat(range.lowerBound) / 60 * hourHeight - 1)
+    .offset(y: CGFloat(startMinute) / 60 * hourHeight - 1)
     .zIndex(2)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
