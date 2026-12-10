@@ -3,9 +3,11 @@
 ## Fork workflow
 
 In `TianchunGu/lorvex`, `main` is the personal stable branch. Target all personal
-feature and fix PRs at this fork's `main`, using merge commits. `upstream-sync`
-mirrors `boyugou/lorvex:main` without personal commits. A new upstream PR needs
-the owner's explicit decision after personal use. Follow
+feature and fix PRs at this fork's `main` using Squash and merge (one commit per
+PR); reserve Merge commit for `codex/sync-upstream-*` PRs so `main` keeps its
+merge-base with `upstream-sync`. `upstream-sync` mirrors `boyugou/lorvex:main`
+without personal commits. A new upstream PR needs the owner's explicit decision
+after personal use. Follow
 [`docs/development/FORK_WORKFLOW.md`](docs/development/FORK_WORKFLOW.md).
 
 This repo holds the Apple-native Lorvex app and the schema, CloudKit, and
