@@ -40,10 +40,23 @@ red flag never argue about what red means.
 Rules that follow from the table:
 
 - A row is neutral until something on it needs attention. A task at the
-  default priority draws the neutral ring (`priorityNormal`), and low priority
-  the same ring, quieter (`priorityLow`); only high priority is red. Normal
+  default priority uses the neutral tint (`priorityNormal`), and low priority
+  the same neutral, quieter (`priorityLow`); only high priority is red. Normal
   priority is what nearly every task has, so a hue on it would color every row
   and say nothing.
+- Mac task rows place a fixed-width `cellularbars` signal between a neutral
+  completion circle and the title. Three active bars mark High, two Normal
+  and one Low; a completed or cancelled task keeps the shape in muted gray.
+  Someday retains its priority tint. Today keeps its existing row order.
+- All Tasks and list-scoped Queue group open work by High, Normal and Low.
+  High and Normal start expanded. A group header shows its loaded count and
+  any overdue count even when expanded. A trailing loaded tier shows `+`
+  while more open rows can be fetched. In an unfiltered, nonempty queue,
+  empty groups remain drop targets. Dropping on a header or row changes the
+  dragged tasks' priority together. Later and History follow the priorities.
+  Audit groups all unresolved work by priority, then puts completed and
+  cancelled work in Closed. Each column sorts within groups. Its folds are
+  independent of Queue; only Closed starts collapsed.
 - A list's own color stays on its icon. On a task row the list's name is
   secondary text beside the tinted icon, so the only colored words on a row
   are the ones that state a date's condition, and the hand-off marker of a
@@ -201,7 +214,7 @@ Rules that follow from the table:
   label reads as unavailable rather than as secondary, and every count the app
   shows is real data.
 
-- A section header counts its rows only while the section is folded. An open
+- Outside the Mac task priority and audit groups, a section header counts its rows only while folded. An open
   section's rows are their own count, so an always-open section's header
   carries none and a folding one drops its count when it opens; VoiceOver
   still hears the count on a folding header either way. A count that is part
@@ -209,7 +222,7 @@ Rules that follow from the table:
 
 - A hue is never the only carrier of a state. Done, cancelled, someday,
   overdue, and sync states carry a glyph or a word beside their color. The one
-  state a row tells by tint alone is a task's priority, so while the system's
+  state some surfaces tell by tint alone is a task's priority, so while the system's
   Differentiate Without Color setting is on, an open task's circle marks it
   inside the ring (`LorvexTask.Priority.circleGlyph(differentiating:)`: an
   exclamation mark for P1, an arrow pointing down for P3, the plain ring for

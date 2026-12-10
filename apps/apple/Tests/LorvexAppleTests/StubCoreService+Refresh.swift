@@ -45,6 +45,9 @@ extension StubCoreService {
   func batchCreateTasks(_ drafts: [TaskCreateDraft]) async throws -> [LorvexTask] {
     try await preview.batchCreateTasks(drafts)
   }
+  func applyTaskPriorities(_ assignments: [TaskPriorityAssignment]) async throws -> [TaskPriorityAssignment] {
+    try await preview.applyTaskPriorities(assignments)
+  }
   func batchUpdateTasks(_ drafts: [TaskUpdateDraft]) async throws -> [LorvexTask] {
     try await preview.batchUpdateTasks(drafts)
   }

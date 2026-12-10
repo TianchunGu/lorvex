@@ -33,10 +33,6 @@ extension TasksView {
       .filter { seen.insert($0.id).inserted }
   }
 
-  var tableVisibleTaskPool: [LorvexTask] {
-    visibleTaskPool.sorted(using: tableSortOrder)
-  }
-
   /// No load has landed for the current scope yet: on first open and right
   /// after switching lists, before the load has even started.
   var isInitialTaskWorkspaceLoad: Bool {
@@ -70,20 +66,6 @@ extension TasksView {
 
   var visibleCurrentTaskPool: [LorvexTask] {
     visibleOpenTasks
-  }
-
-  var usesReviewQueuePreview: Bool {
-    isDefaultTaskReviewHeader
-  }
-
-  var visibleReviewQueueTasks: [LorvexTask] {
-    guard usesReviewQueuePreview else { return visibleOpenTasks }
-    return Array(visibleOpenTasks.prefix(Self.reviewQueuePreviewLimit))
-  }
-
-  var visibleOpenBacklogTasks: [LorvexTask] {
-    guard usesReviewQueuePreview else { return [] }
-    return Array(visibleOpenTasks.dropFirst(Self.reviewQueuePreviewLimit))
   }
 
   var visibleHistoryTaskPool: [LorvexTask] {
@@ -191,13 +173,6 @@ extension TasksView {
       get: { store.taskWorkspaceSelectedTaskIDs },
       set: { store.setTaskWorkspaceSelection($0) }
     )
-  }
-
-  var isDefaultTaskReviewHeader: Bool {
-    !isTableMode
-      && !store.hasActiveSearch
-      && store.taskWorkspacePriorityFilter == nil
-      && store.taskWorkspaceListScopeID == nil
   }
 
   /// One line under the title saying what narrows the rows: the active search

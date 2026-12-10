@@ -15,19 +15,26 @@ import SwiftUI
 public struct LorvexTaskStatusCircle: View {
   public var task: LorvexTask
   public var isCompleting: Bool
+  public var encodesPriority: Bool
   @LorvexDifferentiateWithoutColor private var differentiateWithoutColor
 
-  public init(task: LorvexTask, isCompleting: Bool = false) {
+  public init(task: LorvexTask, isCompleting: Bool = false, encodesPriority: Bool = true) {
+    self.encodesPriority = encodesPriority
     self.task = task
     self.isCompleting = isCompleting
   }
 
   public var body: some View {
-    Image(
-      systemName: isCompleting
-        ? "checkmark.circle.fill"
-        : task.statusCircleGlyph(differentiatingPriority: differentiateWithoutColor)
-    )
-    .foregroundStyle(isCompleting ? AnyShapeStyle(LorvexDesign.Palette.done) : task.statusCircleStyle)
+    Image(systemName: glyph(differentiateWithoutColor: differentiateWithoutColor))
+      .foregroundStyle(encodesPriority ? statusStyle : AnyShapeStyle(LorvexDesign.Palette.neutral))
+  }
+
+  private var statusStyle: AnyShapeStyle {
+    isCompleting ? AnyShapeStyle(LorvexDesign.Palette.done) : task.statusCircleStyle
+  }
+
+  func glyph(differentiateWithoutColor: Bool) -> String {
+    if isCompleting { return "checkmark.circle.fill" }
+    return task.statusCircleGlyph(differentiatingPriority: encodesPriority && differentiateWithoutColor)
   }
 }

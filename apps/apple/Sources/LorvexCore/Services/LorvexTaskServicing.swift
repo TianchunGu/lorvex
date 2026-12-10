@@ -391,6 +391,9 @@ public protocol LorvexTaskServicing: LorvexTaskImporting {
 
   func batchCreateTasks(_ drafts: [TaskCreateDraft]) async throws -> [LorvexTask]
 
+  /// Changes priority in one transaction and returns the original stored values of the changed rows.
+  func applyTaskPriorities(_ assignments: [TaskPriorityAssignment]) async throws -> [TaskPriorityAssignment]
+
   func batchUpdateTasks(_ drafts: [TaskUpdateDraft]) async throws -> [LorvexTask]
 
   func batchMoveTasks(ids: [LorvexTask.ID], toListID listID: LorvexList.ID) async throws

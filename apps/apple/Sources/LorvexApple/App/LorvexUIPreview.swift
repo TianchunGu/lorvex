@@ -91,9 +91,7 @@
     /// run.
     static let previewDefaultsSuiteName = "com.lorvex.apple.ui-preview"
 
-    static var previewDefaults: UserDefaults {
-      UserDefaults(suiteName: previewDefaultsSuiteName) ?? .standard
-    }
+    @MainActor static let previewDefaults = UserDefaults(suiteName: previewDefaultsSuiteName) ?? .standard
 
     /// Selection is changed only after launch: setting `store.selection` during
     /// `init` (even to its current value) fires the didSet and stops the

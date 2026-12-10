@@ -2,10 +2,8 @@ import LorvexCore
 import SwiftUI
 
 struct TasksView: View {
-  static let reviewQueuePreviewLimit = 10
-
   @Bindable var store: AppStore
-  /// When `true`, shows the flat sortable Table instead of the sectioned List.
+  /// When `true`, shows the grouped sortable audit table.
   /// Persisted so the user's preference survives navigation.
   @AppStorage("tasks.workspace.isTableMode") var isTableMode = false
   /// Completed/cancelled tasks are history, not the default review surface.
@@ -15,9 +13,13 @@ struct TasksView: View {
   /// Deferred/someday work is real context, but it should not dominate the
   /// default review path. Keep it folded until the user intentionally audits it.
   @AppStorage("tasks.workspace.showLater") var showLater = false
-  /// The default Tasks surface is a review queue, not an infinite audit sheet.
-  /// Keep overflow open tasks folded so the first screen stays actionable.
-  @AppStorage("tasks.workspace.showOpenBacklog") var showOpenBacklog = false
+  @AppStorage("tasks.queue.expandHigh") var queueHigh = true
+  @AppStorage("tasks.queue.expandNormal") var queueNormal = true
+  @AppStorage("tasks.queue.expandLow") var queueLow = false
+  @AppStorage("tasks.audit.expandHigh") var auditHigh = true
+  @AppStorage("tasks.audit.expandNormal") var auditNormal = true
+  @AppStorage("tasks.audit.expandLow") var auditLow = true
+  @AppStorage("tasks.audit.expandClosed") var auditClosed = false
   @State var tableSortOrder: [KeyPathComparator<LorvexTask>] = [
     KeyPathComparator(\.priority),
     KeyPathComparator(\.dueDate, comparator: OptionalDateComparator()),
@@ -50,6 +52,8 @@ struct TasksView: View {
   }
 
   var body: some View {
+    let groups = priorityGroups
+    let visibleIDs = visibleOrderedTaskIDs(in: groups)
     VStack(spacing: 0) {
       TasksWorkspaceHeader(
         title: headerTitle,
@@ -75,7 +79,8 @@ struct TasksView: View {
               .padding(.bottom, LorvexDesign.Spacing.s)
             TasksTableWorkspaceView(
               store: store,
-              tasks: tableVisibleTaskPool,
+              groups: groups,
+              expansion: auditExpansion,
               sortOrder: $tableSortOrder,
               selection: taskSelection
             )
@@ -83,18 +88,15 @@ struct TasksView: View {
         } else {
           WorkspaceReviewList(taskNavigation: store.arrowKeyTaskNavigation(on: .taskWorkspace)) {
             quickAdd
-            TaskOpenRows(
-              tasks: visibleReviewQueueTasks,
-              store: store,
-              showsLoadMore: !usesReviewQueuePreview)
-            if usesReviewQueuePreview {
-              TaskFoldSection(
-                isExpanded: $showOpenBacklog,
-                title: String(localized: "tasks.section.backlog", defaultValue: "Backlog", table: "Localizable", bundle: LorvexL10n.bundle),
-                tasks: visibleOpenBacklogTasks,
-                pagedSections: [.open],
-                store: store,
-                accessibilityIdentifier: "tasks.openBacklog.disclosure")
+            ForEach(groups) { group in
+              if let priority = group.priority {
+                TaskQueuePrioritySection(group: group, priority: priority, isExpanded: queueExpansion(priority), store: store)
+              }
+            }
+            if store.taskWorkspaceHasMore(status: .open) {
+              WorkspaceTaskLoadMoreButton(isLoading: store.taskWorkspaceIsLoadingMore(status: .open)) {
+                Task { await store.loadMoreTaskWorkspace(status: .open) }
+              }
             }
             TaskFoldSection(
               isExpanded: $showLater,
@@ -134,9 +136,9 @@ struct TasksView: View {
       store.setTaskWorkspaceTableMode(tableMode)
     }
     .onAppear {
-      store.setTaskWorkspaceVisibleOrderedTaskIDs(visibleOrderedTaskIDs)
+      store.setTaskWorkspaceVisibleOrderedTaskIDs(visibleIDs)
     }
-    .onChange(of: visibleOrderedTaskIDs) { _, ids in
+    .onChange(of: visibleIDs) { _, ids in
       store.setTaskWorkspaceVisibleOrderedTaskIDs(ids)
     }
     .navigationTitle(headerTitle)

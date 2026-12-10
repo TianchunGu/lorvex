@@ -89,13 +89,19 @@ func noSurfaceDrawsTheCircleGlyphWithoutTheSettingInMind() throws {
   }
 }
 
+@MainActor
 @Test
-func theCircleViewReadsTheSettingAndComposesTheCoreGlyph() throws {
-  let circle = try #require(
-    try swiftSources(under: "Sources/LorvexCore/Support").first { $0.path == "LorvexTaskStatusCircle.swift" })
-  #expect(circle.text.contains("@LorvexDifferentiateWithoutColor private var differentiateWithoutColor"))
-  #expect(circle.text.contains("task.statusCircleGlyph(differentiatingPriority: differentiateWithoutColor)"))
-  #expect(circle.text.contains("task.statusCircleStyle"))
+func macRowsSeparatePriorityFromTheCircleWhileOtherSurfacesKeepTheirCues() {
+  for priority in priorities {
+    let open = task(priority, .open)
+    #expect(LorvexTaskStatusCircle(task: open).glyph(differentiateWithoutColor: true)
+      == priority.circleGlyph(differentiating: true))
+    #expect(LorvexTaskStatusCircle(task: open, encodesPriority: false).glyph(differentiateWithoutColor: true)
+      == "circle")
+    let done = task(priority, .completed)
+    #expect(LorvexTaskStatusCircle(task: done, encodesPriority: false).glyph(differentiateWithoutColor: true)
+      == "checkmark.circle.fill")
+  }
 }
 
 @Test

@@ -2,25 +2,45 @@ import LorvexCore
 import SwiftUI
 
 extension TasksView {
-  /// The task IDs the Tasks surface actually shows, in display order — honoring
-  /// the active priority filter, the table sort, and the section/disclosure
-  /// toggles (open backlog, later, history). Drives shift-range selection and
-  /// batch-selection pruning so they operate on the visible rows the user sees,
-  /// not the full unfiltered pool.
-  var visibleOrderedTaskIDs: [LorvexTask.ID] {
+  var priorityGroups: [TaskPriorityGroup] {
     if isTableMode {
-      return tableVisibleTaskPool.map(\.id)
+      return TaskPriorityGroup.audit(visibleTaskPool, sortOrder: tableSortOrder, logicalDay: store.logicalTodayDateString)
     }
-    var tasks = visibleReviewQueueTasks
-    if usesReviewQueuePreview && showOpenBacklog {
-      tasks += visibleOpenBacklogTasks
+    return TaskPriorityGroup.queue(visibleOpenTasks,
+      keepEmpty: !store.hasActiveSearch && store.taskWorkspacePriorityFilter == nil && !allSectionsEmpty,
+      hasMore: store.taskWorkspaceHasMore(status: .open), logicalDay: store.logicalTodayDateString)
+  }
+
+  func auditExpansion(_ priority: LorvexTask.Priority?) -> Binding<Bool> {
+    switch priority {
+    case .p1: $auditHigh
+    case .p2: $auditNormal
+    case .p3: $auditLow
+    case nil: $auditClosed
     }
-    if showLater {
-      tasks += visibleLaterTasks
+  }
+
+  func queueExpansion(_ priority: LorvexTask.Priority) -> Binding<Bool> {
+    switch priority {
+    case .p1: $queueHigh
+    case .p2: $queueNormal
+    case .p3: $queueLow
     }
-    if showHistory {
-      tasks += visibleHistoryTaskPool
+  }
+
+  func visibleOrderedTaskIDs(in groups: [TaskPriorityGroup]) -> [LorvexTask.ID] {
+    TaskPriorityGroup.visibleIDs(in: groups, later: !isTableMode && showLater ? visibleLaterTasks : [],
+      history: !isTableMode && showHistory ? visibleHistoryTaskPool : []) { group in
+      if isTableMode { return auditExpansion(group.priority).wrappedValue }
+      return group.priority.map { queueExpansion($0).wrappedValue } == true
     }
-    return tasks.map(\.id)
+  }
+}
+
+extension TaskPriorityGroup {
+  static func visibleIDs(
+    in groups: [Self], later: [LorvexTask], history: [LorvexTask], isExpanded: (Self) -> Bool
+  ) -> [LorvexTask.ID] {
+    groups.filter(isExpanded).flatMap { $0.tasks.map(\.id) } + later.map(\.id) + history.map(\.id)
   }
 }
