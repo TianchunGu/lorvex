@@ -1,49 +1,29 @@
-# Mac 时间轴缩放与精确选时（#5）
+# Mac 时间轴两档精度（#13）
 
-目标：今天右侧日程和日历日／周网格支持指针锚定的纵向缩放；默认 15 分钟，精细级别 5 分钟。月视图不变，不修改数据库、同步或 MCP。
+目标：今天、日历日／周全局共享 15 分钟（48pt/小时）与 5 分钟（144pt/小时），保留现有时间语义；不修改 DB、Sync、MCP 或月视图。
 
-前提：复用 CalendarWeekGridView 与 CalendarGridMove；保留移动的相对偏移，并保留现有最短时长（新建／任务拉伸 15 分钟，事件拉伸 20 分钟）。48–240pt/小时，144pt/小时进入精细级别。各网格持有自己的视图状态。
+实施与检查点：
+1. 将密度收敛为枚举，AppSettingsStore 以本地 UserDefaults 持久化；DEBUG 预览覆盖只读，不污染偏好。
+2. 单次捏合累计 ±12% 后只决策一次；同向边界也锁定；拖动阻断整次手势；阈值前仅做最大 2.5% 的渲染变换，Reduce Motion 跳过拉伸，回位使用 settle 令牌。
+3. 用拥有 NSScrollView/NSClipView 和 NSHostingView 的桥接统一更新内容、文档高度及指针／视口中心偏移；同一同步布局中完成，取消原异步缩放补滚动路径。普通滚动仍由 AppKit 处理，捏合期间吞掉伴随滚动。
+4. 网格线改为整个时间网格的一个 Canvas，保留字号、列宽、工作时段带区和拖放预览。
+5. 两档原生控件、快捷键及无障碍朗读；清除废弃本地化 key，复用本地化时长格式。
+6. 行为测试覆盖模型、手势、AppKit 同步锚定、持久化、预览和现有拖放；执行全量 Swift、英文地区复测、静态门禁及两档浅／深色截图审查。
+7. 中文语义提交并推送，仅向个人 fork 的 main 创建 Draft PR，Closes #13。不合并、不发布、不向上游提交。
 
-实施：
-1. 提取比例、锚点与新建范围的纯函数；将当前步长传到新建、移动、拉伸、任务拖入和预览。
-2. 为滚动视口加入 AppKit 捏合事件桥，仅消费本网格内的捏合；拖动中冻结比例和步长，普通滚动照常分发。
-3. 加入原生缩放菜单、键盘快捷键和辅助功能标签；刻度随精度更新，文字和列宽不缩放。
-4. 验证时间换算、连续锚定、极限、日边界、非整刻偏移和预览；运行 Swift 全量与静态门禁；检查浅／深色截图。
-5. 提交并推送至个人 fork，建立关联 issue 的 Draft PR，记录真实触控板和 VoiceOver 的待验收项。
+风险：合成输入和截图不能证明真实 120Hz 触控板的帧体验；人工验收前保持 Draft。桥接需保持环境传递、窗口尺寸变化、初始定位与普通滚动行为。
+回退：撤销本功能提交，无业务数据迁移；本地精度偏好可安全忽略。
 
-验收风险：SwiftUI 滚动布局异步，缩放定位必须等待新内容高度；初始自动定位不得覆盖手动缩放。截图与合成输入不能替代真实触控板冲突验收。
+## 人工验收（合并前）
 
-回退：撤销功能提交即可恢复固定时间轴，无业务数据迁移。人工验收前保持 PR 为 Draft；不发布 TestFlight，也不向上游提交。
+- [ ] 120Hz 触控板，块上与空白处张开／缩小：阈值、单次切换、回位、同向边界、指针锚定、日首／日尾无抖动。
+- [ ] 普通双指滚动、点击、顶部两档按钮、⌥⌘=／⌥⌘−／⌥⌘0；VoiceOver 朗读当前精度；Reduce Motion 不拉伸。
+- [ ] 创建 09:05—09:35、移动、两端拉伸、未安排任务与未知任务落点线；拖动中冻结档位，取消／撤销／重做。
+- [ ] 今天／日／周与窗口切换、重启保留精度；月视图不受影响。
 
-## 实现与验收记录
+## 英文地区复测
 
-- 日／周／今天共用同一比例状态与换算；300% 起启用 5 分钟步长，范围 100%–500%。缩放只写视图状态。
-- 捏合由仅覆盖滚动视口的 AppKit 事件桥接收，命中测试继续交给原有事件块；普通滚动事件不被拦截。拖动中不改变比例或步长。
-- 缩放定位等新内容高度就绪后执行，并丢弃旧定位请求；菜单缩放以视口中心为锚点。
-- 新建预览与提交共享范围计算，短拖动的 60 分钟回退一致；事件／任务的移动和拉伸预览共享最终落点算法。
-- 任务拖入：Mac 原生拖动剪贴板识别任务，以已加载任务的实际时长预览范围，按现有顺序放置并钳制在日内；不改写拖动载荷。不认识的任务不显示推测范围，释放后的载荷读取和写入仍走原来的路径。
-- 依据：[AppKit 拖动更新与剪贴板检查](https://developer.apple.com/documentation/appkit/nsdraggingdestination/draggingupdated(_:))；[SwiftUI 的 itemProviders 只在 performDrop 内有效](https://developer.apple.com/documentation/swiftui/dropinfo/itemproviders(for:)-93409)。实现没有在 SwiftUI 的 hover 回调中提前调用 itemProviders。
-
-自动验证：`apps/apple/script/verify_swift.sh`、`apps/apple/script/verify_static_gates.sh`。
-截图复现：在 `apps/apple` 执行 `LORVEX_TOUR_LAST_STOP=calendar-day LORVEX_TOUR_EXTRA_ARGS='-uiPreviewTimelineHourHeight 144 -AppleLanguages (zh-Hans)' script/ui_tour_macos.sh light <本地截图目录>`；深色替换 `light` 为 `dark`，默认倍率移除 `-uiPreviewTimelineHourHeight 144`。该参数仅在 DEBUG 的 `--ui-preview` 中生效。
-
-人工验收（合并前）：
-
-- [ ] 空白时段与事件／任务块上捏合均正常，左侧任务列表不缩放；普通双指滚动正常。
-- [ ] 指针约 10:00 处连续缩放、日首／日尾、100%／500% 边界无明显跳动。
-- [ ] 300% 下新建 09:05—09:35，09:00 移至 09:05；两端拉伸、任务从列表拖入及日尾预览与保存一致。
-- [ ] 拖动期间捏合不改变本次操作，取消、选择、撤销与重做正常。
-- [ ] ⌥⌘=／⌥⌘−／⌥⌘0 可用，VoiceOver 可识别缩放菜单、当前倍率与步长。
-
-## 2026-12-10 自动验证结果
-
-- `verify_swift.sh` 完成所有目标及测试目标编译、字符串目录编译。XCTest 零失败（含原有跳过）；核心服务 Swift Testing 234 项通过。
-- 本机地区 `zh_CN` 下，应用 Swift Testing 5483 项产生 110 条地区相关问题报告：既有测试固定期待英文日期、时区名称、时长单位等；本次新增 8 项缩放测试均通过。
-- 同一构建产物仅对测试进程指定 `en_US` 与英文后，应用 Swift Testing **5483 项／355 个套件全部通过**；没有修改系统语言／地区设置或这些既有测试。
-- `verify_static_gates.sh` 对暂存的完整变更通过，包括新文件的公开安全检查；`git diff --cached --check` 通过。
-- 已审查并本地保留今天、日视图、周视图共 9 张截图：100% 浅色、300% 浅色、300% 深色。文字与列宽保持正常尺寸，事件、刻度、当前时间线位置一致。截图不是实际手势或 VoiceOver 验收。
-
-英文地区复测入口（先完成正常脚本的构建与字符串编译，在 `apps/apple` 执行；使用当前所选 Xcode 工具链）：
+本机 zh_CN 下部分既有测试固定期待英文。先执行 verify_swift.sh 完成构建及字符串编译，再只对测试进程指定英文地区（不修改系统设置）：
 
 ```sh
 lorvex_developer_dir="$(xcode-select -p)"
@@ -54,3 +34,25 @@ DYLD_LIBRARY_PATH="$lorvex_developer_dir/Platforms/MacOSX.platform/Developer/usr
   --experimental-maximum-parallelization-width 4 \
   -AppleLanguages '(en)' -AppleLocale en_US --testing-library swift-testing
 ```
+
+## 2026-12-10 实现与验证记录
+
+- 分支基于个人 `main` 的 `b08ffdd3`。两档由同一个 `AppSettingsStore` 实例共享；独立日历窗口也注入该实例。拖动中的网格保留已应用档位，操作结束后同步待应用偏好。
+- 原生视口接管初始定位、普通滚动、尺寸变化和精度锚定；删除 SwiftUI 缩放补滚动与滚动阶段回调。捏合时不更新相同档位的宿主文档，视觉采样仅更新独立修饰器；切档才同步更新文档和 clip origin。
+- `CalendarTimelineZoomTests` 共 16 项：两档、阈值单次锁定、同向边界、弹性上限、Reduce Motion、拖动阻断、持久化、DEBUG 覆盖、指针／中心锚定、日边界、窗口尺寸、真实宿主标记位置、Canvas 像素层次与原拖放时间语义。
+- `verify_swift.sh` 完成全部目标／测试目标及字符串目录编译；XCTest 710 项（原有跳过 2 项）与另一个测试包 15 项均零失败，核心服务 Swift Testing 234 项通过。应用 Swift Testing 在本机 `zh_CN` 下运行 5489 项／355 套件，报告与既有记录同类的 110 条英文文本／地区断言差异；时间轴 16 项通过。
+- 复用已有时长本地化，移除三个无引用菜单 key，30 种语言目录完整；无第三方 UI 依赖与 DB／Sync／MCP 变更。
+- 无头截图矩阵：今天、日历周、日历日 × 15／5 分钟 × light／dark，共 12 张逐张审查。分段控件选中状态、原生字号、列宽和列对齐正常，当前时间线、日程／任务和实际工作时段带区保留。原图和唯一 SHA-256 清单按仓库约定仅保留在本地 `_shots/timeline-two-step/`，不提交生成的截图。
+- 截图只运行 DEBUG `--ui-preview` 的内存样例与独立预览偏好，不激活窗口，不打开真实数据库。它不替代上述人工触控板、快捷键、重启与 VoiceOver 验收。
+
+截图复现：在 `apps/apple` 中执行以下命令，将 `48` 换成 `144` 得到 5 分钟档，将 `light` 换成 `dark` 得到深色；每轮使用独立输出目录。
+
+```sh
+LORVEX_TOUR_LAST_STOP=calendar-day \
+LORVEX_TOUR_EXTRA_ARGS='-uiPreviewTimelineHourHeight 48 -AppleLanguages (zh-Hans)' \
+script/ui_tour_macos.sh light <本地输出目录>
+```
+
+AppKit API 依据：[NSClipView.scroll(to:)](https://developer.apple.com/documentation/appkit/nsclipview/scroll(to:))、[NSView.layoutSubtreeIfNeeded()](https://developer.apple.com/documentation/appkit/nsview/layoutsubtreeifneeded())、[NSHostingView.sizingOptions](https://developer.apple.com/documentation/swiftui/nshostingview/sizingoptions)。
+
+最终结果：同一最终构建按上面的英文地区入口复测，应用 Swift Testing **5489 项／355 套件全部通过**（160.832 秒），含时间轴全部 16 项。`verify_static_gates.sh` 全部通过，暂存区公开安全与 `git diff --cached --check` 通过。上述 `zh_CN` 的 110 条地区差异保留记录，不修改系统语言或既有英文断言。

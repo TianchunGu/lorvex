@@ -149,7 +149,10 @@ func lorvexWorkspaceScenesAcceptStore() async throws {
     widgetSnapshotPublisher: NoopWidgetSnapshotPublisher()
   )
 
-  _ = lorvexWorkspaceScenes(store: store)
+  let domain = "LorvexWindowIDTests.\(UUID().uuidString)"
+  let defaults = try #require(UserDefaults(suiteName: domain))
+  defer { defaults.removePersistentDomain(forName: domain) }
+  _ = lorvexWorkspaceScenes(store: store, settings: AppSettingsStore(defaults: defaults))
 }
 
 @MainActor

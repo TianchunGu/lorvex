@@ -237,7 +237,10 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   the main actor later, and repeat until the reported offset is the target. A
   size reported while the window opens may not be the one that holds, so ask
   again when the size changes under a view the person has not scrolled
-  (`CalendarTimeAxisTracker`).
+  (`CalendarTimeAxisTracker`). The Mac timeline owns an AppKit viewport instead:
+  `CalendarTimelineNativeScrollView` sets its explicit document size, lays out
+  the hosting view, and scrolls its clip view synchronously. Do not send a
+  precision change back through a deferred SwiftUI scroll request.
 - **A workspace can be open in two windows that share one store.** The main
   window and a workspace's own window (⌥⌘1–⌥⌘5) draw from the same
   `AppStore`. A value a window derives from its own size and writes to the

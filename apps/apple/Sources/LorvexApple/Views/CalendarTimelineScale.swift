@@ -4,34 +4,30 @@ import SwiftUI
 /// Display density and selection precision; neither changes stored times.
 struct CalendarTimelineScale: Equatable {
   static let defaultHeight = LorvexDesign.CalendarMetrics.hourHeight
-  static let maximumHeight: CGFloat = 240
   static let fineHeight: CGFloat = 144
-  let hourHeight: CGFloat
+  enum Precision: String, CaseIterable {
+    case overview, fine
+    var minutes: Int { self == .fine ? 5 : 15 }
+  }
+  let precision: Precision
+  var hourHeight: CGFloat { precision == .fine ? Self.fineHeight : Self.defaultHeight }
+  var snapMinutes: Int { precision.minutes }
 
-  init(hourHeight: CGFloat = defaultHeight) {
-    self.hourHeight = hourHeight.isFinite
-      ? min(Self.maximumHeight, max(Self.defaultHeight, hourHeight)) : Self.defaultHeight
+  init(precision: Precision = .overview) { self.precision = precision }
+
+  init(hourHeight: CGFloat) {
+    precision = hourHeight.isFinite && hourHeight >= Self.fineHeight ? .fine : .overview
   }
 
-  static var initial: Self {
+  static func resolved(precision: Precision, arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
     #if DEBUG
-    let arguments = ProcessInfo.processInfo.arguments
     if arguments.contains("--ui-preview"),
       let index = arguments.firstIndex(of: "-uiPreviewTimelineHourHeight"),
       arguments.indices.contains(index + 1), let height = Double(arguments[index + 1]) {
       return Self(hourHeight: height)
     }
     #endif
-    return Self()
-  }
-
-  var snapMinutes: Int { hourHeight >= Self.fineHeight ? 5 : 15 }
-  var canZoomIn: Bool { hourHeight < Self.maximumHeight }
-  var canZoomOut: Bool { hourHeight > Self.defaultHeight }
-
-  func magnified(by delta: CGFloat) -> Self {
-    guard delta.isFinite else { return self }
-    return Self(hourHeight: hourHeight * max(0, 1 + delta))
+    return Self(precision: precision)
   }
 
   /// Both preview and commit use this range, including the midnight clamp.

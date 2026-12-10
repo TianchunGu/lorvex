@@ -21,20 +21,84 @@ import Testing
     #expect(viewport.receive(delta: 0.1, phase: [], at: CGPoint(x: 100, y: 100)))
     #expect(!viewport.receive(delta: 0.1, phase: .began, at: CGPoint(x: -10, y: 100)))
   }
-  @Test func precisionAndLimits() {
+  @Test func twoPrecisionsHaveEqualTwelvePointSlots() {
+    for precision in CalendarTimelineScale.Precision.allCases {
+      let scale = CalendarTimelineScale(precision: precision)
+      #expect(scale.hourHeight * CGFloat(scale.snapMinutes) / 60 == 12)
+    }
+    #expect(CalendarTimelineScale().hourHeight == 48)
     #expect(CalendarTimelineScale().snapMinutes == 15)
-    #expect(CalendarTimelineScale(hourHeight: 143).snapMinutes == 15)
-    #expect(CalendarTimelineScale(hourHeight: 144).snapMinutes == 5)
-    #expect(CalendarTimelineScale(hourHeight: 144).magnified(by: -0.1).snapMinutes == 15)
-    #expect(CalendarTimelineScale(hourHeight: -100).hourHeight == 48)
-    #expect(CalendarTimelineScale(hourHeight: 999).hourHeight == 240)
-    #expect(CalendarTimelineScale(hourHeight: .nan).hourHeight == 48)
-    #expect(CalendarTimelineScale().magnified(by: .infinity) == CalendarTimelineScale())
-    var scale = CalendarTimelineScale()
-    for _ in 0..<100 { scale = scale.magnified(by: 0.2) }
-    #expect(scale.hourHeight == 240)
-    for _ in 0..<100 { scale = scale.magnified(by: -0.2) }
-    #expect(scale.hourHeight == 48)
+    #expect(CalendarTimelineScale(precision: .fine).hourHeight == 144)
+    #expect(CalendarTimelineScale(precision: .fine).snapMinutes == 5)
+    for height: CGFloat in [-100, 0, 48, 96, 143, .nan, .infinity] {
+      #expect(CalendarTimelineScale(hourHeight: height).precision == .overview)
+    }
+    #expect(CalendarTimelineScale(hourHeight: 999).hourHeight == 144)
+  }
+
+  @Test func thresholdLocksOnceIncludingSameDirectionBoundary() {
+    var pinch = CalendarTimelinePinch()
+    #expect(pinch.update(delta: 0.06, current: .overview) == nil)
+    #expect(pinch.update(delta: 0.05, current: .overview) == nil)
+    #expect(pinch.update(delta: 0.02, current: .overview) == .fine)
+    #expect(pinch.update(delta: -1, current: .fine) == nil)
+    #expect(pinch.isLocked)
+    pinch = CalendarTimelinePinch()
+    #expect(pinch.update(delta: -0.13, current: .fine) == .overview)
+    #expect(pinch.update(delta: 0.5, current: .overview) == nil)
+    for precision in CalendarTimelineScale.Precision.allCases {
+      pinch = CalendarTimelinePinch()
+      let outward: CGFloat = precision == .fine ? 0.13 : -0.13
+      #expect(pinch.update(delta: outward, current: precision) == nil)
+      #expect(pinch.isLocked)
+      #expect(pinch.update(delta: -outward * 3, current: precision) == nil)
+    }
+  }
+
+  @Test func resistanceIsBoundedAndMotionAndDragAware() {
+    for delta: CGFloat in [-100, -0.11, 0, 0.11, 100, .nan, .infinity] {
+      var pinch = CalendarTimelinePinch()
+      _ = pinch.update(delta: delta, current: .overview)
+      #expect(abs(pinch.stretch(reduceMotion: false) - 1) <= CalendarTimelinePinch.maximumStretch)
+      #expect(pinch.stretch(reduceMotion: true) == 1)
+    }
+    var pinch = CalendarTimelinePinch()
+    _ = pinch.update(delta: 0.08, current: .overview)
+    #expect(pinch.stretch(reduceMotion: false) > 1)
+    #expect(pinch.update(delta: 0.08, current: .overview, blocked: true) == nil)
+    #expect(pinch.stretch(reduceMotion: false) == 1)
+    #expect(pinch.update(delta: 0.5, current: .overview, blocked: false) == nil)
+    pinch = CalendarTimelinePinch()
+    #expect(pinch.cumulative == 0)
+    #expect(!pinch.isLocked)
+  }
+
+  @MainActor @Test func persistenceAndPreviewOverride() throws {
+    let domain = "CalendarTimelineZoomTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let settings = AppSettingsStore(defaults: defaults, environment: [:])
+    #expect(settings.timelinePrecision == .overview)
+    settings.timelinePrecision = .fine
+    #expect(AppSettingsStore(defaults: defaults, environment: [:]).timelinePrecision == .fine)
+    #expect(CalendarTimelineScale.resolved(precision: settings.timelinePrecision, arguments: []).hourHeight == 144)
+    #expect(CalendarTimelineScale.resolved(precision: .overview,
+      arguments: ["-uiPreviewTimelineHourHeight", "144"]).precision == .overview)
+    #if DEBUG
+    #expect(CalendarTimelineScale.resolved(precision: .overview,
+      arguments: ["--ui-preview", "-uiPreviewTimelineHourHeight", "144"]).precision == .fine)
+    #expect(CalendarTimelineScale.resolved(precision: .fine,
+      arguments: ["--ui-preview", "-uiPreviewTimelineHourHeight", "48"]).precision == .overview)
+    for suffix in [[], ["bad"], ["nan"]] {
+      #expect(CalendarTimelineScale.resolved(precision: .overview,
+        arguments: ["--ui-preview", "-uiPreviewTimelineHourHeight"] + suffix).precision == .overview)
+    }
+    #endif
+    #expect(defaults.string(forKey: AppSettingsStore.Key.timelinePrecision) == "fine")
+    settings.timelinePrecision = .overview
+    #expect(AppSettingsStore(defaults: defaults, environment: [:]).timelinePrecision == .overview)
+    defaults.set("unknown", forKey: AppSettingsStore.Key.timelinePrecision)
+    #expect(AppSettingsStore(defaults: defaults, environment: [:]).timelinePrecision == .overview)
   }
 
   @Test func creationPreviewAndCommitShareFineTimesAndMinimumLength() {
@@ -162,7 +226,7 @@ import Testing
   }
 
   @Test func existingOffsetsSurviveMovesAndZooming() {
-    for height: CGFloat in [48, 96, 144, 192, 240] {
+    for height: CGFloat in [48, 144] {
       let scale = CalendarTimelineScale(hourHeight: height)
       let original = 547..<581
       let noMove = CalendarGridMove.landing(startMinute: original.lowerBound, duration: original.count,
@@ -178,39 +242,109 @@ import Testing
     }
   }
 
-  @Test func pointerTimeStaysFixedAcrossContinuousZoom() {
+  @Test func pointerTimeStaysFixedAcrossPrecisionChanges() {
     let anchor = CalendarTimelineZoomAnchor(offset: 280, pointerY: 200,
       viewportHeight: 500, hourHeight: 48)
     #expect(anchor.minute == 600)
-    for height: CGFloat in [60, 96, 144, 240, 144, 96, 48] {
+    for height: CGFloat in [144, 48, 144, 48] {
       let scale = CalendarTimelineScale(hourHeight: height)
       #expect(abs((anchor.offset(at: scale) + 200) / height * 60 - 600) < 0.0001)
     }
     let top = CalendarTimelineZoomAnchor(offset: 0, pointerY: 0,
       viewportHeight: 500, hourHeight: 48)
-    #expect(top.offset(at: CalendarTimelineScale(hourHeight: 240)) == 0)
-    let bottom = CalendarTimelineZoomAnchor(offset: 5260, pointerY: 500,
-      viewportHeight: 500, hourHeight: 240)
+    #expect(top.offset(at: CalendarTimelineScale(hourHeight: 144)) == 0)
+    let bottom = CalendarTimelineZoomAnchor(offset: 2956, pointerY: 500,
+      viewportHeight: 500, hourHeight: 144)
     #expect(bottom.offset(at: CalendarTimelineScale()) == 652)
   }
 
-  @MainActor @Test func zoomPlacementWaitsForLayoutAndNeverReanchorsToNow() {
-    let tracker = CalendarTimeAxisTracker()
-    let oldRequest = tracker.geometryChanged(to: .init(scrollableHeight: 652, offset: 280),
-      anchorHour: 8, hourHeight: 48)!
-    let scale = CalendarTimelineScale(hourHeight: 144)
-    let anchor = CalendarTimelineZoomAnchor(offset: 280, pointerY: 200,
-      viewportHeight: 500, hourHeight: 48)
-    tracker.zoomed(to: scale, anchor: anchor)
-    #expect(!tracker.stillWants(oldRequest))
-    #expect(tracker.geometryChanged(to: .init(scrollableHeight: 652, offset: 280),
-      anchorHour: 8, hourHeight: 144) == nil)
-    let request = tracker.geometryChanged(to: .init(scrollableHeight: 2956, offset: 280),
-      anchorHour: 8, hourHeight: 144)
-    #expect(request?.offset == 1240)
-    #expect(tracker.stillWants(request!))
-    #expect(tracker.geometryChanged(to: .init(scrollableHeight: 2956, offset: 1240),
-      anchorHour: 8, hourHeight: 144) == nil)
-    #expect(tracker.anchorMoved(toHour: 11, hourHeight: 144) == nil)
+  @MainActor @Test func nativeViewportPlacesHeightAndOffsetSynchronously() throws {
+    let view = CalendarTimelineNativeScrollView(frame: CGRect(x: 0, y: 0, width: 700, height: 500))
+    let marker = NSView()
+    func update(_ precision: CalendarTimelineScale.Precision, anchor: CalendarTimelineZoomAnchor? = nil,
+      signature: String = "week", hour: Int = 8) {
+      let scale = CalendarTimelineScale(precision: precision)
+      view.update(content: AnyView(ZStack(alignment: .topLeading) {
+        Color.clear
+        TimelinePositionProbe(marker: marker).frame(width: 20, height: 20)
+          .offset(y: 10 * scale.hourHeight)
+      }.frame(height: scale.hourHeight * 24)),
+        scale: scale, anchorHour: hour, signature: signature, anchor: anchor)
+      view.layoutSubtreeIfNeeded()
+    }
+    update(.overview)
+    let clipHeight = view.contentView.bounds.height
+    #expect(clipHeight == 500)
+    #expect(view.contentView.bounds.minY == 384)
+    view.contentView.scroll(to: CGPoint(x: 0, y: 280))
+    let pointer = try #require(view.anchor(pointerY: 200))
+    #expect(pointer.minute == 600)
+    update(.fine, anchor: pointer)
+    #expect(view.documentView?.frame.height == 3456)
+    #expect(view.contentView.bounds.minY == 1240)
+    let markerRect = marker.convert(marker.bounds, to: view.documentView)
+    #expect(markerRect.minY == 1440)
+    // No run-loop turn or geometry callback is needed for either assertion.
+    update(.fine, hour: 11)
+    #expect(view.contentView.bounds.minY == 1240)
+    let center = try #require(view.anchor())
+    update(.overview)
+    #expect(view.documentView?.frame.height == 1152)
+    #expect(view.contentView.bounds.minY == center.offset(at: CalendarTimelineScale()))
+    update(.fine, signature: "nextWeek", hour: 7)
+    update(.fine, signature: "anotherWeek", hour: 7)
+    #expect(view.contentView.bounds.minY == CGFloat(7 * 144))
   }
+
+  @MainActor @Test func nativeViewportClampsEdgesAndResizesWithoutChangingColumns() throws {
+    let view = CalendarTimelineNativeScrollView(frame: CGRect(x: 0, y: 0, width: 700, height: 500))
+    func update(_ precision: CalendarTimelineScale.Precision, anchor: CalendarTimelineZoomAnchor? = nil) {
+      let scale = CalendarTimelineScale(precision: precision)
+      view.update(content: AnyView(Color.clear), scale: scale, anchorHour: 0, signature: "day", anchor: anchor)
+    }
+    update(.fine)
+    view.contentView.scroll(to: CGPoint(x: 0, y: 2956))
+    update(.overview, anchor: view.anchor(pointerY: 500))
+    #expect(view.contentView.bounds.minY == 652)
+    #expect(view.documentView?.frame.width == 700)
+    view.setFrameSize(CGSize(width: 500, height: 600))
+    view.layoutSubtreeIfNeeded()
+    #expect(view.documentView?.frame.width == 500)
+    #expect(view.contentView.bounds.minY <= 552)
+    view.contentView.scroll(to: .zero)
+    update(.fine, anchor: view.anchor(pointerY: 0))
+    #expect(view.contentView.bounds.minY == 0)
+    #expect(view.documentView?.frame.width == 500)
+    #expect(CalendarTimelineGridLines.opacity(at: 0) > CalendarTimelineGridLines.opacity(at: 30))
+    #expect(CalendarTimelineGridLines.opacity(at: 30) > CalendarTimelineGridLines.opacity(at: 5))
+  }
+  @MainActor @Test func canvasDrawsBothPrecisionsWithAlignedColumnsAndQuietSubdivisions() throws {
+    for precision in CalendarTimelineScale.Precision.allCases {
+      let scale = CalendarTimelineScale(precision: precision)
+      let renderer = ImageRenderer(content:
+        CalendarTimelineGridLines(scale: scale, gutterWidth: 50, dayCount: 2)
+          .frame(width: 250, height: scale.hourHeight * 24)
+          .background(Color.white).environment(\.displayScale, 1).environment(\.colorScheme, .light))
+      renderer.scale = 1
+      let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+      func brightness(_ x: Int, _ y: Int) throws -> CGFloat {
+        let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+        return (color.redComponent + color.greenComponent + color.blueComponent) / 3
+      }
+      let hour = Int(scale.hourHeight)
+      let step = Int(scale.hourHeight * CGFloat(scale.snapMinutes) / 60)
+      #expect(try brightness(100, hour) < brightness(100, hour / 2))
+      #expect(try brightness(100, hour / 2) < brightness(100, step))
+      #expect(try abs(brightness(25, hour) - brightness(25, 1)) < 0.0001)
+      #expect(try brightness(149, 1) < brightness(148, 1))
+      #expect(try brightness(249, 1) < brightness(248, 1))
+    }
+  }
+
+}
+
+private struct TimelinePositionProbe: NSViewRepresentable {
+  let marker: NSView
+  func makeNSView(context: Context) -> NSView { marker }
+  func updateNSView(_ nsView: NSView, context: Context) {}
 }

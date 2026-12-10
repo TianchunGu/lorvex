@@ -118,11 +118,6 @@ RULES = [
     # --- macOSCalendarWeekGridUsesSharedDensityMetrics ---
     ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridComponents.swift'), 'enum CalendarWeekGridMetrics'),
     ('contains', ('file', 'Sources/LorvexCore/Support/LorvexDesign.swift'), 'public static let hourHeight: CGFloat = 48'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridComponents.swift'), 'static let hourHeight = LorvexDesign.CalendarMetrics.hourHeight'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridComponents.swift'), 'static let gutterWidth: CGFloat = 50'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridComponents.swift'), 'static let halfHourLineOpacity'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridComponents.swift'), 'struct CalendarWeekGridHourCell: View'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridView.swift'), '.frame(width: 1)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridView.swift'), 'emptyOverlayMaxWidth'),
     ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridChrome.swift'), 'CalendarWeekGridMetrics.headerGutterHeight'),
     ('contains', ('file', 'Sources/LorvexApple/Views/CalendarWeekGridChrome.swift'), 'CalendarWeekGridMetrics.dayNumberSize'),

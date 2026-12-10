@@ -6,43 +6,34 @@ extension CalendarWeekGridView {
   var timelineZoomMenu: some View {
     HStack {
       Spacer()
-      Menu {
-        Button {
-          setTimelineScale(CalendarTimelineScale(hourHeight: hourHeight + CalendarTimelineScale.defaultHeight))
-        } label: {
-          Label(String(localized: "calendar.zoom.in", defaultValue: "Zoom In",
-            table: "Localizable", bundle: LorvexL10n.bundle), systemImage: "plus.magnifyingglass")
-        }
-        .keyboardShortcut("=", modifiers: [.command, .option])
-        .disabled(!timelineScale.canZoomIn)
-        Button {
-          setTimelineScale(CalendarTimelineScale(hourHeight: hourHeight - CalendarTimelineScale.defaultHeight))
-        } label: {
-          Label(String(localized: "calendar.zoom.out", defaultValue: "Zoom Out",
-            table: "Localizable", bundle: LorvexL10n.bundle), systemImage: "minus.magnifyingglass")
-        }
-        .keyboardShortcut("-", modifiers: [.command, .option])
-        .disabled(!timelineScale.canZoomOut)
-        Divider()
-        Button(String(localized: "calendar.zoom.reset", defaultValue: "Reset Timeline Scale",
-            table: "Localizable", bundle: LorvexL10n.bundle)) {
-          setTimelineScale(CalendarTimelineScale())
-        }
-        .keyboardShortcut("0", modifiers: [.command, .option])
-        .disabled(!timelineScale.canZoomOut)
+      Picker(selection: Binding(get: { timelineScale.precision }, set: { precision in
+        setTimelineScale(CalendarTimelineScale(precision: precision))
+      })) {
+        Text(LorvexDurationFormat.minutes(15, style: .spoken))
+          .tag(CalendarTimelineScale.Precision.overview)
+        Text(LorvexDurationFormat.minutes(5, style: .spoken))
+          .tag(CalendarTimelineScale.Precision.fine)
       } label: {
-        HStack(spacing: LorvexDesign.Spacing.xs) {
-          Image(systemName: "plus.magnifyingglass")
-          Text(verbatim: "\(Int(hourHeight / CalendarTimelineScale.defaultHeight * 100))% · \(LorvexDurationFormat.minutes(snapMinutes))")
-            .monospacedDigit()
-        }
+        Text(String(localized: "calendar.zoom.title", defaultValue: "Timeline Scale",
+          table: "Localizable", bundle: LorvexL10n.bundle))
       }
-      .menuStyle(.borderlessButton)
+      .pickerStyle(.segmented)
+      .labelsHidden()
       .fixedSize()
-      .font(LorvexDesign.Typography.tertiaryText)
+      .controlSize(.small)
+      .background {
+        HStack {
+          precisionShortcut(.overview, shortcut: "-")
+          precisionShortcut(.fine, shortcut: "=")
+          precisionShortcut(.overview, shortcut: "0")
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+      }
       .accessibilityLabel(String(localized: "calendar.zoom.title", defaultValue: "Timeline Scale",
-            table: "Localizable", bundle: LorvexL10n.bundle))
-      .accessibilityValue(Text(verbatim: "\(Int(hourHeight / CalendarTimelineScale.defaultHeight * 100))% · \(LorvexDurationFormat.minutes(snapMinutes, style: .spoken))"))
+        table: "Localizable", bundle: LorvexL10n.bundle))
+      .accessibilityValue(LorvexDurationFormat.minutes(snapMinutes, style: .spoken))
       .accessibilityIdentifier("calendar.timeline.zoom")
       .disabled(hasActiveDrag || magnificationAnchor != nil)
     }
@@ -50,31 +41,61 @@ extension CalendarWeekGridView {
     .padding(.vertical, LorvexDesign.Spacing.xs)
   }
 
+  private func precisionShortcut(_ precision: CalendarTimelineScale.Precision,
+    shortcut: KeyEquivalent
+  ) -> some View {
+    Button(LorvexDurationFormat.minutes(precision.minutes, style: .spoken)) {
+      setTimelineScale(CalendarTimelineScale(precision: precision))
+    }
+    .keyboardShortcut(shortcut, modifiers: [.command, .option])
+  }
+
   func magnifyTimeline(delta: CGFloat, phase: NSEvent.Phase, pointerY: CGFloat, viewportHeight: CGFloat) {
-    defer {
-      if phase.isEmpty || phase.contains(.ended) || phase.contains(.cancelled) { magnificationAnchor = nil }
-    }
-    guard !hasActiveDrag, NSEvent.pressedMouseButtons == 0 else { return }
     if magnificationAnchor == nil || phase.contains(.began) {
-      magnificationAnchor = CalendarTimelineZoomAnchor(offset: timeAxis.geometry.offset,
-        pointerY: pointerY, viewportHeight: viewportHeight, hourHeight: hourHeight)
+      magnificationAnchor = timelineScroll.anchor(pointerY: pointerY)
+      timelineScroll.isMagnifying = true
+      timelineGesture.pinch = CalendarTimelinePinch()
+      elasticFeedback.anchorY = viewportHeight > 0 ? min(1, max(0, pointerY / viewportHeight)) : 0.5
     }
-    if let anchor = magnificationAnchor {
-      applyTimelineScale(timelineScale.magnified(by: delta), anchor: anchor)
+    let finished = phase.isEmpty || phase.contains(.ended) || phase.contains(.cancelled)
+    defer { if finished { endTimelineMagnification() } }
+    guard !phase.contains(.cancelled) else { return }
+    if let precision = timelineGesture.pinch.update(delta: delta, current: timelineScale.precision,
+      blocked: hasActiveDrag || NSEvent.pressedMouseButtons != 0), let anchor = magnificationAnchor {
+      applyTimelineScale(CalendarTimelineScale(precision: precision), anchor: anchor)
+      settings.timelinePrecision = precision
     }
+    let stretch = timelineGesture.pinch.stretch(reduceMotion: reduceMotion || lorvexReduceMotionEnabled)
+    if timelineGesture.pinch.isLocked || timelineGesture.pinch.isBlocked { resetElasticFeedback() }
+    else { elasticFeedback.scale = stretch }
+  }
+
+  func resetElasticFeedback() {
+    lorvexAnimated(LorvexDesign.Motion.settle) { elasticFeedback.scale = 1 }
+  }
+
+  func endTimelineMagnification() {
+    magnificationAnchor = nil
+    timelineScroll.isMagnifying = false
+    timelineGesture.pinch = CalendarTimelinePinch()
+    resetElasticFeedback()
+    syncTimelinePrecision()
+  }
+
+  func syncTimelinePrecision() {
+    guard !hasActiveDrag, magnificationAnchor == nil else { return }
+    applyTimelineScale(desiredTimelineScale, anchor: timelineScroll.anchor())
   }
 
   func setTimelineScale(_ scale: CalendarTimelineScale) {
     guard !hasActiveDrag, magnificationAnchor == nil else { return }
-    let height = timeAxis.geometry.viewportHeight
-    let anchor = CalendarTimelineZoomAnchor(offset: timeAxis.geometry.offset,
-      pointerY: height / 2, viewportHeight: height, hourHeight: hourHeight)
-    applyTimelineScale(scale, anchor: anchor)
+    applyTimelineScale(scale, anchor: timelineScroll.anchor())
+    settings.timelinePrecision = scale.precision
   }
 
-  private func applyTimelineScale(_ scale: CalendarTimelineScale, anchor: CalendarTimelineZoomAnchor) {
+  private func applyTimelineScale(_ scale: CalendarTimelineScale, anchor: CalendarTimelineZoomAnchor?) {
     guard scale != timelineScale else { return }
-    timeAxis.zoomed(to: scale, anchor: anchor)
-    timelineScale = scale
+    timelineScroll.pendingAnchor = anchor
+    appliedTimelineScale = scale
   }
 }

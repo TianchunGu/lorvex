@@ -50,7 +50,7 @@ struct LorvexAppleApp: App {
       openWindow(.main)
     }
 
-    lorvexWorkspaceScenes(store: store)
+    lorvexWorkspaceScenes(store: store, settings: settings)
 
     lorvexDetachedScenes(store: store)
 
