@@ -126,7 +126,7 @@
   /// cap, and scrolls within the cap beyond it.
   @Suite("Scroll cap layout")
   @MainActor
-  struct MobileScrollCapLayoutTests {
+  struct LorvexScrollCapLayoutTests {
     private final class Reading {
       var height: CGFloat = -1
     }
@@ -160,26 +160,26 @@
 
     @Test("a scroll view shorter than the cap keeps its content's height, however much room is offered")
     func shortContentKeepsItsHeight() {
-      let layout = MobileScrollCapLayout(maxHeight: 120) { scrolling(height: 30) }
+      let layout = LorvexScrollCapLayout(maxHeight: 120) { scrolling(height: 30) }
       #expect(laidOutHeight(layout, offered: 500) == 30)
     }
 
     @Test("a scroll view taller than the cap takes the cap")
     func tallContentTakesTheCap() {
-      let layout = MobileScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }
+      let layout = LorvexScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }
       #expect(laidOutHeight(layout, offered: 500) == 120)
     }
 
     @Test("a scroll view offered less room than the cap takes the room offered")
     func offeredRoomBelowTheCapWins() {
-      let layout = MobileScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }
+      let layout = LorvexScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }
       #expect(laidOutHeight(layout, offered: 80) == 80)
     }
 
     @Test("the ideal height is the content's, up to the cap")
     func idealHeightIsCapped() {
-      #expect(fittingHeight(MobileScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }) == 120)
-      #expect(fittingHeight(MobileScrollCapLayout(maxHeight: 120) { scrolling(height: 30) }) == 30)
+      #expect(fittingHeight(LorvexScrollCapLayout(maxHeight: 120) { scrolling(height: 300) }) == 120)
+      #expect(fittingHeight(LorvexScrollCapLayout(maxHeight: 120) { scrolling(height: 30) }) == 30)
     }
   }
 #endif

@@ -8,18 +8,20 @@ import SwiftUI
 /// the limit however little it holds. The layout asks for the content's own
 /// height instead, by offering the scroll view no height, and caps that. The
 /// subview is then placed in the height the layout takes.
-struct MobileScrollCapLayout: Layout {
+public struct LorvexScrollCapLayout: Layout {
   /// The most height the layout takes, and the most the subview is offered.
-  var maxHeight: CGFloat
+  public var maxHeight: CGFloat
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  public init(maxHeight: CGFloat) { self.maxHeight = maxHeight }
+
+  public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let content = subviews.first else { return .zero }
     let ideal = content.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
     let limit = min(proposal.height ?? maxHeight, maxHeight)
     return CGSize(width: ideal.width, height: min(ideal.height, limit))
   }
 
-  func placeSubviews(
+  public func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
   ) {
     guard let content = subviews.first else { return }

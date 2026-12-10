@@ -269,7 +269,7 @@ struct MCPResponseFencingSweepTests {
     _ = try await call("pause_task", ["id": .string(data.task)])
     data.workSession = try #require(try await service.loadWorkSessions(taskID: data.task).first).id
     _ = try await call("update_work_session", ["id": .string(data.workSession),
-      "started_at": "2026-05-30T08:00:00.000Z", "ended_at": "2026-05-30T08:25:00.000Z"])
+      "started_at": "2026-05-26T08:00:00.000Z", "ended_at": "2026-05-26T08:25:00.000Z"])
 
     // The hand-off stays on the task, so every read of it carries the request.
     _ = try await call(
@@ -437,7 +437,9 @@ struct MCPResponseFencingSweepTests {
     let task = Value.string(data.task)
     let blocked = Value.string(data.blocked)
     _ = try await call("update_work_session", ["id": .string(data.workSession),
-      "started_at": "2026-05-30T08:00:00.000Z", "ended_at": "2026-05-30T08:20:00.000Z"])
+      "started_at": "2026-05-26T08:00:00.000Z", "ended_at": "2026-05-26T08:20:00.000Z"])
+    _ = try await call("create_work_session", ["task_id": task,
+      "started_at": "2026-05-25T08:00:00Z", "ended_at": "2026-05-25T08:10:00Z"])
     _ = try await call("delete_work_session", ["id": .string(data.workSession)])
 
 
@@ -612,7 +614,7 @@ struct MCPResponseFencingSweepTests {
       ("get_upcoming_tasks", ["days": 3650, "shape": "full"]),
       ("get_weekly_brief", [:]),
       ("list_work_sessions", [:]),
-      ("get_work_summary", ["date": "2026-05-30"]),
+      ("get_work_summary", ["date": "2026-05-26"]),
       ("list_all_tags", [:]),
       ("list_daily_backups", [:]),
       ("list_tasks", [:]),

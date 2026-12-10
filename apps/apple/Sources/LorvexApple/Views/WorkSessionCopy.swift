@@ -2,6 +2,16 @@ import LorvexCore
 import SwiftUI
 
 enum WorkSessionCopy {
+  static var add: String {
+    String(localized: "work.add", defaultValue: "Log past work", table: "Localizable", bundle: LorvexL10n.bundle)
+  }
+  static var overlap: String {
+    String(localized: "work.overlap", defaultValue: "Overlaps with recorded work",
+      table: "Localizable", bundle: LorvexL10n.bundle)
+  }
+  static var saveOverlap: String {
+    String(localized: "work.save_overlap", defaultValue: "Save for review", table: "Localizable", bundle: LorvexL10n.bundle)
+  }
   static var title: String {
     String(
       localized: "work.title", defaultValue: "Actual time", table: "Localizable",

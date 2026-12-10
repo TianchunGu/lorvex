@@ -286,12 +286,12 @@ struct DailyReviewJournalTests {
     #expect(store.dailyReviewMood == 4)
   }
 
-  private struct CaptureButtonAction: PrimitiveButtonStyle {
-    let appeared: (@escaping () -> Void) -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-      configuration.label.onAppear { appeared { configuration.trigger() } }
+  private func editButton(in element: AnyObject) -> AnyObject? {
+    if element.accessibilityIdentifier?() == "reviews.daily.editEntry" { return element }
+    for child in element.accessibilityChildren?() ?? [] {
+      if let match = editButton(in: child as AnyObject) { return match }
     }
+    return nil
   }
 
   @Test("Edit resumes typing at the end of a saved journal field", arguments: [true, false])
@@ -304,17 +304,24 @@ struct DailyReviewJournalTests {
     let saved = try await core.importDailyReview(date: day, summary: hasSummary ? original : "",
       mood: nil, energyLevel: nil, wins: nil, blockers: hasSummary ? nil : original, learnings: nil)
     store.adoptLoadedDailyReview(saved, readFor: day)
-    // Edit is the only button on a saved day with no tasks, events or habits.
-    var actions: [() -> Void] = []
     let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day)
-      .buttonStyle(CaptureButtonAction { actions.append($0) }))
+      .environment(\.accessibilityEnabled, true))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 780),
       styleMask: [.titled], backing: .buffered, defer: false)
     window.contentView = host
     defer { window.contentView = nil }
-    host.layoutSubtreeIfNeeded()
-    try #require(actions.count == 1)
-    actions[0]()
+    // SwiftUI exposes a native scroll view's descendants when an accessibility client
+    // requests them. Scope that request to this synchronous offscreen button press.
+    let app = NSApplication.shared
+    let enhanced = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+    let previous = app.accessibilityAttributeValue(enhanced)
+    do {
+      app.accessibilitySetValue(true, forAttribute: enhanced)
+      defer { app.accessibilitySetValue(previous, forAttribute: enhanced) }
+      host.layoutSubtreeIfNeeded()
+      let edit = try #require(editButton(in: host))
+      try #require(edit.accessibilityPerformPress?() == true)
+    }
     let prompt = hasSummary ? ReviewCalmCopy.notePrompt : ReviewCalmCopy.blockersPrompt
     for _ in 0..<30 {
       host.layoutSubtreeIfNeeded()

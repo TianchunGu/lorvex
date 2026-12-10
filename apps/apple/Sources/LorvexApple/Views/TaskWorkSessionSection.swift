@@ -3,7 +3,8 @@ import SwiftUI
 
 struct TaskWorkSessionSection: View {
   @Bindable var store: AppStore
-  let taskID: String
+  let task: LorvexTask
+  @State private var adding = false
   @State private var sessions: [LorvexWorkSession] = []
   @State private var editing: LorvexWorkSession?
   @State private var expanded = false
@@ -33,6 +34,8 @@ struct TaskWorkSessionSection: View {
             .accessibilityIdentifier("task.detail.work.total")
           }
         }
+        Button(WorkSessionCopy.add) { adding = true }
+          .accessibilityIdentifier("task.detail.work.add")
         if loading {
           ProgressView().controlSize(.small)
         } else if failed {
@@ -67,7 +70,10 @@ struct TaskWorkSessionSection: View {
         }
       }
     }
-    .task(id: "\(taskID):\(store.taskDataGeneration)") { await load() }
+    .task(id: "\(task.id):\(store.taskDataGeneration)") { await load() }
+    .sheet(isPresented: $adding) {
+      WorkSessionCreateSheet(store: store, task: task) { Task { await load() } }
+    }
     .sheet(item: $editing) { session in
       WorkSessionEditSheet(store: store, session: session) { Task { await load() } }
     }
@@ -75,7 +81,7 @@ struct TaskWorkSessionSection: View {
 
   private func load() async {
     do {
-      let loaded = try await store.core.loadWorkSessions(taskID: taskID)
+      let loaded = try await store.core.loadWorkSessions(taskID: task.id)
       guard !Task.isCancelled else { return }
       sessions = loaded
       failed = false

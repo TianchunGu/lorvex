@@ -3943,7 +3943,12 @@ to correct its start/end or delete a mistaken entry. The Calendar's day and week
 views show actual blocks beside planned blocks, including work on unscheduled
 tasks. Calendar dates and daily totals use Lorvex's configured time zone.
 
-Daily Review groups recorded time by the list captured when work started, with
+On Mac, choose **Log past work** in task details or Daily Review to add a finished interval.
+A past review opens at 09:00 on that day. Search includes completed, cancelled and archived tasks.
+If times overlap, check the listed intervals before choosing **Save for review**. Both intervals
+stay out of totals until their overlap is resolved.
+
+Daily Review groups recorded time by the list captured when work was recorded, with
 a total and each list's share. Unfinished tasks count too. Midnight intervals
 are split between their actual calendar days. Shares describe recorded time;
 they do not grade attention quality.
@@ -3978,7 +3983,7 @@ The MCP host exposes tools across these domains:
 | **Tasks** | `create_task`, `update_task`, `get_task`, `list_tasks`, `search_tasks`, `complete_task`, `cancel_task`, `reopen_task`, `defer_task`, `move_task_to_list`, `append_to_task_body`, `get_deferred_tasks`, `archive_task`, `unarchive_task`, `permanent_delete_task`, `set_task_someday` |
 | **Batch tasks** | `batch_create_tasks`, `batch_update_tasks`, `batch_defer_tasks`, `batch_complete_tasks`, `batch_reopen_tasks`, `batch_move_tasks`, `batch_cancel_tasks`, `batch_cancel_tasks_in_list` |
 | **Day planning** | `start_task`, `pause_task`, `propose_daily_schedule`, `save_daily_schedule`, `get_daily_schedule`, `set_daily_briefing` |
-| **Actual work time** | `list_work_sessions`, `get_work_summary`, `update_work_session`, `delete_work_session` |
+| **Actual work time** | `create_work_session`, `list_work_sessions`, `get_work_summary`, `update_work_session`, `delete_work_session` |
 | **Lists & tags** | `create_list`, `update_list`, `delete_list`, `archive_list`, `unarchive_list`, `get_lists`, `get_list`, `get_list_health_snapshot`, `reorder_lists`, `list_all_tags`, `rename_tag`, `merge_tags`, `delete_tag` |
 | **Calendar** | `create_calendar_event`, `update_calendar_event`, `delete_calendar_event`, `get_calendar_timeline`, `search_calendar_events`, `batch_create_calendar_events`, `edit_scoped_calendar_event`, `delete_scoped_calendar_event`, `export_calendar_ics`, `add_calendar_event_exception`, `remove_calendar_event_exception`, `link_task_to_event`, `unlink_task_from_event`, `link_task_to_provider_event`, `unlink_task_from_provider_event`, `get_linked_events_for_task`, `get_linked_tasks_for_event` |
 | **ICS export** | `export_calendar_ics` |

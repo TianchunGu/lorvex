@@ -130,7 +130,7 @@ struct MobileCalendarAllDayStrip: View {
   /// chosen can be run off the main thread, where its main-actor closure traps.
   var body: some View {
     let hasContent = Self.hasContent(columns)
-    MobileScrollCapLayout(maxHeight: baseMaxHeight * (horizontalSizeClass == .regular ? 2 : 1)) {
+    LorvexScrollCapLayout(maxHeight: baseMaxHeight * (horizontalSizeClass == .regular ? 2 : 1)) {
       ScrollView(.vertical) { rows(hasContent: hasContent) }
         .scrollBounceBehavior(.basedOnSize)
         .onScrollGeometryChange(for: Bool.self) { scroll in

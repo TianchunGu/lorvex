@@ -13,6 +13,11 @@ public struct LorvexWorkSession: Codable, Equatable, Sendable, Identifiable {
   public var start: Date { SyncTimestamp.parse(record.startedAt)?.date ?? .distantPast }
   public var end: Date? { record.endedAt.flatMap { SyncTimestamp.parse($0)?.date } }
 
+  public func overlaps(start otherStart: Date, end otherEnd: Date, now: Date) -> Bool {
+    let effectiveEnd = end ?? now
+    return max(start, otherStart) < min(effectiveEnd, otherEnd)
+  }
+
   public func seconds(asOf now: Date) -> TimeInterval {
     max(0, (end ?? now).timeIntervalSince(start))
   }
@@ -32,4 +37,12 @@ public struct WorkSessionDaySummary: Codable, Equatable, Sendable {
   public var pendingReviewCount: Int
   public var lists: [WorkSessionListTotal]
   public var sessions: [LorvexWorkSession]
+}
+
+/// Lightweight picker rows include every task that can receive historical work.
+public struct WorkSessionTaskChoice: Identifiable, Sendable, Hashable {
+  public let id: String
+  public let title: String
+  public let listID: String
+  public let listName: String
 }

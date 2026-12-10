@@ -34,10 +34,24 @@ enum WorkSessionToolCatalog {
       properties: ["date": .object(["type": .string("string")])], required: ["date"], write: false),
     annotations: .init(
       readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false))
+  static let create = Tool(
+    name: "create_work_session", title: "Record Past Work",
+    description:
+      "Add a finished interval to an existing task of any status without changing the task. Use RFC 3339 with Z or an offset, or local YYYY-MM-DDTHH:MM[:SS] in the configured timezone. End must follow start and cannot be in the future. Overlaps are rejected unless allow_overlap is true; conflicting intervals are excluded from totals until resolved.",
+    inputSchema: schema(
+      properties: [
+        "task_id": .object(["type": .string("string")]),
+        "started_at": .object(["type": .string("string")]),
+        "ended_at": .object(["type": .string("string")]),
+        "allow_overlap": .object(["type": .string("boolean"), "default": .bool(false)]),
+      ], required: ["task_id", "started_at", "ended_at"], write: true),
+    annotations: .init(
+      readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false))
+
   static let update = Tool(
     name: "update_work_session", title: "Correct a Work Interval",
     description:
-      "Correct and confirm a work interval's UTC timestamps. End must be at/after start and cannot be in the future. Correcting a running interval pauses its task. Overlapping records remain marked for review until their times no longer overlap. Returns the full updated record.",
+      "Correct and confirm a work interval using RFC 3339 with Z or an offset, or local YYYY-MM-DDTHH:MM[:SS] in the configured timezone. End must be at/after start and cannot be in the future. Correcting a running interval pauses its task. Overlapping records remain marked for review until their times no longer overlap. Returns the full updated record.",
     inputSchema: schema(
       properties: [
         "id": .object(["type": .string("string")]),
