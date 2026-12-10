@@ -21,36 +21,64 @@ struct TaskTimeDropDelegate: DropDelegate {
   /// drag of a selected row carries the whole selection).
   let drop: @MainActor (Int, [LorvexTask.ID]) -> Void
 
+  var workLaneStart: CGFloat? = nil
+  var acceptsActual: @MainActor (Int) -> Bool = { _ in false }
+  var actualHover: @MainActor (Int?) -> Void = { _ in }
+  var actualDrop: @MainActor (Int, [LorvexTask.ID]) -> Void = { _, _ in }
+
+  private func isActual(_ info: DropInfo) -> Bool {
+    workLaneStart.map { info.location.x >= $0 } ?? false
+  }
+
+  private func updateHover(_ info: DropInfo) {
+    if isActual(info) {
+      hover(nil)
+      actualHover(acceptsActual(startMinute(at: info.location)) ? startMinute(at: info.location) : nil)
+    } else {
+      actualHover(nil)
+      hover(startMinute(at: info.location))
+    }
+  }
+
   func validateDrop(info: DropInfo) -> Bool {
     info.hasItemsConforming(to: [.lorvexTask])
+      && (!isActual(info) || acceptsActual(startMinute(at: info.location)))
   }
 
   func dropEntered(info: DropInfo) {
-    hover(startMinute(at: info.location))
+    updateHover(info)
   }
 
   func dropUpdated(info: DropInfo) -> DropProposal? {
-    hover(startMinute(at: info.location))
+    updateHover(info)
+    if isActual(info) {
+      return DropProposal(operation: acceptsActual(startMinute(at: info.location)) ? .copy : .forbidden)
+    }
     return DropProposal(operation: .move)
   }
 
   func dropExited(info: DropInfo) {
+    actualHover(nil)
     hover(nil)
   }
 
   func performDrop(info: DropInfo) -> Bool {
+    guard validateDrop(info: info) else { return false }
+    let actual = isActual(info)
     let providers = info.itemProviders(for: [.lorvexTask])
     guard let provider = providers.first else { return false }
     let start = startMinute(at: info.location)
     hover(nil)
     let hover = hover
-    let drop = drop
+    let drop = actual ? actualDrop : drop
+    let actualHover = actualHover
     _ = provider.loadTransferable(type: LorvexTaskRef.self) { result in
       Task { @MainActor in
         // SwiftUI reports the pointer over the column once more while the drop
         // completes, which would bring the indicator back; clearing it here,
         // after those callbacks, leaves the column bare.
         hover(nil)
+        actualHover(nil)
         guard case .success(let reference) = result else { return }
         drop(start, [reference].droppedTaskIDs)
       }

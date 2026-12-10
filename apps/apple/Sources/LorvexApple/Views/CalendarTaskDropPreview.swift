@@ -31,6 +31,11 @@ final class CalendarTaskDropPreview {
     return Self.ranges(startMinute: startMinute, taskIDs: taskIDs, resolve: resolve)
   }
 
+  func actualDuration(resolve: (LorvexTask.ID) -> LorvexTask?) -> Int {
+    _ = ranges(startMinute: 0, resolve: resolve)
+    return taskIDs.first.flatMap(resolve)?.estimatedMinutes ?? 30
+  }
+
   static func task(id: LorvexTask.ID, in store: AppStore) -> LorvexTask? {
     store.todayTask(id: id)
       ?? store.scheduledTasks.first { $0.id == id }

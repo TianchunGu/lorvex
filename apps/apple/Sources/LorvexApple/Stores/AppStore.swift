@@ -28,6 +28,7 @@ final class AppStore {
   var habitsStorage = AppStoreHabitsStorage()
   var memoryStorage = AppStoreMemoryStorage()
   var syncReportsStorage = AppStoreSyncReportsStorage()
+  @ObservationIgnored let workSessionUndo = WorkSessionUndoState()
 
   // MARK: - Navigation (persisted; kept flat — tied to UserDefaults)
 

@@ -5,7 +5,12 @@ struct WorkSessionCreateSheet: View {
   @Bindable var store: AppStore
   let task: LorvexTask?
   let day: String?
+  let initialInterval: DateInterval?
+  var journalUndoManager: UndoManager?
   let saved: @MainActor () -> Void
+  @Environment(\.undoManager) private var undoManager
+  @FocusState private var searchFocused: Bool
+  @State private var seededDefault = false
   @Environment(\.dismiss) private var dismiss
   @State private var start: Date
   @State private var end: Date
@@ -20,13 +25,16 @@ struct WorkSessionCreateSheet: View {
 
   init(
     store: AppStore, task: LorvexTask? = nil, day: String? = nil, selectedTaskID: String? = nil,
+    initialInterval: DateInterval? = nil, undoManager: UndoManager? = nil,
     saved: @escaping @MainActor () -> Void
   ) {
     self.store = store
     self.task = task
     self.day = day
     self.saved = saved
-    let range = Self.defaultRange(day: day, now: Date(), timeZone: store.logicalTimeZone)
+    self.initialInterval = initialInterval
+    self.journalUndoManager = undoManager
+    let range = initialInterval ?? Self.defaultRange(day: day, now: Date(), timeZone: store.logicalTimeZone)
     _start = State(initialValue: range.start)
     _end = State(initialValue: range.end)
     _selection = State(initialValue: task?.id ?? selectedTaskID)
@@ -34,18 +42,7 @@ struct WorkSessionCreateSheet: View {
 
   nonisolated static func defaultRange(day: String?, now: Date, timeZone: TimeZone) -> DateInterval
   {
-    let calendar = LorvexDateFormatters.gregorianCalendar(timeZone: timeZone)
-    let minute = calendar.dateInterval(of: .minute, for: now)?.start ?? now
-    let recent = minute.addingTimeInterval(-1800)
-    guard let day,
-      let midnight = PlannedDayBridge.displayDate(forLogicalDay: day, timeZone: timeZone)
-    else { return DateInterval(start: recent, end: minute) }
-    if calendar.isDate(midnight, inSameDayAs: minute) {
-      return DateInterval(start: max(midnight, recent), end: minute)
-    }
-    let morning = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: midnight) ?? midnight
-    return DateInterval(
-      start: min(morning, minute), end: min(morning.addingTimeInterval(1800), minute))
+    WorkSessionIntervalMath.defaultRange(day: day, now: now, timeZone: timeZone)
   }
 
   private var conflicts: [LorvexWorkSession] {
@@ -79,39 +76,15 @@ struct WorkSessionCreateSheet: View {
       } else {
         taskPicker
       }
-      Form {
-        // native-picker-editor: historical work can start on another calendar day.
-        DatePicker(WorkSessionCopy.start, selection: $start)
-          .accessibilityIdentifier("work.create.start")
-        // native-picker-editor: edit the end in the same product time zone.
-        DatePicker(WorkSessionCopy.end, selection: $end)
-          .accessibilityIdentifier("work.create.end")
-      }
+      WorkSessionIntervalEditor(start: $start, end: $end, sessions: sessions, timeZone: store.logicalTimeZone)
+        .disabled(!ready)
       if failed {
         Text(WorkSessionCopy.failed)
         Button(WorkSessionCopy.retry) { Task { await load() } }
       } else if !ready {
         ProgressView().controlSize(.small)
       }
-      if !conflicts.isEmpty {
-        Label(WorkSessionCopy.overlap, systemImage: "exclamationmark.triangle")
-          .font(LorvexDesign.Typography.primaryEmphasis).foregroundStyle(
-            LorvexDesign.Palette.warning)
-        LorvexScrollCapLayout(maxHeight: 110) {
-          ScrollView {
-            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-              ForEach(conflicts) { row in
-                VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-                  Text(userContent: row.taskTitle)
-                  Text(WorkSessionCopy.range(row, timeZone: store.logicalTimeZone))
-                    .font(LorvexDesign.Typography.secondaryText)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-              }
-            }
-          }
-        }
-        Text(WorkSessionCopy.explanation).font(LorvexDesign.Typography.secondaryText)
-      }
+      WorkSessionConflictList(conflicts: conflicts, timeZone: store.logicalTimeZone)
       HStack {
         Spacer()
         Button(WorkSessionCopy.cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -136,11 +109,12 @@ struct WorkSessionCreateSheet: View {
       }
     }
     .padding(LorvexDesign.Spacing.l)
-    .frame(width: 460)
+    .frame(width: 496)
     .environment(\.timeZone, store.logicalTimeZone)
     .disabled(saving)
     .interactiveDismissDisabled(saving)
-    .task(id: store.taskDataGeneration) { await load() }
+    .task(id: "\(store.taskDataGeneration):\(WorkSessionIntervalMath.dayKey(start, timeZone: store.logicalTimeZone))") { await load() }
+    .onAppear { if task == nil { searchFocused = true } }
   }
 
   private var taskPicker: some View {
@@ -151,6 +125,7 @@ struct WorkSessionCreateSheet: View {
           table: "Localizable", bundle: LorvexL10n.bundle), text: $query
       )
       .textFieldStyle(.roundedBorder)
+      .focused($searchFocused)
       .lorvexSingleLine($query)
       .accessibilityIdentifier("work.create.search")
       List(matches, selection: $selection) { choice in
@@ -173,7 +148,7 @@ struct WorkSessionCreateSheet: View {
       .frame(height: 126)
       .accessibilityIdentifier("work.create.tasks")
       .onChange(of: query) {
-        if !matches.contains(where: { $0.id == selection }) { selection = nil }
+        if !matches.contains(where: { $0.id == selection }) { selection = matches.first?.id }
       }
     }
   }
@@ -181,29 +156,40 @@ struct WorkSessionCreateSheet: View {
   private func load() async {
     do {
       let all = try await store.core.loadWorkSessions(taskID: nil)
-      if let day {
-        let evidence = try await store.core.loadDaySummary(date: day)
-        let done =
-          evidence.hiddenCompletedCount > 0
-          ? try await store.core.loadCompletedReviewTasks(in: .day(day)) : evidence.topCompleted
-        var related = Set(done.map(\.id) + evidence.unfinishedTasks.map(\.id))
-        if let bounds = PlannedDayBridge.instantRange(
-          fromLogicalDay: day, throughLogicalDay: day,
-          timezoneName: store.logicalTimeZone.identifier)
-        {
-          let now = Date()
-          related.formUnion(
-            all.filter { $0.start < bounds.endExclusive && ($0.end ?? now) > bounds.start }
-              .map(\.record.taskId))
-        }
-        let allChoices = try await store.core.loadWorkSessionTaskChoices()
-        guard !Task.isCancelled else { return }
-        choices =
-          allChoices.filter { related.contains($0.id) }
-          + allChoices.filter { !related.contains($0.id) }
-        if let selection, !choices.contains(where: { $0.id == selection }) { self.selection = nil }
+      let workingHours = await store.loadWorkingHoursPreference()
+      let currentDay = WorkSessionIntervalMath.dayKey(start, timeZone: store.logicalTimeZone)
+      let day = currentDay
+      let evidence = try await store.core.loadDaySummary(date: day)
+      let done =
+        evidence.hiddenCompletedCount > 0
+        ? try await store.core.loadCompletedReviewTasks(in: .day(day)) : evidence.topCompleted
+      var related = Set(done.map(\.id) + evidence.unfinishedTasks.map(\.id))
+      if let bounds = PlannedDayBridge.instantRange(
+        fromLogicalDay: day, throughLogicalDay: day,
+        timezoneName: store.logicalTimeZone.identifier)
+      {
+        let now = Date()
+        related.formUnion(
+          all.filter { $0.start < bounds.endExclusive && ($0.end ?? now) > bounds.start }
+            .map(\.record.taskId))
       }
+      let allChoices = try await store.core.loadWorkSessionTaskChoices()
       guard !Task.isCancelled else { return }
+      choices =
+        allChoices.filter { related.contains($0.id) }
+        + allChoices.filter { !related.contains($0.id) }
+      if let selection, !choices.contains(where: { $0.id == selection }) { self.selection = nil }
+      guard !Task.isCancelled else { return }
+      if !seededDefault {
+        if initialInterval == nil {
+          let value = WorkSessionIntervalMath.defaultRange(day: self.day, now: Date(),
+            timeZone: store.logicalTimeZone, sessions: all,
+            workStartMinute: lorvexMinutesSinceMidnight(workingHours.start) ?? 540)
+          start = value.start
+          end = value.end
+        }
+        seededDefault = true
+      }
       sessions = all
       ready = true
       failed = false
@@ -219,8 +205,9 @@ struct WorkSessionCreateSheet: View {
     saving = true
     let committed = await store.performCanonicalMutation {
       do {
-        _ = try await store.core.createWorkSession(
-          taskID: selection, startedAt: start, endedAt: end, allowOverlap: allowOverlap)
+        _ = try await store.createRecordedWork(taskID: selection,
+          interval: DateInterval(start: start, end: end), allowOverlap: allowOverlap,
+          undoManager: journalUndoManager ?? undoManager)
         return true
       } catch LorvexCoreError.validation(field: "allow_overlap", message: _) {
         // A write on another surface can introduce a conflict after the sheet loaded.
