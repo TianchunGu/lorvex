@@ -11,6 +11,13 @@ import Foundation
 /// conventions. A label is therefore always in the language of the strings
 /// around it, including when the system language is one Lorvex does not ship.
 public enum LorvexDurationFormat {
+  public static func seconds(
+    _ seconds: TimeInterval, locale: Locale = LorvexClockFormat.displayLocale
+  ) -> String {
+    Duration.seconds(max(0, seconds.rounded(.down)))
+      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .condensedAbbreviated,
+        fractionalPart: .hide).locale(locale))
+  }
   /// How the units are written.
   public enum Style: Sendable {
     /// Compact unit words for labels: "1 hr 30 min", "45 min".

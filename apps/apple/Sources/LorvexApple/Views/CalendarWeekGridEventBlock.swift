@@ -23,7 +23,7 @@ extension CalendarWeekGridView {
     on day: CalendarGridDay,
     dayIndex: Int,
     totalDays: Int,
-    columnWidth: CGFloat
+    columnWidth: CGFloat, interactionWidth: CGFloat? = nil
   ) -> some View {
     // Cap the divisor at the number of lanes actually drawn: when a cluster
     // overflows `maxDisplayedLanes`, the hidden lanes are collapsed into the
@@ -163,7 +163,7 @@ extension CalendarWeekGridView {
           for: block,
           dayIndex: dayIndex,
           totalDays: totalDays,
-          columnWidth: columnWidth)
+          columnWidth: interactionWidth ?? columnWidth)
         : nil
     )
     .onTapGesture { selectEvent(block.event) }

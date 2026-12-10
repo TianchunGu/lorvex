@@ -265,7 +265,7 @@ extension SwiftLorvexCoreService {
     let now = SyncTimestampFormat.syncTimestampNow()
     let changed = try LifecycleWriteStatus.writeStatusAndMetadata(
       db, taskId: typedId, oldStatus: oldStatus,
-      newStatus: TaskStatus.inProgress, now: now, version: version)
+      newStatus: TaskStatus.inProgress, now: now, version: version, recordWork: false)
     guard changed == 1 else {
       throw StoreError.staleVersion(entity: EntityName.task, id: id)
     }

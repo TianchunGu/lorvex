@@ -500,6 +500,16 @@
       "name"
     ]
   },
+  "delete_work_session": {
+    "advertises_idempotency_key": true,
+    "properties": {
+      "id": "string",
+      "idempotency_key": "string"
+    },
+    "required": [
+      "id"
+    ]
+  },
   "edit_scoped_calendar_event": {
     "advertises_idempotency_key": true,
     "properties": {
@@ -807,6 +817,15 @@
     },
     "required": []
   },
+  "get_work_summary": {
+    "advertises_idempotency_key": false,
+    "properties": {
+      "date": "string"
+    },
+    "required": [
+      "date"
+    ]
+  },
   "link_task_to_event": {
     "advertises_idempotency_key": true,
     "properties": {
@@ -879,6 +898,15 @@
       "text": "string",
       "updated_from": "string",
       "updated_to": "string"
+    },
+    "required": []
+  },
+  "list_work_sessions": {
+    "advertises_idempotency_key": false,
+    "properties": {
+      "limit": "integer",
+      "offset": "integer",
+      "task_id": "string"
     },
     "required": []
   },
@@ -1408,6 +1436,20 @@
     "required": [
       "item_id",
       "text"
+    ]
+  },
+  "update_work_session": {
+    "advertises_idempotency_key": true,
+    "properties": {
+      "ended_at": "string",
+      "id": "string",
+      "idempotency_key": "string",
+      "started_at": "string"
+    },
+    "required": [
+      "ended_at",
+      "id",
+      "started_at"
     ]
   },
   "upsert_habit_reminder_policy": {

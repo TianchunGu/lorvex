@@ -28,7 +28,7 @@ final class BackupWholeStoreRoundTripTests: XCTestCase {
     "task_dependencies", "task_calendar_event_links", "habit_completions", "habit_skips",
     "habit_weekdays",
     "task_recurrence_exceptions", "daily_review_task_links", "daily_review_list_links",
-    "task_reminders", "task_checklist_items", "habit_reminder_policies",
+    "task_reminders", "task_checklist_items", "task_work_sessions", "habit_reminder_policies",
   ]
 
   /// Tables a backup deliberately leaves out: sync, audit and idempotency

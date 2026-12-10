@@ -234,6 +234,7 @@ extension SyncEntityDescriptor {
     tag,
     taskReminder,
     taskChecklistItem,
+    taskWorkSession,
     habitReminderPolicy,
     memory,
     calendarSeriesCutover,
@@ -331,6 +332,12 @@ extension SyncEntityDescriptor {
   static let taskChecklistItem = allColumns(
     .taskChecklistItem,
     ["id", "task_id", "position", "text", "completed_at", "created_at", "updated_at", "version"],
+    outbound: .genericReader, inbound: .lwwColumns)
+
+  static let taskWorkSession = allColumns(
+    .taskWorkSession,
+    ["id", "task_id", "list_id", "list_name", "started_at", "ended_at", "needs_review",
+     "source_device_id", "created_at", "updated_at", "version"],
     outbound: .genericReader, inbound: .lwwColumns)
 
   /// `habit_reminder_policy` — plain-column independent child. `reminder_time`

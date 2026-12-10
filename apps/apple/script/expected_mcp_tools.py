@@ -4,6 +4,10 @@ from __future__ import annotations
 
 
 EXPECTED_MCP_TOOLS = {
+    "list_work_sessions",
+    "get_work_summary",
+    "update_work_session",
+    "delete_work_session",
     "add_calendar_event_exception",
     "remove_calendar_event_exception",
     "add_daily_review",

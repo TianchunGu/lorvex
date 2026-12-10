@@ -16,7 +16,8 @@ public enum LifecycleWriteStatus {
     oldStatus: TaskStatus,
     newStatus: TaskStatus,
     now: String,
-    version: String
+    version: String,
+    recordWork: Bool = true
   ) throws -> Int {
     let transitionActions = statusTransitionColumns(
       oldStatus: oldStatus, newStatus: newStatus, now: now)
@@ -84,6 +85,14 @@ public enum LifecycleWriteStatus {
       "UPDATE tasks SET \(setClauses.joined(separator: ", ")) "
       + "WHERE id = ? AND ? > version"
     try db.execute(sql: sql, arguments: StatementArguments(args))
-    return db.changesCount
+    let count = db.changesCount
+    if count > 0 && recordWork {
+      if newStatus == .inProgress && oldStatus != .inProgress {
+        try TaskWorkSessionLifecycle.begin(db, taskId: taskId.asString, now: now, version: version)
+      } else if newStatus != .inProgress {
+        try TaskWorkSessionLifecycle.endTask(db, taskId: taskId.asString, now: now, version: version)
+      }
+    }
+    return count
   }
 }

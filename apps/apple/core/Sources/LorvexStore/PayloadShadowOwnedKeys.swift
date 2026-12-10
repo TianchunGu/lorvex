@@ -45,7 +45,7 @@ extension PayloadShadow {
       return aiChangelogWireKeys
     case .entityRedirect:
       return entityRedirectWireKeys
-    case .list, .tag, .taskReminder, .taskChecklistItem, .habitReminderPolicy, .memory,
+    case .list, .tag, .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy, .memory,
       .calendarSeriesCutover,
       .preference, .taskTag, .taskDependency, .taskCalendarEventLink,
       .habitCompletion, .habitSkip, .taskDelegation, .habit, .calendarEvent, .dailyReview,
@@ -69,7 +69,7 @@ extension PayloadShadow {
       return aiChangelogSyntheticWireKeys
     case .entityRedirect:
       return []
-    case .list, .tag, .taskReminder, .taskChecklistItem, .habitReminderPolicy, .memory,
+    case .list, .tag, .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy, .memory,
       .calendarSeriesCutover,
       .preference, .taskTag, .taskDependency, .taskCalendarEventLink,
       .habitCompletion, .habitSkip, .taskDelegation, .habit, .calendarEvent, .dailyReview,
@@ -113,7 +113,7 @@ extension PayloadShadow {
       return aiChangelogLocalOnlyKeys + aiChangelogWireKeys
     case .entityRedirect:
       return entityRedirectWireKeys
-    case .list, .tag, .taskReminder, .taskChecklistItem, .habitReminderPolicy, .memory,
+    case .list, .tag, .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy, .memory,
       .calendarSeriesCutover,
       .preference, .taskTag, .taskDependency, .taskCalendarEventLink,
       .habitCompletion, .habitSkip, .taskDelegation, .habit, .calendarEvent, .dailyReview,

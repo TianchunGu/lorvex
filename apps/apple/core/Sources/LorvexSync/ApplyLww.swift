@@ -370,6 +370,7 @@ enum ApplyLww {
     case .dailyBriefing: return single("daily_briefings", "date")
     case .taskReminder: return single("task_reminders", "id")
     case .taskChecklistItem: return single("task_checklist_items", "id")
+    case .taskWorkSession: return single("task_work_sessions", "id")
     case .habitReminderPolicy: return single("habit_reminder_policies", "id")
     case .taskTag: return edge("task_tags", "task_id", "tag_id")
     case .taskDependency: return edge("task_dependencies", "task_id", "depends_on_task_id")
@@ -470,7 +471,7 @@ enum ApplyFk {
       try requireEdgeFieldMatches(entityType, obj, "task_id", taskId)
       try requireEdgeFieldMatches(entityType, obj, "assignee", assignee)
       return [(.task, taskId)]
-    case .taskReminder, .taskChecklistItem:
+    case .taskReminder, .taskChecklistItem, .taskWorkSession:
       let taskId = try requiredFkStr(obj, entityType, "task_id")
       return [(.task, taskId)]
     case .habitReminderPolicy:

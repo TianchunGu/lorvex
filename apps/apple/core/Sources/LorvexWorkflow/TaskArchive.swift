@@ -46,6 +46,7 @@ public enum TaskArchive {
     if db.changesCount == 0 {
       throw StoreError.staleVersion(entity: EntityName.task, id: taskId.asString)
     }
+    try TaskWorkSessionLifecycle.endTask(db, taskId: taskId.asString, now: now, version: version)
   }
 
   /// Restore a previously-archived task by clearing `archived_at`.

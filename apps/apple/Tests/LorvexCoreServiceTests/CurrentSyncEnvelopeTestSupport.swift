@@ -125,7 +125,7 @@ enum CurrentSyncEnvelopeTestSupport {
   ) {
     switch entityType {
     case .task, .list, .habit, .tag, .calendarEvent, .calendarSeriesCutover, .memory,
-      .taskReminder, .taskChecklistItem, .habitReminderPolicy:
+      .taskReminder, .taskChecklistItem, .taskWorkSession, .habitReminderPolicy:
       object["id"] = .string(entityId)
     case .preference:
       object["key"] = .string(entityId)

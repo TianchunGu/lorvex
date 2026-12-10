@@ -43,7 +43,7 @@ public struct ExportManifest: Codable, Sendable {
   public static let firstPublicSchemaVersion = BackupV1Contract.zipSchemaVersion
   public static let currentSchemaVersion = firstPublicSchemaVersion
   /// Versions with an explicit ZIP decoder in this build, oldest first.
-  public static let supportedSchemaVersions = [firstPublicSchemaVersion]
+  public static let supportedSchemaVersions = [firstPublicSchemaVersion, "2"]
   public static var supportedSchemaVersionsDescription: String {
     supportedSchemaVersions.joined(separator: ", ")
   }
@@ -141,7 +141,7 @@ public struct LorvexDataExportPayload: Codable, Sendable {
   public static let firstPublicFormatVersion = BackupV1Contract.formatVersion
   public static let currentFormatVersion = firstPublicFormatVersion
   /// Versions with an explicit single-file decoder in this build, oldest first.
-  public static let supportedFormatVersions = [firstPublicFormatVersion]
+  public static let supportedFormatVersions = [firstPublicFormatVersion, "2"]
   public static var supportedFormatVersionsDescription: String {
     supportedFormatVersions.joined(separator: ", ")
   }
@@ -153,6 +153,7 @@ public struct LorvexDataExportPayload: Codable, Sendable {
   /// portable `tasks` array remains the semantic migration document and is the
   /// only task representation emitted to AI/CSV callers.
   public var nativeTaskGraph: NativeTaskGraphSnapshot?
+  public var workSessionBackup: WorkSessionBackup?
   public var lists: [ExportList]?
   public var tags: [ExportTag]?
   public var habits: [ExportHabit]?
@@ -169,6 +170,7 @@ public struct LorvexDataExportPayload: Codable, Sendable {
     manifest: ExportPayloadManifest? = nil,
     tasks: [ExportTask]? = nil,
     nativeTaskGraph: NativeTaskGraphSnapshot? = nil,
+    workSessionBackup: WorkSessionBackup? = nil,
     lists: [ExportList]? = nil,
     tags: [ExportTag]? = nil,
     habits: [ExportHabit]? = nil,
@@ -184,6 +186,7 @@ public struct LorvexDataExportPayload: Codable, Sendable {
     self.manifest = manifest
     self.tasks = tasks
     self.nativeTaskGraph = nativeTaskGraph
+    self.workSessionBackup = workSessionBackup
     self.lists = lists
     self.tags = tags
     self.habits = habits

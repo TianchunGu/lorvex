@@ -221,7 +221,10 @@ struct InProgressSurfaceMatrixTests {
     // 12 started tasks — more than the 10 an overview slice would return — plus
     // plain open tasks that carry no date at all.
     for i in 0..<12 {
-      let id = try await Self.makeTask(service, status: .inProgress, title: "wip-\(i)")
+      let id = try await Self.makeTask(service, status: .open, title: "wip-\(i)")
+      // Legacy imports / offline peers can leave multiple started tasks. Reads
+      // stay uncapped even though new local starts now pause the previous task.
+      try await service.restoreImportedTaskLifecycleState(id: id, status: .inProgress)
       startedIDs.insert(id)
     }
     for i in 0..<4 {

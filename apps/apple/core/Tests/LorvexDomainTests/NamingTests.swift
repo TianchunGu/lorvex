@@ -6,7 +6,7 @@ final class NamingTests: XCTestCase {
   // MARK: - Collection invariants
 
   func testAllEntityTypesHasCorrectCount() {
-    XCTAssertEqual(EntityName.allEntityTypes.count, 15)
+    XCTAssertEqual(EntityName.allEntityTypes.count, 16)
   }
 
   func testAllEdgeTypesHasCorrectCount() {

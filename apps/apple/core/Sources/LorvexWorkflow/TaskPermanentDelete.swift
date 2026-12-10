@@ -88,6 +88,9 @@ public enum TaskPermanentDelete {
       EntityName.taskChecklistItem,
       try PayloadLoaders.loadTaskChecklistItemsForTask(db, taskId: taskIdStr)))
     deleteSyncs.append(contentsOf: tagged(
+      EntityName.taskWorkSession,
+      try TaskWorkSessionRepo.all(db, taskId: taskIdStr).map { ($0.id, $0.jsonValue) }))
+    deleteSyncs.append(contentsOf: tagged(
       EntityName.taskReminder,
       try PayloadLoaders.loadTaskRemindersForTask(db, taskId: taskIdStr)))
     deleteSyncs.append(contentsOf: tagged(

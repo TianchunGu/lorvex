@@ -25,7 +25,7 @@ public protocol LorvexCoreServicing: LorvexCalendarServicing,
   LorvexDayPlanningServicing,
   LorvexHabitServicing, LorvexListTagServicing,
   LorvexMemoryServicing, LorvexReviewServicing, LorvexSystemServicing,
-  LorvexTaskServicing, Sendable
+  LorvexTaskServicing, LorvexWorkSessionServicing, Sendable
 {
   /// A pending database-quarantine notice from the on-disk store's open, or
   /// `nil` on a clean open and for backends without on-disk recovery (in-memory

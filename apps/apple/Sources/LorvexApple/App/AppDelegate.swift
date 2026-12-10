@@ -5,16 +5,57 @@ import LorvexCore
 import LorvexSystemIntents
 import UserNotifications
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
   /// Installed by the SwiftUI App after bootstrap. Weak because SwiftUI owns
   /// the root store; the delegate only coordinates a bounded normal-Quit flush.
   private weak var terminationStore: AppStore?
   private var terminationFlushIsInFlight = false
   private var terminationRequestID: UUID?
+  private var workSleepObserver: NSObjectProtocol?
+  private var workWakeObserver: NSObjectProtocol?
+  private var pendingWorkSleepInstant: Date?
 
   @MainActor
   func installTerminationStore(_ store: AppStore) {
     terminationStore = store
+    installWorkSessionLifecycle(store)
+  }
+
+  @MainActor
+  private func installWorkSessionLifecycle(_ store: AppStore) {
+    #if DEBUG
+      guard !CommandLine.arguments.contains("--ui-preview") else { return }
+    #endif
+    let launchInstant = Date()
+    Task { @MainActor [weak store] in
+      _ = await store?.finishWorkIntervals(at: launchInstant, requiresReview: true)
+    }
+    let center = NSWorkspace.shared.notificationCenter
+    if let workSleepObserver { center.removeObserver(workSleepObserver) }
+    if let workWakeObserver { center.removeObserver(workWakeObserver) }
+    workSleepObserver = center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self, weak store] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        let instant = Date()
+        self.pendingWorkSleepInstant = instant
+        Task { @MainActor [weak self, weak store] in
+          if await store?.finishWorkIntervals(at: instant, requiresReview: false) == true,
+            self?.pendingWorkSleepInstant == instant
+          { self?.pendingWorkSleepInstant = nil }
+        }
+      }
+    }
+    workWakeObserver = center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self, weak store] _ in
+      MainActor.assumeIsolated {
+        guard let self, let instant = self.pendingWorkSleepInstant else { return }
+        Task { @MainActor [weak self, weak store] in
+          if await store?.finishWorkIntervals(at: instant, requiresReview: false) == true,
+            self?.pendingWorkSleepInstant == instant
+          { self?.pendingWorkSleepInstant = nil }
+        }
+      }
+    }
   }
 
   /// Quick Capture's shortcut and window, made by the SwiftUI App after
@@ -89,22 +130,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     false
   }
 
-  /// Delay a normal Quit only when an autosave surface is dirty. SwiftUI view
+  /// Delay normal Quit until pending drafts and work intervals are persisted. SwiftUI view
   /// teardown can cancel a debounce or an `onDisappear` task; AppKit's
   /// terminate-later handshake keeps the process alive until the canonical
   /// SQLite writes settle. Force Quit/process death remain outside this API's
   /// guarantees, so normal editing still autosaves eagerly.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard !terminationFlushIsInFlight else { return .terminateLater }
-    guard let terminationStore, terminationStore.hasPendingAutosaveDraftForTermination else {
+    guard let terminationStore else {
       return .terminateNow
     }
 
     let requestID = UUID()
+    let quitInstant = Date()
     terminationFlushIsInFlight = true
     terminationRequestID = requestID
     Task { @MainActor [weak self, weak sender, weak terminationStore] in
-      let didFlush = await terminationStore?.flushPendingAutosaveDraftsForTermination() ?? false
+      let drafts = await terminationStore?.flushPendingAutosaveDraftsForTermination() ?? false
+      let intervals = drafts ? await terminationStore?.finishWorkIntervals(at: quitInstant, requiresReview: false) ?? false : false
+      let didFlush = drafts && intervals
       self?.finishTerminationRequest(requestID, sender: sender, allow: didFlush)
     }
     Task { @MainActor [weak self, weak sender] in
@@ -139,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     return true
   }
 
-  func userNotificationCenter(
+  nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
@@ -149,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     [.banner, .list, .sound]
   }
 
-  func userNotificationCenter(
+  nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse
   ) async {

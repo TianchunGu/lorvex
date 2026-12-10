@@ -218,6 +218,8 @@ public enum LifecycleStatus {
       throw StoreError.staleVersion(entity: EntityName.task, id: taskId.asString)
     }
 
+    try TaskWorkSessionLifecycle.endTask(db, taskId: taskId.asString, now: now, version: version)
+
     let cancelledReminderIds = try LifecycleReminders.cancelActiveReminders(
       db, taskId: taskId, now: now, version: version)
     let (affected, deleted) = try LifecycleDependencies.detachTaskDependencyEdges(

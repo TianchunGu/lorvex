@@ -120,7 +120,7 @@ enum SecurityFencing {
     "raw_input", "briefing", "summary", "body", "cue", "note",
     "wins", "blockers", "learnings", "quote", "defer_note",
     "comment", "location", "person_name", "habit_name", "email",
-    "details",
+    "details", "list_name",
     // What the user asked the assistant to do when handing a task over.
     "request",
     // A user-supplied link the calendar bridge echoes verbatim. Recurrence is a

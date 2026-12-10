@@ -175,6 +175,7 @@ final class SyncControlSchemaIntegrityTests: XCTestCase {
         "task_dependencies.version",
         "task_reminders.version",
         "task_tags.version",
+        "task_work_sessions.version",
         "tasks.archive_version",
         "tasks.content_version",
         "tasks.lifecycle_version",

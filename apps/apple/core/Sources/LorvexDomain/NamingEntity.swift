@@ -19,6 +19,7 @@ public enum EntityName {
   public static let dailyBriefing = "daily_briefing"
   public static let taskReminder = "task_reminder"
   public static let taskChecklistItem = "task_checklist_item"
+  public static let taskWorkSession = "task_work_session"
   public static let habitReminderPolicy = "habit_reminder_policy"
   public static let aiChangelog = "ai_changelog"
   /// Permanent same-type identity alias emitted by deterministic aggregate merges.
@@ -50,6 +51,7 @@ public enum EntityName {
     dailyBriefing,
     taskReminder,
     taskChecklistItem,
+    taskWorkSession,
     habitReminderPolicy,
     aiChangelog,
     entityRedirect,
@@ -90,6 +92,7 @@ public enum EntityKind: String, Sendable, Hashable, Codable, CaseIterable, Custo
   // Independent children
   case taskReminder = "task_reminder"
   case taskChecklistItem = "task_checklist_item"
+  case taskWorkSession = "task_work_session"
   case habitReminderPolicy = "habit_reminder_policy"
   // Audit stream
   case aiChangelog = "ai_changelog"
@@ -201,6 +204,7 @@ public enum EntityKind: String, Sendable, Hashable, Codable, CaseIterable, Custo
     case .dailyBriefing: return "daily_briefings"
     case .taskReminder: return "task_reminders"
     case .taskChecklistItem: return "task_checklist_items"
+    case .taskWorkSession: return "task_work_sessions"
     case .habitReminderPolicy: return "habit_reminder_policies"
     case .taskTag: return "task_tags"
     case .taskDependency: return "task_dependencies"
@@ -234,6 +238,7 @@ public enum EntityKind: String, Sendable, Hashable, Codable, CaseIterable, Custo
     case .dailyBriefing: return ("daily_briefings", "date")
     case .taskReminder: return ("task_reminders", "id")
     case .taskChecklistItem: return ("task_checklist_items", "id")
+    case .taskWorkSession: return ("task_work_sessions", "id")
     case .habitReminderPolicy: return ("habit_reminder_policies", "id")
     case .aiChangelog, .entityRedirect, .taskTag, .taskDependency, .taskCalendarEventLink,
       .habitCompletion, .habitSkip, .taskDelegation, .deviceState, .importSession,
@@ -267,6 +272,7 @@ public enum EntityKind: String, Sendable, Hashable, Codable, CaseIterable, Custo
     // Independent children
     EntityName.taskReminder,
     EntityName.taskChecklistItem,
+    EntityName.taskWorkSession,
     EntityName.habitReminderPolicy,
     // Audit stream
     EntityName.aiChangelog,
@@ -308,6 +314,7 @@ public enum EntityKind: String, Sendable, Hashable, Codable, CaseIterable, Custo
     // Independent children
     EntityName.taskReminder,
     EntityName.taskChecklistItem,
+    EntityName.taskWorkSession,
     EntityName.habitReminderPolicy,
     // Permanent identity aliases. Their targets may be any supported aggregate,
     // so aliases are replayed only after every possible target kind.

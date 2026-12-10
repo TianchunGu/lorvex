@@ -47,12 +47,16 @@ public enum LorvexDataExporter: Sendable {
     generatedAt: String?,
     appVersion: String?
   ) throws -> Data {
-    try BackupV1Archive.renderZip(
+    if payload.workSessionBackup?.isEmpty == false {
+      return try BackupV2Archive.renderZip(payload, generatedAt: generatedAt, appVersion: appVersion)
+    }
+    return try BackupV1Archive.renderZip(
       payload, generatedAt: generatedAt, appVersion: appVersion)
   }
 
   private static func renderJSON(_ payload: LorvexDataExportPayload) throws -> String {
-    let data = try BackupV1Archive.renderJSON(payload)
+    let data = try payload.workSessionBackup?.isEmpty == false
+      ? BackupV2Archive.renderJSON(payload) : BackupV1Archive.renderJSON(payload)
     try BackupV1Contract.assertPortableOutputSize(data.count)
     guard let string = String(data: data, encoding: .utf8) else {
       throw LorvexDataExportError.utf8DecodeFailed
@@ -122,6 +126,16 @@ public enum LorvexDataExporter: Sendable {
       )
     }
 
+    if let history = payload.workSessionBackup, !history.records.isEmpty {
+      sections.append(csvSection(header: "work_sessions",
+        columns: ["id", "task_id", "list_id", "list_name", "started_at", "ended_at", "needs_review",
+          "source_device_id", "created_at", "updated_at", "version"],
+        rows: history.records.map { record in
+          [record.id, record.taskId, record.listId, record.listName, record.startedAt,
+            record.endedAt ?? "", record.needsReview ? "1" : "0", record.sourceDeviceId,
+            record.createdAt, record.updatedAt, record.version]
+        }))
+    }
     return sections.joined(separator: "\n")
   }
 }

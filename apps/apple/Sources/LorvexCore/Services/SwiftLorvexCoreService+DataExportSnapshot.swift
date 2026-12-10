@@ -95,6 +95,7 @@ extension SwiftLorvexCoreService {
 
       let payload = LorvexDataExportPayload(
         tasks: tasks, nativeTaskGraph: needsPortableFallback ? nil : nativeTaskGraph,
+        workSessionBackup: tasks == nil ? nil : try Self.workSessionBackup(db),
         lists: lists, tags: tags,
         habits: habits, calendarSeriesCutovers: calendarBundle?.cutovers,
         calendarEvents: calendarBundle?.events, dailyReviews: dailyReviews,

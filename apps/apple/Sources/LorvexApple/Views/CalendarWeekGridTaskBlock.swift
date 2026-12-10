@@ -19,7 +19,7 @@ import SwiftUI
 extension CalendarWeekGridView {
   func taskBlock(
     _ block: CalendarGridTaskBlock, on day: CalendarGridDay, dayIndex: Int, totalDays: Int,
-    columnWidth: CGFloat
+    columnWidth: CGFloat, interactionWidth: CGFloat? = nil
   ) -> some View {
     let laneWidth = columnWidth / CGFloat(min(block.laneCount, maxDisplayedLanes))
     let y = CGFloat(block.startMin) / 60 * hourHeight
@@ -128,7 +128,7 @@ extension CalendarWeekGridView {
       block.isDone
         ? nil
         : taskMoveGesture(
-          for: block, dayIndex: dayIndex, totalDays: totalDays, columnWidth: columnWidth)
+          for: block, dayIndex: dayIndex, totalDays: totalDays, columnWidth: interactionWidth ?? columnWidth)
     )
     .onTapGesture { openTask(block.task) }
     .lorvexKeyboardActivation { openTask(block.task) }

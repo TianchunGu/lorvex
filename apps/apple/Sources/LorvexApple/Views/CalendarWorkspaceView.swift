@@ -27,13 +27,19 @@ struct CalendarWorkspaceView: View {
   /// The grid (`CalendarWeekGridView`) lays out from `@Environment(\.calendar)`,
   /// so the workspace's week math (step, week range, "is current") reads the same
   /// environment calendar to stay consistent with what's rendered.
-  @Environment(\.calendar) var calendar
+  @Environment(\.calendar) private var systemCalendar
+  var calendar: Calendar {
+    var calendar = systemCalendar
+    calendar.timeZone = store.logicalTimeZone
+    return calendar
+  }
 
   /// Opens on the day another surface asked for
   /// (``AppStore/calendarPendingDayKey``), else on today.
   init(store: AppStore) {
     self.store = store
-    let calendar = Calendar.current
+    var calendar = Calendar.current
+    calendar.timeZone = store.logicalTimeZone
     _anchorDate = State(
       initialValue: PlannedDayBridge.displayDate(
         forLogicalDay: store.calendarPendingDayKey ?? store.logicalTodayDateString,
@@ -54,6 +60,8 @@ struct CalendarWorkspaceView: View {
     }
     // Snap to the final width instead of reflowing the event chips on every frame.
     .transaction(value: showsTrailingPanel) { $0.animation = nil }
+    .environment(\.calendar, calendar)
+    .environment(\.timeZone, store.logicalTimeZone)
     .calendarEventActions(eventActions, store: store)
     .focusedSceneValue(
       \.lorvexCalendarCommandContext,

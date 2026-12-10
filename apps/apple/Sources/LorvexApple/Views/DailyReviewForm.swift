@@ -38,6 +38,7 @@ struct DailyReviewForm: View {
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.l) {
           header
           Divider()
+          WorkSessionDayPanel(store: store, date: date)
           layout {
             VStack(alignment: .leading, spacing: LorvexDesign.Spacing.l) {
               if isReadOnly {

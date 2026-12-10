@@ -125,7 +125,7 @@ extension EntityApplierRegistry {
       TaskTagApplier(), TaskCalendarEventLinkApplier(), HabitCompletionApplier(),
       HabitSkipApplier(), TaskDelegationApplier(),
       TaskDependencyApplier(),
-      TaskReminderApplier(), TaskChecklistItemApplier(),
+      TaskReminderApplier(), TaskChecklistItemApplier(), TaskWorkSessionApplier(),
       HabitReminderPolicyApplier(),
       CalendarEventApplier(),
       CalendarSeriesCutoverApplier(),
