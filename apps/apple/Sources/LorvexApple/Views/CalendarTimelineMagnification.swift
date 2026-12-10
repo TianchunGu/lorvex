@@ -27,9 +27,10 @@ struct CalendarTimelineMagnification: NSViewRepresentable {
       super.viewDidMoveToWindow()
       stopMonitoring()
       guard window != nil else { return }
-      monitor = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
+      monitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify, .scrollWheel]) { [weak self] event in
         let consumed = MainActor.assumeIsolated {
           guard let self, event.window === self.window else { return false }
+          if event.type == .scrollWheel { return self.isMagnifying }
           let point = self.convert(event.locationInWindow, from: nil)
           return self.receive(delta: event.magnification, phase: event.phase, at: point)
         }

@@ -48,10 +48,14 @@
       await store.refresh()
 
       let weekStart = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+      let domain = "WeekGridDropProbe.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: domain))
+      defer { defaults.removePersistentDomain(forName: domain) }
       let grid = CalendarWeekGridView(
         store: store, weekStart: weekStart, selectEvent: { _ in }, openTask: { _ in },
         createAt: { _, _, _ in }
       )
+      .environment(AppSettingsStore(defaults: defaults))
       .frame(width: 1100, height: 700)
       let hosting = NSHostingView(rootView: grid)
       let window = NSWindow(
@@ -65,7 +69,7 @@
         try await Task.sleep(for: .milliseconds(100))
       }
 
-      let hourHeight = CalendarWeekGridMetrics.hourHeight
+      let hourHeight = CalendarTimelineScale.defaultHeight
       try snapshot(hosting, to: directory.appendingPathComponent("weekgrid-initial.png"))
       var registeredAny: [String] = []
       func gatherAll(_ view: NSView, depth: Int) {

@@ -39,7 +39,16 @@ struct CalendarWeekGridView: View {
   /// calendar's loaded range (``AppStore/scheduledTasks``).
   var tasks: [LorvexTask]? = nil
 
-  @State var timelineScale = CalendarTimelineScale.initial
+  @Environment(AppSettingsStore.self) var settings
+  @Environment(\.accessibilityReduceMotion) var reduceMotion
+  @State var appliedTimelineScale: CalendarTimelineScale?
+  @State var timelineGesture = CalendarTimelineGesture()
+  @State var elasticFeedback = CalendarTimelineElasticFeedback()
+  @State var timelineScroll = CalendarTimelineScrollController()
+  var desiredTimelineScale: CalendarTimelineScale {
+    CalendarTimelineScale.resolved(precision: settings.timelinePrecision)
+  }
+  var timelineScale: CalendarTimelineScale { appliedTimelineScale ?? desiredTimelineScale }
   @State var magnificationAnchor: CalendarTimelineZoomAnchor?
   var hourHeight: CGFloat { timelineScale.hourHeight }
   var snapMinutes: Int { timelineScale.snapMinutes }
@@ -88,9 +97,6 @@ struct CalendarWeekGridView: View {
   /// drag arm the moment the pointer reaches a block edge.
   @State var hoveredBlockID: String? = nil
   @State private var overflowPopoverDayID: CalendarGridDay.ID? = nil
-  /// Where the time axis is scrolled to. The person's scrolling moves it, and
-  /// so do the scrolls ``timeAxis`` asks for.
-  @State var timeAxisPosition = ScrollPosition(edge: .top)
   /// Decides when the grid puts the axis on its anchor hour
   /// (``CalendarTimeAxisTracker``).
   @State var timeAxis = CalendarTimeAxisTracker()
@@ -158,23 +164,6 @@ struct CalendarWeekGridView: View {
 
   private var totalHeight: CGFloat { hourHeight * 24 }
 
-  /// Carries out a scroll ``timeAxis`` asks for.
-  private func scrollTimeAxis(_ request: CalendarTimeAxisTracker.Request?) {
-    guard let request else { return }
-    if request.isAnimated {
-      lorvexAnimated(LorvexDesign.Motion.quick) {
-        timeAxisPosition.scrollTo(y: request.offset)
-      }
-    } else {
-      // One turn of the main actor later: a scroll asked during the layout
-      // pass that reports the scroll view's size is dropped.
-      Task { @MainActor in
-        guard timeAxis.stillWants(request) else { return }
-        timeAxisPosition.scrollTo(y: request.offset)
-      }
-    }
-  }
-
   var productClock: LorvexProductDayClock {
     LorvexProductDayClock(logicalDay: store.logicalTodayDateString, timeZone: store.logicalTimeZone)
   }
@@ -201,71 +190,41 @@ struct CalendarWeekGridView: View {
         Divider()
       }
       timelineZoomMenu
-      ScrollView {
+      CalendarTimelineScrollView(controller: timelineScroll, tracker: timeAxis,
+        scale: timelineScale, anchorHour: anchorHour, signature: scrollSignature) {
         HStack(alignment: .top, spacing: 0) {
           hourGutter()
           ForEach(Array(columns.enumerated()), id: \.element.id) { index, day in
             dayColumn(day, dayIndex: index, totalDays: columns.count)
-              // Draw the column separator as a trailing overlay rather than an
-              // interleaved `Divider()`: a layout-consuming divider made each
-              // grid column ~1pt narrower than the matching header / all-day
-              // column, so event blocks and the now-line drifted left of their
-              // day number. A zero-width overlay keeps all three rows on
-              // identical `maxWidth: .infinity` columns.
-              .overlay(alignment: .trailing) {
-                Rectangle()
-                  .fill(Color(nsColor: .separatorColor))
-                  .frame(width: 1)
-              }
           }
         }
         .frame(height: totalHeight)
+        .background {
+          CalendarTimelineGridLines(scale: timelineScale, gutterWidth: gutterWidth, dayCount: columns.count)
+        }
       }
-      // No scroller on the time axis. While one is shown the scroll view
-      // narrows its content, so the seven day columns shrink under a header
-      // and all-day strip that are laid out above the scroll view at full
-      // width: every day number drifts right of the column it names, by the
-      // scroller's width at the last day, and an all-day pill overhangs into
-      // the next day. Suppressing it keeps one column geometry at all times,
-      // and the grid loses nothing — the hour gutter already says where the
-      // view sits in the day, which is all a scroller would report.
-      .scrollIndicators(.never)
-      .background {
-        CalendarTimelineMagnification(magnify: magnifyTimeline)
-      }
-      // The grid reports the axis's geometry, the person's scrolling, and each
-      // change of the anchor to `timeAxis`, and carries out the scrolls it
-      // asks for. Asking once on appear is not enough: the workspace a window
-      // opens on appears before the window lays it out, and a scroll asked of
-      // a scroll view without a settled size is dropped.
-      .scrollPosition($timeAxisPosition)
-      .onScrollGeometryChange(
-        for: CalendarTimeAxisGeometry.self, of: CalendarTimeAxisGeometry.init
-      ) { _, axis in
-        scrollTimeAxis(
-          timeAxis.geometryChanged(to: axis, anchorHour: anchorHour, hourHeight: hourHeight))
-      }
-      .onScrollPhaseChange { _, phase in
-        if phase == .interacting || phase == .tracking { timeAxis.personScrolled() }
-      }
-      .onChange(of: anchorHour) { _, hour in
-        scrollTimeAxis(timeAxis.anchorMoved(toHour: hour, hourHeight: hourHeight))
-      }
-      .onChange(of: scrollSignature) { _, _ in
-        scrollTimeAxis(timeAxis.rangeChanged(anchorHour: anchorHour, hourHeight: hourHeight))
+      .modifier(CalendarTimelineElasticModifier(feedback: elasticFeedback))
+      .background { CalendarTimelineMagnification(magnify: magnifyTimeline) }
+      .onAppear { appliedTimelineScale = desiredTimelineScale }
+      .onChange(of: settings.timelinePrecision) { _, _ in syncTimelinePrecision() }
+      .onChange(of: hasActiveDrag) { _, active in
+        if active {
+          _ = timelineGesture.pinch.update(delta: 0, current: timelineScale.precision, blocked: true)
+          resetElasticFeedback()
+        } else { syncTimelinePrecision() }
       }
       .onChange(of: weekStart) { _, _ in
         // The grid identity is reused across week navigation, so an interrupted
         // drag (resign-key, mid-drag refresh) would otherwise strand its
         // translucent draft rectangle on the new week. Clear both drafts.
-        magnificationAnchor = nil
+        endTimelineMagnification()
         createDraft = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
         timeDropTarget = nil
       }
       .onDisappear {
-        magnificationAnchor = nil
+        endTimelineMagnification()
         createDraft = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
@@ -313,13 +272,6 @@ struct CalendarWeekGridView: View {
         sessions: workSessions, now: Date()).isEmpty
       let width = hasWork ? geo.size.width * 0.58 : geo.size.width
       ZStack(alignment: .topLeading) {
-        // Hour grid lines.
-        VStack(spacing: 0) {
-          ForEach(0..<24, id: \.self) { _ in
-            CalendarWeekGridHourCell(hourHeight: hourHeight, snapMinutes: snapMinutes)
-          }
-        }
-
         // A task dragged over this column tints it, and the indicator below
         // marks the start it would take.
         if timeDropTarget?.dayIndex == dayIndex {

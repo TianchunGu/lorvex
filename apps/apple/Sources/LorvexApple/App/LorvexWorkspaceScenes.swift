@@ -2,7 +2,7 @@ import SwiftUI
 
 @SceneBuilder
 @MainActor
-func lorvexWorkspaceScenes(store: AppStore) -> some Scene {
+func lorvexWorkspaceScenes(store: AppStore, settings: AppSettingsStore) -> some Scene {
   Window(LorvexWindowID.today.title, id: LorvexWindowID.today.rawValue) {
     LorvexWorkspaceWindowView(windowID: .today, store: store)
       .lorvexClockLocale()
@@ -19,6 +19,7 @@ func lorvexWorkspaceScenes(store: AppStore) -> some Scene {
 
   Window(LorvexWindowID.calendar.title, id: LorvexWindowID.calendar.rawValue) {
     LorvexWorkspaceWindowView(windowID: .calendar, store: store)
+      .environment(settings)
       .lorvexClockLocale()
       .lorvexProductTimeZone(from: store)
   }

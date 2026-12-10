@@ -280,11 +280,15 @@
       let store = AppStore(core: core)
       await store.refresh()
       let weekStart = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+      let domain = "ScratchGridRender.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: domain))
+      defer { defaults.removePersistentDomain(forName: domain) }
       for width in [1100, 760] {
         let grid = CalendarWeekGridView(
           store: store, weekStart: weekStart, selectEvent: { _ in }, openTask: { _ in },
           createAt: { _, _, _ in }
         )
+        .environment(AppSettingsStore(defaults: defaults))
         .frame(width: CGFloat(width), height: 260)
         try await render(grid, named: "grid-overnight-\(width)")
       }

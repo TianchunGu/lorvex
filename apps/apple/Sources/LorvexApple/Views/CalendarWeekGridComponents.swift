@@ -4,12 +4,9 @@ import SwiftUI
   import AppKit
 #endif
 
-// MARK: - Shared metrics, hour cell, empty overlay, and overflow helpers
+// MARK: - Shared metrics, empty overlay, and overflow helpers
 
 enum CalendarWeekGridMetrics {
-  /// The timeline grid's hour-row height, from the design system's calendar
-  /// metrics so the grid's vertical scale is one tokenized decision.
-  static let hourHeight = LorvexDesign.CalendarMetrics.hourHeight
   /// The narrowest hour gutter, which fits English labels ("11 PM").
   static let gutterWidth: CGFloat = 50
   /// How much narrower than the gutter a label's frame is. The frame is centred
@@ -72,30 +69,6 @@ func calendarWeekScrollAnchorSignature(
 ) -> String {
   let weekKey = AppStore.ymdFormatter.string(from: weekStart)
   return [weekKey, "\(anchorHour)"].joined(separator: "|")
-}
-
-struct CalendarWeekGridHourCell: View {
-  let hourHeight: CGFloat
-  var snapMinutes: Int = 15
-
-  var body: some View {
-    Rectangle()
-      .fill(Color.clear)
-      .frame(height: hourHeight)
-      .overlay(alignment: .top) {
-        Divider()
-          .opacity(CalendarWeekGridMetrics.hourLineOpacity)
-      }
-      .overlay(alignment: .top) {
-        ForEach(Array(stride(from: snapMinutes, to: 60, by: snapMinutes)), id: \.self) { minute in
-          Divider()
-            .opacity(minute == 30
-              ? CalendarWeekGridMetrics.halfHourLineOpacity
-              : CalendarWeekGridMetrics.halfHourLineOpacity * 0.6)
-            .offset(y: hourHeight * CGFloat(minute) / 60)
-        }
-      }
-  }
 }
 
 /// Shown over an empty grid when Calendar access is denied, restricted, or

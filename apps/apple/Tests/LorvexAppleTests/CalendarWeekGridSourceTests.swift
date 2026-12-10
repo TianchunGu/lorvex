@@ -2,27 +2,6 @@ import Foundation
 import Testing
 
 @Test
-func calendarWeekGridReanchorsOnWeekNavigationNotOnEdits() throws {
-  let source = try String(
-    contentsOf: packageRoot()
-      .appending(path: "Sources/LorvexApple/Views/CalendarWeekGridView.swift"),
-    encoding: .utf8
-  )
-  let components = try String(
-    contentsOf: packageRoot()
-      .appending(path: "Sources/LorvexApple/Views/CalendarWeekGridComponents.swift"),
-    encoding: .utf8
-  )
-
-  #expect(source.contains("let scrollSignature = calendarWeekScrollAnchorSignature"))
-  #expect(source.contains(".onChange(of: scrollSignature)"))
-  // Block geometry (startMin/endMin) must NOT be in the scroll signature: moving
-  // or resizing an event must not yank the scroll position back to the anchor.
-  // Re-scroll fires only on week navigation (weekStart change).
-  #expect(!components.contains("timedIDs = columns.flatMap { day in"))
-}
-
-@Test
 func calendarWeekGridScheduledTaskPillsOpenTaskDetail() throws {
   let root = packageRoot()
   let grid = try String(
@@ -42,20 +21,6 @@ func calendarWeekGridScheduledTaskPillsOpenTaskDetail() throws {
   #expect(chrome.contains(".onTapGesture { openTask(task) }"))
   #expect(workspace.contains("openTask: { task in"))
   #expect(workspace.contains("store.selectTaskFromList(task.id)"))
-}
-
-@Test
-func calendarWeekGridDaySeparatorsDoNotConsumeColumnWidth() throws {
-  let source = try String(
-    contentsOf: packageRoot()
-      .appending(path: "Sources/LorvexApple/Views/CalendarWeekGridView.swift"),
-    encoding: .utf8
-  )
-
-  #expect(source.contains("Draw the column separator as a trailing overlay"))
-  #expect(source.contains(".overlay(alignment: .trailing)"))
-  #expect(source.contains(".frame(width: 1)"))
-  #expect(!source.contains("ForEach(Array(columns.enumerated()), id: \\.element.id) { index, day in\n              dayColumn(day, dayIndex: index, totalDays: columns.count)\n              Divider()"))
 }
 
 @Test

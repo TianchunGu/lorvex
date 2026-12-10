@@ -3,6 +3,7 @@ import LorvexDomain
 
 extension AppSettingsStore {
   enum Key {
+    static let timelinePrecision = "timelinePrecision"
     static let cloudSyncMode = "cloudSyncMode"
     static let badgeEnabled = "badgeEnabled"
     static let setupCompleted = "setupCompleted"

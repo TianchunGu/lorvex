@@ -17,6 +17,10 @@ final class AppSettingsStore {
   let defaults: UserDefaults
   let environment: [String: String]
 
+  var timelinePrecision: CalendarTimelineScale.Precision {
+    didSet { defaults.set(timelinePrecision.rawValue, forKey: Key.timelinePrecision) }
+  }
+
   /// Persisted Cloud Sync mode. Defaults to `.off`. The env var
   /// `LORVEX_CLOUD_SYNC` overrides this at runtime; see
   /// `CloudSyncFactory.resolveMode(persistedMode:environment:)`.
@@ -106,6 +110,8 @@ final class AppSettingsStore {
   ) {
     self.defaults = defaults
     self.environment = environment
+    timelinePrecision = defaults.string(forKey: Key.timelinePrecision)
+      .flatMap(CalendarTimelineScale.Precision.init(rawValue:)) ?? .overview
 
     if let storedCloud = defaults.string(forKey: Key.cloudSyncMode),
       let mode = CloudSyncMode(rawValue: storedCloud)
