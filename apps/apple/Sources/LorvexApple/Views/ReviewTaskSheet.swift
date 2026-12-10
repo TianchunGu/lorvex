@@ -5,6 +5,7 @@ import SwiftUI
 /// separate Review window can both keep their original navigation and drafts.
 struct ReviewTaskSheet: View {
   struct Selection: Identifiable {
+    let presentationID = UUID()
     let id: LorvexTask.ID
     let store: AppStore
 
@@ -44,9 +45,7 @@ struct ReviewTaskSheet: View {
     .lorvexCard(padding: 0)
     .clipShape(RoundedRectangle(cornerRadius: LorvexDesign.Radius.card))
     .contentShape(Rectangle())
-    .focusable()
-    .focusEffectDisabled()
-    .focused($cardFocused)
+    .modifier(ReviewFocusAnchor(focused: $cardFocused))
     .onAppear { cardFocused = true }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("reviews.daily.taskDetail")
@@ -55,7 +54,7 @@ struct ReviewTaskSheet: View {
     .lorvexRecurringCancelDialog(store)
     .lorvexPermanentDeleteDialog(store)
     .lorvexErrorAlert(store)
-    .task {
+    .task(id: selection.presentationID) {
       store.startDetachedWindowObserversIfNeeded()
       await load()
     }

@@ -76,12 +76,11 @@ struct ReviewsWorkspaceView: View {
     .disabled(taskPresentation.selection != nil)
     .allowsHitTesting(taskPresentation.selection == nil)
     .accessibilityHidden(taskPresentation.selection != nil)
-    .focusable()
-    .focusEffectDisabled()
-    .focused($reviewFocused)
+    .modifier(ReviewFocusAnchor(focused: $reviewFocused))
     .overlay {
       if let selection = taskPresentation.selection {
         ReviewTaskOverlay(selection: selection, presentation: taskPresentation)
+          .id(selection.presentationID)
           .transition(.opacity)
       }
     }

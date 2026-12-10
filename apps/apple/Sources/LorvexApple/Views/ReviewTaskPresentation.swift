@@ -19,15 +19,11 @@ final class ReviewTaskPresentation {
     self.refresh = refresh
   }
 
-  func dismissingBeforeChange<Value>(_ binding: Binding<Value>) -> Binding<Value> {
-    Binding(get: { binding.wrappedValue }, set: { value in
-      self.close { binding.wrappedValue = value }
-    })
-  }
-
   var hasNestedPresentation: Bool {
     guard let editor = selection?.store else { return false }
-    return window?.attachedSheet != nil || editor.errorMessage != nil
+    return window?.attachedSheet != nil
+      || window?.childWindows?.contains(where: { $0.isVisible }) == true
+      || editor.errorMessage != nil
       || editor.pendingPermanentDeleteTask != nil || editor.pendingRecurringCancelTaskID != nil
       || editor.pendingRecurringBatchCancel != nil
   }
@@ -97,13 +93,20 @@ struct ReviewTaskWindowKeys: NSViewRepresentable {
     return view
   }
 
-  func updateNSView(_ view: KeyView, context: Context) {}
+  func updateNSView(_ view: KeyView, context: Context) {
+    view.bind(to: presentation)
+  }
   static func dismantleNSView(_ view: KeyView, coordinator: ()) { view.stop() }
 
   final class KeyView: NSView {
     weak var presentation: ReviewTaskPresentation?
     private var monitor: Any?
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func bind(to presentation: ReviewTaskPresentation) {
+      self.presentation = presentation
+      if let window { presentation.window = window }
+    }
 
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
@@ -132,5 +135,37 @@ struct ReviewTaskWindowKeys: NSViewRepresentable {
       if let monitor { NSEvent.removeMonitor(monitor) }
       monitor = nil
     }
+  }
+}
+
+/// Native search reads typed text synchronously while navigation waits for a save.
+@MainActor @Observable
+final class ReviewSearchDraft {
+  private var pendingText: String?
+
+  func binding(to query: Binding<String>, presentation: ReviewTaskPresentation) -> Binding<String> {
+    Binding(get: { self.pendingText ?? query.wrappedValue }, set: { value in
+      self.pendingText = value
+      presentation.close { self.commit(to: query) }
+    })
+  }
+
+  func commit(to query: Binding<String>) {
+    guard let pendingText else { return }
+    query.wrappedValue = pendingText
+    self.pendingText = nil
+  }
+}
+
+/// Focus may return to a page without changing its controls' focus effects.
+struct ReviewFocusAnchor: ViewModifier {
+  var focused: FocusState<Bool>.Binding
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.isFocusEffectEnabled, true)
+      .focusable()
+      .focusEffectDisabled()
+      .focused(focused)
   }
 }

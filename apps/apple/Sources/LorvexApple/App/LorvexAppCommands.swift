@@ -188,8 +188,7 @@ struct LorvexAppCommands: Commands {
   }
 
   private func openMainWorkspace(_ selection: SidebarSelection) {
-    store.navigateToWorkspace(selection)
-    openWindow(.main)
+    store.openMainWorkspace(selection) { openWindow(.main) }
   }
 
   @ViewBuilder

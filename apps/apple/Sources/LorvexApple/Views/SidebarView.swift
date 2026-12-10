@@ -171,7 +171,6 @@ struct SidebarView: View {
                 }
             }
             .buttonStyle(.plain)
-            .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "sidebar.settings", defaultValue: "Settings", table: "Localizable", bundle: LorvexL10n.bundle))
             .accessibilityIdentifier("sidebar.settings")
         }

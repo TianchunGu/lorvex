@@ -111,6 +111,108 @@ struct ReviewTaskPresentationTests {
     #expect(try await core.loadTask(id: id).title == action)
   }
 
+  @Test(arguments: [false, true])
+  func reopeningDuringFadeLoadsANewEditor(sameTask: Bool) async throws {
+    let parent = AppStore(core: try await makeSeededInMemoryCore())
+    await parent.refresh()
+    let first = try #require(parent.today.tasks.first?.id)
+    let second = sameTask ? first : try #require(parent.today.tasks.dropFirst().first?.id)
+    let overlay = parent.mainReviewTask
+    let host = NSHostingView(rootView: ReviewsWorkspaceView(store: parent,
+      taskPresentation: overlay, mode: .constant(.daily)))
+    let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 920, height: 720),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    defer { overlay.end(); window.contentView = nil }
+    overlay.open(first, from: parent, undoManager: nil) {}
+    for _ in 0..<100 where overlay.selection?.store.selectedTask == nil {
+      host.layoutSubtreeIfNeeded()
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let previous = try #require(overlay.selection?.presentationID)
+    await overlay.close()?.value
+    overlay.open(second, from: parent, undoManager: nil) {}
+    #expect(overlay.selection?.presentationID != previous)
+    for _ in 0..<100 {
+      host.layoutSubtreeIfNeeded()
+      if overlay.selection?.store.selectedTask?.id == second, overlay.window === window { break }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(overlay.selection?.store.selectedTask?.id == second)
+    #expect(overlay.window === window)
+    let keys = try #require(keyView(in: host))
+    overlay.window = nil
+    keys.bind(to: overlay)
+    #expect(overlay.window === window)
+    let child = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.addChildWindow(child, ordered: .above)
+    child.orderFrontRegardless()
+    defer { child.orderOut(nil); window.removeChildWindow(child) }
+    #expect(overlay.hasNestedPresentation)
+    #expect(overlay.close() == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func mainMenuWaitsForNewChecklistAndBlocksInvalidDraft(invalid: Bool) async throws {
+    let core = try await makeSeededInMemoryCore()
+    let parent = AppStore(core: core)
+    await parent.refresh()
+    parent.navigateToWorkspace(.reviews)
+    let id = try #require(parent.today.tasks.first?.id)
+    let overlay = parent.mainReviewTask
+    overlay.open(id, from: parent, undoManager: nil) {}
+    let editor = try #require(overlay.selection?.store)
+    await editor.loadDetachedTaskWindow(taskID: id)
+    editor.taskDetailNewChecklistText = "Saved through menu"
+    if invalid { editor.taskDetailTitle = "" }
+    var opened = false
+    let navigation = parent.openMainWorkspace(.today) { opened = true }
+    #expect(parent.selection == .reviews)
+    await navigation?.value
+    #expect(opened == !invalid)
+    #expect(parent.selection == (invalid ? .reviews : .today))
+    if invalid {
+      #expect(editor.errorMessage != nil)
+      #expect(editor.taskDetailNewChecklistText == "Saved through menu")
+    } else {
+      #expect(try await core.loadTask(id: id).checklistItems.contains { $0.text == "Saved through menu" })
+    }
+  }
+
+  @Test func searchRetainsContinuousInputDuringSaveAndFailure() async throws {
+    let parent = AppStore(core: try await makeSeededInMemoryCore())
+    await parent.refresh()
+    let id = try #require(parent.today.tasks.first?.id)
+    let overlay = parent.mainReviewTask
+    overlay.open(id, from: parent, undoManager: nil) {}
+    let editor = try #require(overlay.selection?.store)
+    await editor.loadDetachedTaskWindow(taskID: id)
+    let draft = ReviewSearchDraft()
+    var committed = ""
+    let binding = draft.binding(to: Binding(get: { committed }, set: { committed = $0 }), presentation: overlay)
+    editor.taskDetailTitle = ""
+    binding.wrappedValue = "a"
+    binding.wrappedValue = "ab"
+    binding.wrappedValue = "abc"
+    #expect(binding.wrappedValue == "abc")
+    for _ in 0..<100 where overlay.closing { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(committed.isEmpty)
+    #expect(binding.wrappedValue == "abc")
+    editor.errorMessage = nil
+    editor.taskDetailTitle = "Corrected"
+    binding.wrappedValue = "abcd"
+    for _ in 0..<100 where overlay.selection != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(committed == "abcd")
+    #expect(binding.wrappedValue == "abcd")
+  }
+
+  @Test func focusAnchorPreservesContentFocusEffects() throws {
+    var effects: Bool?
+    let renderer = ImageRenderer(content: ReviewFocusProbe { effects = $0 }.frame(width: 100, height: 100))
+    _ = try #require(renderer.cgImage)
+    #expect(effects == true)
+  }
+
   private func keyView(in view: NSView) -> ReviewTaskWindowKeys.KeyView? {
     if let keyView = view as? ReviewTaskWindowKeys.KeyView { return keyView }
     return view.subviews.lazy.compactMap { keyView(in: $0) }.first
@@ -143,5 +245,24 @@ struct ReviewTaskPresentationTests {
     editor.errorMessage = nil
     await overlay.close()?.value
     #expect(overlay.selection == nil)
+  }
+}
+
+private struct ReviewFocusProbe: View {
+  let report: (Bool) -> Void
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    Content(report: report).modifier(ReviewFocusAnchor(focused: $focused))
+  }
+
+  private struct Content: View {
+    let report: (Bool) -> Void
+    @Environment(\.isFocusEffectEnabled) private var enabled
+
+    var body: some View {
+      report(enabled)
+      return Color.clear
+    }
   }
 }
