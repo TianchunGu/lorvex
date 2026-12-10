@@ -9,10 +9,10 @@
 
 | 分支 | 用途 | 更新规则 |
 | --- | --- | --- |
-| `main` | 个人日常使用的稳定版本 | 仅通过 fork 内部 PR，以 Merge commit 合入 |
+| `main` | 个人日常使用的稳定版本 | 仅通过 fork 内部 PR 合入（个人功能／修复用 Squash，上游同步用 Merge commit） |
 | `upstream-sync` | 上游 `main` 的镜像 | 只快进至 `upstream/main`，不加入个人提交 |
-| `codex/<功能名>` | 一项个人功能或修复 | 从最新个人 `main` 创建，向 fork 的 `main` 提 PR |
-| `codex/sync-upstream-<日期>` | 集成一次上游更新 | 从个人 `main` 创建，合并镜像分支并解决冲突，再提内部 PR |
+| `codex/<功能名>` | 一项个人功能或修复 | 从最新个人 `main` 创建，向 fork 的 `main` 提 PR，以 Squash and merge 合入 |
+| `codex/sync-upstream-<日期>` | 集成一次上游更新 | 从个人 `main` 创建，合并镜像分支并解决冲突，再提内部 PR 并以 Merge commit 合入 |
 | `site`、`gh-pages` | 独立网站源码和发布结果 | 保持独立，不合入应用分支 |
 
 远程 `origin` 指向 `TianchunGu/lorvex`，`upstream` 指向 `boyugou/lorvex`。
@@ -35,11 +35,15 @@
 
    命令中的 `<功能名>` 是占位符，运行前替换为真实名称。PR 附相关 Issue、
    验证结果及必要的界面截图，验证通过后转为可合并。
-5. 使用 Merge commit 合并，随后更新本地 `main`。确认提交已被包含后，
-   可删除已完成分支；仍被其他 PR 或工作区引用的分支继续保留。
+5. 使用 **Squash and merge**（`gh pr merge --squash`）合并，随后更新本地 `main`。
+   仓库已开启自动删除已合并分支，远程功能分支会在合并后自动清理；确认 `main` 已包含
+   压缩提交后，可删除对应的本地已完成分支（使用 `git branch -D`）；仍被其他 PR 或
+   工作区引用的分支继续保留。
 
 `main` 强制要求 PR，审批人数为 0，管理员同样遵循规则，禁止强推和删除。
-仓库仅启用 Merge commit，不启用 Squash 或 Rebase 合并，也不要求线性历史。
+仓库启用 Squash and merge（默认用于个人 PR，默认提交标题取 PR 标题）和 Merge commit
+（仅保留给上游同步 PR，以维持与 `upstream-sync` 的共同祖先），禁用 Rebase 合并，
+开启合并后自动删除头分支，不要求线性历史。`main` 上已有的历史合并提交保持原状，不做重写。
 Apple CI 当前仅手动触发，因此不把它绑定为必需状态检查；本地验证证据仍需提供。
 
 ## 同步上游
@@ -67,8 +71,10 @@ git merge --no-ff upstream-sync
 误入个人提交，保留现状并报告，不 reset 或强推。
 
 在同步集成分支解决冲突、审查上游变化、运行适用验证，再向
-`TianchunGu/lorvex:main` 提 PR，以 Merge commit 合并。冲突修复和个人适配都留在
-集成分支，不能写回 `upstream-sync`。合并后更新本地 `main`，镜像分支仍与上游一致。
+`TianchunGu/lorvex:main` 提 PR，**必须使用 Merge commit 合并**（不要对上游同步 PR
+使用 Squash，否则 Git 会丢失与 `upstream-sync` 的共同祖先，导致后续同步重复冲突）。
+冲突修复和个人适配都留在集成分支，不能写回 `upstream-sync`。合并后更新本地 `main`，
+镜像分支仍与上游一致。
 
 ## 已有分支的保留依据
 
