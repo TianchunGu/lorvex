@@ -21,7 +21,9 @@ struct TodayView: View {
     GeometryReader { geometry in
       let resolved = pageLayout(viewWidth: geometry.size.width)
       let layout = resolved ?? .columnOnly
-      TodayPage(store: store, layout: layout)
+      TodayPage(
+        store: store, layout: layout,
+        hasMainInspector: windowLayout != nil && store.isMainInspectorOpen)
         // The store orders the arrow keys and range selection by the rows the
         // column draws, which depend on where the schedule stands.
         .onChange(of: resolved?.schedulePlacement, initial: true) { _, placement in
@@ -109,6 +111,7 @@ struct TodayView: View {
 private struct TodayPage: View {
   @Bindable var store: AppStore
   let layout: TodayPageLayout
+  let hasMainInspector: Bool
 
   var body: some View {
     VStack(spacing: 0) {
@@ -152,19 +155,19 @@ private struct TodayPage: View {
   /// The day's column. Its date line is Today's title, so the column insets by
   /// the amount every other workspace's title does
   /// (``WorkspaceHeaderTitleMetrics/titleInset``) and the title stays on one
-  /// edge when the user switches workspaces. Beside the rail its trailing
+  /// edge when the user switches workspaces. Beside a right pane its trailing
   /// inset is the smaller one a divider needs.
   private func mainColumn(_ content: TodayColumnContent) -> some View {
     TodayColumn(store: store, content: content)
       .padding(.leading, TodayPageMetrics.columnLeadingInset)
       .padding(
         .trailing,
-        content.schedulePlacement == .besideColumn
+        layout.showsRail || hasMainInspector
           ? TodayPageMetrics.columnTrailingInsetBesideRail : TodayPageMetrics.columnLeadingInset
       )
       .padding(.top, LorvexDesign.Spacing.xl)
       .padding(.bottom, LorvexDesign.Spacing.xl)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, alignment: .center)
   }
 
   /// The day rail and the divider before it.

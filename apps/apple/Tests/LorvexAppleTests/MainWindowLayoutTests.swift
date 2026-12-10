@@ -27,6 +27,23 @@ struct MainWindowLayoutTests {
     #expect(MainWindowLayout.columnsWidth(sidebar: false, inspector: false) == 768)
   }
 
+  @Test("The right pane uses 35% within 320–520 pt, with a safe first-layout fallback")
+  func proportionalRightColumnWidth() {
+    #expect(MainWindowLayoutMetrics.inspectorMinWidth == 300)
+    #expect(MainWindowLayoutMetrics.inspectorMaxWidth == 520)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: nil) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 0) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: -100) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: .nan) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: .infinity) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 885) == 320)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 1_000) == 350)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 1_200) == 420)
+    #expect(abs(MainWindowLayoutMetrics.rightColumnWidth(in: 1_445) - 505.75) < 0.001)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 1_600) == 520)
+    #expect(MainWindowLayoutMetrics.rightColumnWidth(in: 4_000) == 520)
+  }
+
   @Test("On a narrow screen the inspector hides the sidebar, and closing it shows the sidebar again")
   func narrowScreenSwapsTheSidebarForTheInspector() {
     let layout = Self.layout(screenWidth: Self.narrow)

@@ -11,10 +11,9 @@ import SwiftUI
 /// a block moves and resizes by dragging, a task dragged from the column
 /// takes the time it is dropped on, and a click or a drag on free time starts
 /// a new event. A click on an event or a task opens it in the window's
-/// inspector, as its row in the column does. In a window that fits the
-/// column, the rail and the inspector side by side, a second click on the
-/// block closes it; in a narrower one the inspector stands in the rail's
-/// place until it closes (``TodayPageLayout``).
+/// inspector, as its row in the column does. The inspector stands in the
+/// rail's place until it closes, then the rail returns at its scroll position
+/// (``TodayPageLayout``).
 ///
 /// The column lists every task, so the rail draws only what has a time:
 /// all-day events stand in a strip above the grid, and the strip is left out

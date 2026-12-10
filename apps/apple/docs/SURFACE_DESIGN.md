@@ -102,13 +102,20 @@ day, works through Today's list, and drives keyboard-first workflows.
   earlier, and follows that hour until the person scrolls it. A block moves
   and resizes by dragging, a task dragged from the column takes the time it
   is dropped on, a click or a drag on free time starts a new event, and a
-  click on a block opens it in the inspector. The rail takes what is left
-  once the column has its 720 pt of text and its insets, between 320 and
-  460 pt (`TodayPageLayout`). An all-day strip stands above the grid on a day
-  with an all-day event. While the inspector is open it takes the rail's place
-  unless the window fits all three panes, so the column keeps its rows; the
+  click on a block opens it in the inspector. The rail takes 35% of the area
+  right of the sidebar, clamped to
+  320–520 pt, leaving at least 480 pt of column content plus its insets
+  (`TodayPageLayout`). The column fills the remaining space until its shared
+  1180 pt reading limit, then centers within that space. Its leading inset
+  stays aligned with workspace titles; the trailing inset is 32 pt beside
+  a rail or main-window inspector, otherwise both insets are 53 pt. An all-day
+  strip stands above the grid on a day with an all-day event. The main-window
+  inspector always takes the rail's place, keeping at most three window columns
+  including the sidebar, so the column keeps its rows; the
   rail returns scrolled to where the person left it when the inspector
-  closes. ✅
+  closes. All main-window inspectors prefer the same 35% width (320–520 pt),
+  with manual resizing from 300 to 520 pt. The minimum-window budget still
+  reserves the 320 pt baseline, so the three-column floor stays 1320 pt. ✅
 - In a window too narrow for a 480 pt column beside the rail, the schedule
   stands in the column instead, under a "Schedule" label above the tasks
   without a time: events and timed tasks as rows in time order, a red line

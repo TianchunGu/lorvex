@@ -6,8 +6,16 @@ enum MainWindowLayoutMetrics {
   // trailing menus) needs ~300pt to render without its trailing controls
   // clipping, so the inspector must not be squeezed below that.
   static let inspectorMinWidth: CGFloat = 300
+  /// Baseline for minimum-window budgets and layouts without a measured width.
   static let inspectorIdealWidth: CGFloat = 320
-  static let inspectorMaxWidth: CGFloat = 380
+  static let inspectorMaxWidth: CGFloat = 520
+
+  /// The trailing pane takes 35% of the area right of the sidebar, within
+  /// its reading range. This preference does not increase the window's floor.
+  static func rightColumnWidth(in areaWidth: CGFloat?) -> CGFloat {
+    guard let areaWidth, areaWidth.isFinite, areaWidth > 0 else { return inspectorIdealWidth }
+    return min(max(areaWidth * 0.35, inspectorIdealWidth), inspectorMaxWidth)
+  }
 }
 
 /// The main window's columns: whether the sidebar shows, how wide the window
