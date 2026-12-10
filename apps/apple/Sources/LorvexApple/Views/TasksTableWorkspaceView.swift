@@ -11,19 +11,14 @@ import SwiftUI
 /// width across the columns up to their maximums.
 private enum TasksTableMetrics {
   static let minSurfaceHeight: CGFloat = 360
-  static let statusColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (108, 108, 140)
-  static let priorityColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (80, 80, 104)
-  static let titleColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (200, 280, 820)
-  static let dueColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (108, 108, 144)
-  static let listColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (120, 120, 220)
+  static let statusColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (90, 108, 140)
+  static let priorityColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (84, 100, 124)
+  static let titleColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (138, 280, 820)
+  static let dueColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (96, 108, 144)
+  static let listColumn: (min: CGFloat, ideal: CGFloat, max: CGFloat) = (96, 120, 220)
 }
 
-/// Flat, sortable `Table` view for the macOS Tasks workspace.
-///
-/// Shows all tasks across every status (open, deferred, someday, completed,
-/// cancelled) in a single table with sortable Priority, Status, Title, Due,
-/// and List columns. Cells use the same compact semantic tokens as task rows,
-/// so audit mode is denser without turning into a wall of status text.
+/// Sorts the tasks within each priority section and the resolved section.
 /// Multi-selection (Set<ID>) is shared with the List workspace so batch actions
 /// work identically in both view modes. Scoped to one list, the table drops its
 /// List column, since every row would repeat the list the header names. A row
@@ -32,7 +27,8 @@ private enum TasksTableMetrics {
 struct TasksTableWorkspaceView: View {
   @Bindable var store: AppStore
   @Environment(\.undoManager) private var undoManager
-  let tasks: [LorvexTask]
+  let groups: [TaskPriorityGroup]
+  let expansion: (LorvexTask.Priority?) -> Binding<Bool>
   let sortOrder: Binding<[KeyPathComparator<LorvexTask>]>
   let selection: Binding<Set<LorvexTask.ID>>
 
@@ -42,7 +38,7 @@ struct TasksTableWorkspaceView: View {
     let listNames = Dictionary(
       uniqueKeysWithValues: (store.lists?.lists ?? []).map { ($0.id, $0.displayName) })
     return WorkspaceAuditLane {
-      table(sortedTasks: tasks, listNames: listNames)
+      table(listNames: listNames)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .frame(minHeight: TasksTableMetrics.minSurfaceHeight)
         .lorvexInsetPanel(padding: 0)
@@ -53,7 +49,7 @@ struct TasksTableWorkspaceView: View {
     .padding(.vertical, LorvexDesign.Spacing.m)
   }
 
-  private func table(sortedTasks: [LorvexTask], listNames: [String: String]) -> some View {
+  private func table(listNames: [String: String]) -> some View {
     let searchQuery = store.trimmedSearchText
     let isListScoped = store.taskWorkspaceListScopeID != nil
     return Table(of: LorvexTask.self, selection: selection, sortOrder: sortOrder) {
@@ -73,7 +69,7 @@ struct TasksTableWorkspaceView: View {
         String(localized: "tasks.column.priority", defaultValue: "Priority", table: "Localizable", bundle: LorvexL10n.bundle),
         value: \.priority
       ) { task in
-        TaskTablePriorityCell(priority: task.priority)
+        TaskTablePriorityCell(task: task)
       }
       .width(
         min: TasksTableMetrics.priorityColumn.min,
@@ -129,13 +125,20 @@ struct TasksTableWorkspaceView: View {
         )
       }
     } rows: {
-      ForEach(sortedTasks) { task in
-        TableRow(task)
-          .draggable(store.taskDragPayload(for: task, on: .taskWorkspace))
+      ForEach(groups) { group in
+        Section(isExpanded: expansion(group.priority)) {
+          ForEach(group.tasks) { task in
+            TableRow(task)
+              .draggable(store.taskDragPayload(for: task, on: .taskWorkspace))
+          }
+        } header: {
+          TaskPriorityGroupLabel(group: group)
+            .accessibilityIdentifier("tasks.audit.\(group.id).disclosure")
+        }
       }
     }
     .contextMenu(forSelectionType: LorvexTask.ID.self) { ids in
-      let selectedTasks = sortedTasks.filter { ids.contains($0.id) }
+      let selectedTasks = groups.flatMap(\.tasks).filter { ids.contains($0.id) }
       if let task = selectedTasks.first, selectedTasks.count == 1 {
         WorkspaceTaskContextMenu(store: store, task: task)
       } else if selectedTasks.count > 1 {
@@ -185,16 +188,16 @@ private struct TaskTableStatusCell: View {
 }
 
 private struct TaskTablePriorityCell: View {
-  let priority: LorvexTask.Priority
+  let task: LorvexTask
 
   var body: some View {
-    Text(priority.localizedName)
-      .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
-      .foregroundStyle(priority.priorityTint)
-      .padding(.horizontal, LorvexDesign.Spacing.sm)
-      .padding(.vertical, LorvexDesign.Spacing.xxs)
-      .background(priority.priorityTint.opacity(0.10), in: Capsule())
-      .accessibilityLabel(priority.localizedPhrase)
+    HStack(spacing: LorvexDesign.Spacing.xs) {
+      TaskPrioritySignal(priority: task.priority, isResolved: task.status.isResolved)
+      Text(task.priority.localizedName).lineLimit(1)
+    }
+    .font(LorvexDesign.Typography.tertiaryText)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(task.priority.localizedPhrase)
   }
 }
 

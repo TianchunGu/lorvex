@@ -27,6 +27,18 @@
     /// selected and no scope or search left behind.
     @MainActor
     static func emitTaskStops(store: AppStore) async {
+      previewDefaults.set(true, forKey: "tasks.workspace.isTableMode")
+      try? await Task.sleep(for: .seconds(1))
+      await emitStop("tasks-audit")
+      if let first = store.taskWorkspaceOpenTasks.first {
+        store.selectOnlyTaskInWorkspace(first.id)
+        previewDefaults.set(true, forKey: "tasks.audit.expandClosed")
+        try? await Task.sleep(for: .seconds(1))
+        await emitStop("tasks-audit-inspector")
+        store.setTaskWorkspaceSelection([])
+      }
+      previewDefaults.removeObject(forKey: "tasks.audit.expandClosed")
+      previewDefaults.set(false, forKey: "tasks.workspace.isTableMode")
       if let unplanned = store.taskWorkspaceOpenTasks.first(where: { $0.status.isActive && $0.plannedDate == nil }) {
         store.selectedTaskID = unplanned.id
         try? await Task.sleep(for: .seconds(2.5))
@@ -71,6 +83,10 @@
         store.setTaskWorkspaceListScope(list.id)
         try? await Task.sleep(for: .seconds(2.5))
         await emitStop("tasks-list")
+        previewDefaults.set(true, forKey: "tasks.workspace.isTableMode")
+        try? await Task.sleep(for: .seconds(1))
+        await emitStop("tasks-list-audit")
+        previewDefaults.set(false, forKey: "tasks.workspace.isTableMode")
         store.setTaskWorkspaceListScope(nil)
       }
       if !usesEmptyStore {

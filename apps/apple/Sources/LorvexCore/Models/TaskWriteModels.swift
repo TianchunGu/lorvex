@@ -53,6 +53,17 @@ public struct TaskCreateDraft: Equatable, Sendable {
   }
 }
 
+public struct TaskPriorityAssignment: Equatable, Sendable {
+  public let id: LorvexTask.ID
+  /// A nil value restores an unset priority, which the task row presents as normal.
+  public let priority: LorvexTask.Priority?
+
+  public init(id: LorvexTask.ID, priority: LorvexTask.Priority?) {
+    self.id = id
+    self.priority = priority
+  }
+}
+
 public struct TaskUpdateDraft: Equatable, Sendable {
   public var id: LorvexTask.ID
   public var title: String?

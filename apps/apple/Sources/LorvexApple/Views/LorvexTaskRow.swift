@@ -4,7 +4,7 @@ import SwiftUI
 /// The unified task row used across every task list (Today, Tasks, Lists, Saved
 /// Search). Calm and scannable:
 ///
-/// - a leading completion circle, tinted by priority, that you tap to check the
+/// - a leading neutral completion circle, that you tap to check the
 ///   task off **without** opening its detail inspector;
 /// - the title, struck through and dimmed once the task is done or cancelled;
 /// - one compact metadata line that reads as a single unit — the due date
@@ -21,9 +21,7 @@ import SwiftUI
 ///   assistant holds the task ("With assistant") or has handed it back
 ///   ("Assistant replied", in the accent) (``LorvexTaskDelegationMarker``).
 ///
-/// Priority is carried by the circle's tint (and, with Differentiate Without
-/// Color on, by a mark inside the ring) and status by its glyph, so the row
-/// needs no redundant "Open" / "P2" status or priority text.
+/// A fixed-width signal beside the title carries priority in its bar count.
 struct LorvexTaskRow: View {
   let task: LorvexTask
   var isSelected: Bool = false
@@ -72,7 +70,9 @@ struct LorvexTaskRow: View {
   static let visibleTagCount = 3
 
   static let completionTarget: CGFloat = 24
-  static var titleInset: CGFloat { LorvexDesign.Spacing.s + completionTarget + LorvexDesign.Spacing.m }
+  static var titleInset: CGFloat {
+    LorvexDesign.Spacing.s + completionTarget + LorvexDesign.Spacing.m + TaskPrioritySignal.width + LorvexDesign.Spacing.m
+  }
 
   private var isDone: Bool { task.status == .completed }
   private var isCancelled: Bool { task.status == .cancelled }
@@ -90,6 +90,8 @@ struct LorvexTaskRow: View {
   var body: some View {
     HStack(alignment: .top, spacing: LorvexDesign.Spacing.m) {
       completionCircle
+      TaskPrioritySignal(priority: task.priority, isResolved: isInactive)
+        .frame(height: Self.completionTarget)
 
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
         Text(userContent: task.title)
@@ -151,7 +153,7 @@ struct LorvexTaskRow: View {
     Button {
       onToggleComplete?()
     } label: {
-      LorvexTaskStatusCircle(task: task)
+      LorvexTaskStatusCircle(task: task, encodesPriority: false)
         .font(LorvexDesign.Typography.primaryText)
         .imageScale(.large)
         // Native symbol cross-fade when the glyph flips on complete / reopen,
@@ -203,6 +205,8 @@ struct LorvexTaskRow: View {
   /// hand-off marker, the owning list, and the day a hidden task comes back.
   private var accessibilityDetails: [String] {
     var details = [searchMatch?.text].compactMap { $0 }
+    // The shared label already announces High and Low. On the Mac every row also shows Normal.
+    if task.priority == .p2 { details.append(task.priority.localizedPhrase) }
     details.append(contentsOf: chips.map(\.title))
     if isBlocked { details.append(TaskDisplayText.blocked) }
     if let delegation = LorvexTaskDelegationMarker(task: task) {

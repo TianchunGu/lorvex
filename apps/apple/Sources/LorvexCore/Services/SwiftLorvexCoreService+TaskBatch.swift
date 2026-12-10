@@ -367,57 +367,86 @@ extension SwiftLorvexCoreService {
 
   public func batchUpdateTasks(_ drafts: [TaskUpdateDraft]) async throws -> [LorvexTask] {
     try withWrite { db, hlc, deviceId in
-      let updates = try drafts.map { draft -> TaskUpdateInput in
-        if let title = draft.title, title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          throw LorvexCoreError.emptyTitle
-        }
-        let plannedTime = Self.plannedTimePatches(draft.plannedTime)
-        return TaskUpdateInput(
-          id: draft.id,
-          title: draft.title.map { .set($0) } ?? .unset,
-          body: draft.notes.map { .set($0) } ?? .unset,
-          listId: draft.listID.map { .set($0) } ?? .unset,
-          tagsSet: draft.tags,
-          priority: draft.clearsPriority
-            ? .clear
-            : draft.priority.map { .set(UInt8($0.tier)) } ?? .unset,
-          dueDate: Self.formatTaskDatePatch(draft.dueDate),
-          estimatedMinutes: Self.estimatedMinutesPatch(draft.estimatedMinutes),
-          dependsOn: draft.dependsOn,
-          plannedDate: Self.formatTaskDatePatch(draft.plannedDate),
-          plannedStartTime: plannedTime.start,
-          plannedEndTime: plannedTime.end,
-          availableFrom: Self.formatTaskDatePatch(draft.availableFrom))
-      }
-      var beforeSyncPayloads: [String: JSONValue] = [:]
-      for id in Set(updates.map(\.id)) {
-        beforeSyncPayloads[id] = try OutboxEnqueue.readEntityPayloadSnapshot(
-          db, entityType: EntityName.task, entityId: id)
-      }
-      let result = try TaskBatchUpdate.batchUpdateTasksInTransaction(
-        db, hlc: hlc, input: BatchUpdateTasksInput(updates: updates))
-      // Every requested task comes back in request order; a row whose update left it as it
-      // was wrote nothing, and a batch that changed nothing leaves no sync or changelog row.
-      if !result.updatedIds.isEmpty {
-        var registerIntents: [String: TaskRegisterIntent] = [:]
-        for (id, before) in beforeSyncPayloads {
-          let after = try OutboxEnqueue.readEntityPayloadSnapshot(
-            db, entityType: EntityName.task, entityId: id)
-          registerIntents[id] = try TaskRegisterIntent.authoredRegisters(
-            between: before, and: after)
-        }
-        try self.flushTaskUpdateEffects(
-          db, hlc: hlc, deviceId: deviceId, effects: result.syncEffects,
-          primaryRegisterIntents: registerIntents)
-        try self.writeChangelogRow(
-          db,
-          ChangelogEntry(
-            operation: "batch_update", entityId: result.updatedIds.first,
-            entityIds: result.updatedIds, summary: result.summary),
-          deviceId: deviceId)
-      }
+      try applyBatchUpdates(drafts, db: db, hlc: hlc, deviceId: deviceId)
       return try SwiftLorvexTaskDeserializers.tasks(
-        TaskResponse.loadEnrichedTasksJSON(db, taskIds: updates.map(\.id)))
+        TaskResponse.loadEnrichedTasksJSON(db, taskIds: drafts.map(\.id)))
+    }
+  }
+
+  public func applyTaskPriorities(_ assignments: [TaskPriorityAssignment]) async throws -> [TaskPriorityAssignment] {
+    try withWrite { db, hlc, deviceId in
+      var seen = Set<String>()
+      var before: [TaskPriorityAssignment] = []
+      var drafts: [TaskUpdateDraft] = []
+      for assignment in assignments where seen.insert(assignment.id).inserted {
+        guard let row = try TaskRepo.Read.getTask(db, taskId: TaskId(trusted: assignment.id)),
+          row.lifecycle.archivedAt == nil else { continue }
+        let old = row.core.priority.flatMap { LorvexTask.Priority(tier: Int($0)) }
+        // Dropping an unset task onto Normal leaves its NULL priority intact.
+        guard old != assignment.priority, !(old == nil && assignment.priority == .p2) else { continue }
+        before.append(TaskPriorityAssignment(id: assignment.id, priority: old))
+        drafts.append(TaskUpdateDraft(id: assignment.id, priority: assignment.priority,
+          clearsPriority: assignment.priority == nil))
+        if drafts.count == TaskBatchUpdate.batchUpdateTasksLimit {
+          try applyBatchUpdates(drafts, db: db, hlc: hlc, deviceId: deviceId)
+          drafts.removeAll(keepingCapacity: true)
+        }
+      }
+      if !drafts.isEmpty { try applyBatchUpdates(drafts, db: db, hlc: hlc, deviceId: deviceId) }
+      return before
+    }
+  }
+
+  private func applyBatchUpdates(
+    _ drafts: [TaskUpdateDraft], db: Database, hlc: HlcSession, deviceId: String
+  ) throws {
+    let updates = try drafts.map { draft -> TaskUpdateInput in
+      if let title = draft.title, title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        throw LorvexCoreError.emptyTitle
+      }
+      let plannedTime = Self.plannedTimePatches(draft.plannedTime)
+      return TaskUpdateInput(
+        id: draft.id,
+        title: draft.title.map { .set($0) } ?? .unset,
+        body: draft.notes.map { .set($0) } ?? .unset,
+        listId: draft.listID.map { .set($0) } ?? .unset,
+        tagsSet: draft.tags,
+        priority: draft.clearsPriority
+          ? .clear
+          : draft.priority.map { .set(UInt8($0.tier)) } ?? .unset,
+        dueDate: Self.formatTaskDatePatch(draft.dueDate),
+        estimatedMinutes: Self.estimatedMinutesPatch(draft.estimatedMinutes),
+        dependsOn: draft.dependsOn,
+        plannedDate: Self.formatTaskDatePatch(draft.plannedDate),
+        plannedStartTime: plannedTime.start,
+        plannedEndTime: plannedTime.end,
+        availableFrom: Self.formatTaskDatePatch(draft.availableFrom))
+    }
+    var beforeSyncPayloads: [String: JSONValue] = [:]
+    for id in Set(updates.map(\.id)) {
+      beforeSyncPayloads[id] = try OutboxEnqueue.readEntityPayloadSnapshot(
+        db, entityType: EntityName.task, entityId: id)
+    }
+    let result = try TaskBatchUpdate.batchUpdateTasksInTransaction(
+      db, hlc: hlc, input: BatchUpdateTasksInput(updates: updates))
+    // A batch that changed nothing leaves no sync or changelog row.
+    if !result.updatedIds.isEmpty {
+      var registerIntents: [String: TaskRegisterIntent] = [:]
+      for (id, before) in beforeSyncPayloads {
+        let after = try OutboxEnqueue.readEntityPayloadSnapshot(
+          db, entityType: EntityName.task, entityId: id)
+        registerIntents[id] = try TaskRegisterIntent.authoredRegisters(
+          between: before, and: after)
+      }
+      try self.flushTaskUpdateEffects(
+        db, hlc: hlc, deviceId: deviceId, effects: result.syncEffects,
+        primaryRegisterIntents: registerIntents)
+      try self.writeChangelogRow(
+        db,
+        ChangelogEntry(
+          operation: "batch_update", entityId: result.updatedIds.first,
+          entityIds: result.updatedIds, summary: result.summary),
+        deviceId: deviceId)
     }
   }
 

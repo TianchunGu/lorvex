@@ -20,38 +20,54 @@ struct TasksInitialLoadingState: View {
   }
 }
 
-/// The open tasks at the top of the Tasks workspace, straight under the
-/// quick-add field. They carry no header: the field above them already says
-/// this is the list being worked, and a title would only add an indent level.
-///
-/// The body emits the rows themselves rather than a stack holding them, so in
-/// ``WorkspaceReviewList``'s lazy stack each row is a lazy child of its own
-/// and a long list builds only the rows on screen. The gap above the rows is a
-/// child of its own for the same reason.
-struct TaskOpenRows: View {
-  let tasks: [LorvexTask]
-  @Bindable var store: AppStore
-  /// False while the rows are a preview whose overflow folds into Backlog,
-  /// which then owns paging.
-  var showsLoadMore = true
+struct TaskQueuePrioritySection: View {
+  let group: TaskPriorityGroup
+  let priority: LorvexTask.Priority
+  @Binding var isExpanded: Bool
+  let store: AppStore
+  @Binding var targetedPriority: LorvexTask.Priority?
+  @Environment(\.undoManager) private var undoManager
 
   var body: some View {
-    let timeLabels = store.todayTimeLabels
-    Color.clear
-      .frame(height: LorvexDesign.Spacing.xs)
-    ForEach(tasks) { task in
-      TaskRowDropTarget(task: task, store: store, timeLabel: timeLabels[task.id])
-        .padding(.horizontal, LorvexDesign.Spacing.m)
+    Divider().padding(.horizontal, LorvexDesign.Spacing.m)
+    Button {
+      guard !group.tasks.isEmpty else { return }
+      lorvexAnimated(LorvexDesign.Motion.quick) { isExpanded.toggle() }
+    } label: {
+      HStack(spacing: LorvexDesign.Spacing.m) {
+        LorvexDisclosureChevron(isExpanded: !group.tasks.isEmpty && isExpanded)
+          .frame(width: LorvexTaskRow.completionTarget)
+          .foregroundStyle(.secondary)
+        TaskPriorityGroupLabel(group: group)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, LorvexDesign.Spacing.s)
+      .padding(.vertical, LorvexDesign.Spacing.s)
+      .contentShape(Rectangle())
     }
-    if showsLoadMore && store.taskWorkspaceHasMore(status: .open) {
-      WorkspaceTaskLoadMoreButton(isLoading: store.taskWorkspaceIsLoadingMore(status: .open)) {
-        Task { await store.loadMoreTaskWorkspace(status: .open) }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .combine)
+    .lorvexFoldState(isExpanded: !group.tasks.isEmpty && isExpanded)
+    .accessibilityAddTraits(.isHeader)
+    .accessibilityIdentifier("tasks.priority.\(group.id).disclosure")
+    .taskDropTarget(priority, targeted: $targetedPriority, drop: changePriority)
+    .padding(.horizontal, LorvexDesign.Spacing.m)
+    if isExpanded {
+      let timeLabels = store.todayTimeLabels
+      ForEach(group.tasks) { task in
+        TaskRowDropTarget(task: task, store: store, timeLabel: timeLabels[task.id])
+          .taskDropTarget(priority, targeted: $targetedPriority, highlightsTarget: false, drop: changePriority)
+          .padding(.horizontal, LorvexDesign.Spacing.m)
       }
     }
   }
+
+  private func changePriority(_ ids: [LorvexTask.ID]) {
+    Task { await store.changeTaskPriority(ids, to: priority, undoManager: undoManager) }
+  }
 }
 
-/// A folded group of the Tasks workspace (Backlog, Later, History): a quiet
+/// A folded group of the Tasks workspace (Later, History): a quiet
 /// fold row, then, when unfolded, one flat run of task rows on the same two
 /// columns as the open tasks above. The group has no sub-headers; each row's
 /// own status circle and metadata say what kind of task it is.
@@ -60,7 +76,7 @@ struct TaskOpenRows: View {
 /// More appears while any of them has another page, and fetches the next page
 /// of each one that does.
 ///
-/// Like ``TaskOpenRows``, the body emits the fold row and the task rows
+/// The body emits the fold row and the task rows
 /// themselves rather than a stack holding them, so an unfolded group of
 /// hundreds of rows builds only the rows on screen.
 struct TaskFoldSection: View {

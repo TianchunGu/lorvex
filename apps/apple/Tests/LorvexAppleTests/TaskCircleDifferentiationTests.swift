@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SwiftUI
 
 @testable import LorvexCore
 
@@ -89,14 +90,51 @@ func noSurfaceDrawsTheCircleGlyphWithoutTheSettingInMind() throws {
   }
 }
 
+@MainActor
 @Test
-func theCircleViewReadsTheSettingAndComposesTheCoreGlyph() throws {
-  let circle = try #require(
-    try swiftSources(under: "Sources/LorvexCore/Support").first { $0.path == "LorvexTaskStatusCircle.swift" })
-  #expect(circle.text.contains("@LorvexDifferentiateWithoutColor private var differentiateWithoutColor"))
-  #expect(circle.text.contains("task.statusCircleGlyph(differentiatingPriority: differentiateWithoutColor)"))
-  #expect(circle.text.contains("task.statusCircleStyle"))
+func macRowsSeparatePriorityFromTheCircleWhileOtherSurfacesKeepTheirCues() {
+  for priority in priorities {
+    let open = task(priority, .open)
+    #expect(LorvexTaskStatusCircle(task: open).glyph(differentiateWithoutColor: true)
+      == priority.circleGlyph(differentiating: true))
+    #expect(LorvexTaskStatusCircle(task: open, encodesPriority: false).glyph(differentiateWithoutColor: true)
+      == "circle")
+    let done = task(priority, .completed)
+    #expect(LorvexTaskStatusCircle(task: done, encodesPriority: false).glyph(differentiateWithoutColor: true)
+      == "checkmark.circle.fill")
+  }
 }
+
+#if canImport(AppKit)
+@MainActor
+@Test
+func disablingPriorityPreservesStateColorsAndOnlyNeutralizesActionableCircles() throws {
+  for scheme in [ColorScheme.light, .dark] {
+    for priority in priorities {
+      for status in [LorvexTask.Status.open, .inProgress, .completed, .cancelled, .someday] {
+        for completing in [false, true] {
+          for encodes in [false, true] {
+            let task = task(priority, status)
+            let circle = LorvexTaskStatusCircle(task: task, isCompleting: completing, encodesPriority: encodes)
+            let expectedStyle: AnyShapeStyle = completing
+              ? AnyShapeStyle(LorvexDesign.Palette.done)
+              : !encodes && status.isActionable
+                ? AnyShapeStyle(LorvexDesign.Palette.neutral) : task.statusCircleStyle
+            let expected = Image(systemName: circle.glyph(differentiateWithoutColor: false))
+              .foregroundStyle(expectedStyle)
+            func pixels<V: View>(_ view: V) throws -> Data {
+              let renderer = ImageRenderer(content: view.font(.largeTitle).padding().environment(\.colorScheme, scheme))
+              let image = try #require(renderer.cgImage)
+              return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            }
+            #expect(try pixels(circle) == pixels(expected), "\(priority) \(status) completing=\(completing) encodes=\(encodes) \(scheme)")
+          }
+        }
+      }
+    }
+  }
+}
+#endif
 
 @Test
 func aParkedTaskCircleIsTheSomedayGrayNotAHierarchicalStyle() throws {
