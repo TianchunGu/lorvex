@@ -17,6 +17,7 @@ struct TaskDropTarget<Key: Hashable>: ViewModifier {
   /// the outline lies where the selection highlight would.
   let outset: EdgeInsets
   let cornerRadius: CGFloat
+  var highlightsTarget = true
   let drop: ([LorvexTask.ID]) -> Void
 
   private var isTargeted: Bool { targetedKey == key }
@@ -24,7 +25,7 @@ struct TaskDropTarget<Key: Hashable>: ViewModifier {
   func body(content: Content) -> some View {
     content
       .background {
-        if isTargeted {
+        if isTargeted && highlightsTarget {
           RoundedRectangle(cornerRadius: cornerRadius)
             .fill(.tint.opacity(0.16))
             .overlay {
@@ -56,10 +57,10 @@ extension View {
   /// See ``TaskDropTarget``.
   func taskDropTarget<Key: Hashable>(
     _ key: Key, targeted: Binding<Key?>, outset: EdgeInsets = EdgeInsets(),
-    cornerRadius: CGFloat = LorvexDesign.Radius.s, drop: @escaping ([LorvexTask.ID]) -> Void
+    cornerRadius: CGFloat = LorvexDesign.Radius.s, highlightsTarget: Bool = true, drop: @escaping ([LorvexTask.ID]) -> Void
   ) -> some View {
     modifier(
       TaskDropTarget(
-        key: key, targetedKey: targeted, outset: outset, cornerRadius: cornerRadius, drop: drop))
+        key: key, targetedKey: targeted, outset: outset, cornerRadius: cornerRadius, highlightsTarget: highlightsTarget, drop: drop))
   }
 }

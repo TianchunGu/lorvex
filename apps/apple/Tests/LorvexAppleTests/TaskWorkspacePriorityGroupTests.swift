@@ -20,7 +20,7 @@ func queueKeepsSourceOrderAndShowsEmptyDropTargetsOnlyInAnUnfilteredWorkspace() 
   let groups = TaskPriorityGroup.queue(rows, keepEmpty: true, hasMore: true, logicalDay: day)
   #expect(groups.map(\.id) == ["p1", "p2", "p3"])
   #expect(groups.map(\.overdue) == [1, 0, 0])
-  #expect(groups.map(\.countText) == [2.formatted(), 0.formatted(), 1.formatted() + "+"])
+  #expect(groups.map(\.countText) == [2.formatted(), 0.formatted() + "+", 1.formatted() + "+"])
   #expect(TaskPriorityGroup.visibleIDs(in: groups, later: [row("later", .p2)], history: [row("done", .p2)]) {
     $0.priority != .p3
   } == ["z", "a", "later", "done"])
@@ -28,6 +28,20 @@ func queueKeepsSourceOrderAndShowsEmptyDropTargetsOnlyInAnUnfilteredWorkspace() 
   #expect(filtered.map(\.id) == ["p1", "p3"])
   #expect(filtered.allSatisfy { !$0.hasMore })
   #expect(TaskPriorityGroup.queue([], keepEmpty: false, hasMore: false, logicalDay: day).isEmpty)
+}
+
+@Test
+func pendingPagesMarkUnloadedPriorityCountsAsPartial() {
+  let day = "2026-01-02"
+  for last in LorvexTask.Priority.allCases {
+    let groups = TaskPriorityGroup.queue([row("last", last)], keepEmpty: true, hasMore: true, logicalDay: day)
+    #expect(groups.filter(\.hasMore).map(\.priority)
+      == LorvexTask.Priority.allCases.filter { $0 >= last || $0 == .p2 })
+  }
+  let empty = TaskPriorityGroup.queue([], keepEmpty: true, hasMore: true, logicalDay: day)
+  #expect(empty.map(\.countText) == Array(repeating: 0.formatted() + "+", count: 3))
+  let finished = TaskPriorityGroup.queue([], keepEmpty: true, hasMore: false, logicalDay: day)
+  #expect(finished.allSatisfy { !$0.hasMore })
 }
 
 @Test

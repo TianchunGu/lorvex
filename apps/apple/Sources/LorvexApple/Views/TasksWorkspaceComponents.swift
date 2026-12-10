@@ -25,16 +25,17 @@ struct TaskQueuePrioritySection: View {
   let priority: LorvexTask.Priority
   @Binding var isExpanded: Bool
   let store: AppStore
-  @State private var targeted: String?
+  @Binding var targetedPriority: LorvexTask.Priority?
   @Environment(\.undoManager) private var undoManager
 
   var body: some View {
     Divider().padding(.horizontal, LorvexDesign.Spacing.m)
     Button {
+      guard !group.tasks.isEmpty else { return }
       lorvexAnimated(LorvexDesign.Motion.quick) { isExpanded.toggle() }
     } label: {
       HStack(spacing: LorvexDesign.Spacing.m) {
-        LorvexDisclosureChevron(isExpanded: isExpanded)
+        LorvexDisclosureChevron(isExpanded: !group.tasks.isEmpty && isExpanded)
           .frame(width: LorvexTaskRow.completionTarget)
           .foregroundStyle(.secondary)
         TaskPriorityGroupLabel(group: group)
@@ -46,16 +47,16 @@ struct TaskQueuePrioritySection: View {
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
-    .lorvexFoldState(isExpanded: isExpanded)
+    .lorvexFoldState(isExpanded: !group.tasks.isEmpty && isExpanded)
     .accessibilityAddTraits(.isHeader)
     .accessibilityIdentifier("tasks.priority.\(group.id).disclosure")
-    .taskDropTarget("header", targeted: $targeted, drop: changePriority)
+    .taskDropTarget(priority, targeted: $targetedPriority, drop: changePriority)
     .padding(.horizontal, LorvexDesign.Spacing.m)
     if isExpanded {
       let timeLabels = store.todayTimeLabels
       ForEach(group.tasks) { task in
         TaskRowDropTarget(task: task, store: store, timeLabel: timeLabels[task.id])
-          .taskDropTarget(task.id, targeted: $targeted, drop: changePriority)
+          .taskDropTarget(priority, targeted: $targetedPriority, highlightsTarget: false, drop: changePriority)
           .padding(.horizontal, LorvexDesign.Spacing.m)
       }
     }

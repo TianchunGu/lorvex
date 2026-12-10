@@ -47,13 +47,19 @@ Rules that follow from the table:
 - Mac task rows place a fixed-width `cellularbars` signal between a neutral
   completion circle and the title. Three active bars mark High, two Normal
   and one Low; a completed or cancelled task keeps the shape in muted gray.
-  Someday retains its priority tint. Today keeps its existing row order.
+  Unfinished Normal and Low signals share the neutral tint; their bar counts
+  distinguish them. Completion, cancellation and Someday circles retain their
+  state colors, including the green completion animation. Today keeps its
+  existing row order.
 - All Tasks and list-scoped Queue group open work by High, Normal and Low.
   High and Normal start expanded. A group header shows its loaded count and
-  any overdue count even when expanded. A trailing loaded tier shows `+`
-  while more open rows can be fetched. In an unfiltered, nonempty queue,
-  empty groups remain drop targets. Dropping on a header or row changes the
-  dragged tasks' priority together. Later and History follow the priorities.
+  any overdue count even when expanded. While more rows can be fetched, the
+  trailing loaded tier and subsequent priorities show `+`. Normal also stays
+  partial because legacy NULL priorities sort after Low. An unfiltered, nonempty
+  queue keeps empty groups as drop targets. Dropping on a header or row changes the
+  dragged tasks' priority together. Hovering any row or header highlights only
+  its priority header, with one shared target across the workspace. Empty groups
+  retain their folded arrow when clicked. Later and History follow the priorities.
   Audit groups all unresolved work by priority, then puts completed and
   cancelled work in Closed. Each column sorts within groups. Its folds are
   independent of Queue; only Closed starts collapsed.

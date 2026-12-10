@@ -18,9 +18,10 @@ struct TaskPriorityGroup: Identifiable {
     return LorvexTask.Priority.allCases.compactMap { priority in
       let rows = buckets[priority] ?? []
       guard keepEmpty || !rows.isEmpty else { return nil }
-      // Only the last loaded tier has a known, potentially partial count.
+      // NULL priorities display as Normal but sort after Low in Core.
+      // Normal can therefore gain rows even after a loaded Low tier.
       return Self(priority: priority, tasks: rows, logicalDay: logicalDay,
-        hasMore: hasMore && priority == tasks.last?.priority)
+        hasMore: hasMore && (priority >= (tasks.last?.priority ?? .p1) || priority == .p2))
     }
   }
 
@@ -52,7 +53,8 @@ struct TaskPrioritySignal: View {
     // cellularbars has four variable layers; use the first three.
     Image(systemName: "cellularbars", variableValue: Double(4 - priority.tier) / 4)
       .font(LorvexDesign.Typography.tertiaryText)
-      .foregroundStyle(isResolved ? LorvexDesign.Palette.priorityLow : priority.priorityTint)
+      .foregroundStyle(isResolved ? LorvexDesign.Palette.priorityLow
+        : priority == .p1 ? LorvexDesign.Palette.priorityHigh : LorvexDesign.Palette.priorityNormal)
       .frame(width: Self.width)
       .accessibilityHidden(true)
   }

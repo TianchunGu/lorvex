@@ -26,11 +26,15 @@ public struct LorvexTaskStatusCircle: View {
 
   public var body: some View {
     Image(systemName: glyph(differentiateWithoutColor: differentiateWithoutColor))
-      .foregroundStyle(encodesPriority ? statusStyle : AnyShapeStyle(LorvexDesign.Palette.neutral))
+      .foregroundStyle(statusStyle)
   }
 
   private var statusStyle: AnyShapeStyle {
-    isCompleting ? AnyShapeStyle(LorvexDesign.Palette.done) : task.statusCircleStyle
+    if isCompleting { return AnyShapeStyle(LorvexDesign.Palette.done) }
+    if !encodesPriority && task.status.isActionable {
+      return AnyShapeStyle(LorvexDesign.Palette.neutral)
+    }
+    return task.statusCircleStyle
   }
 
   func glyph(differentiateWithoutColor: Bool) -> String {

@@ -20,6 +20,7 @@ struct TasksView: View {
   @AppStorage("tasks.audit.expandNormal") var auditNormal = true
   @AppStorage("tasks.audit.expandLow") var auditLow = true
   @AppStorage("tasks.audit.expandClosed") var auditClosed = false
+  @State var targetedPriority: LorvexTask.Priority?
   @State var tableSortOrder: [KeyPathComparator<LorvexTask>] = [
     KeyPathComparator(\.priority),
     KeyPathComparator(\.dueDate, comparator: OptionalDateComparator()),
@@ -87,10 +88,10 @@ struct TasksView: View {
           }
         } else {
           WorkspaceReviewList(taskNavigation: store.arrowKeyTaskNavigation(on: .taskWorkspace)) {
-            quickAdd
+            quickAdd.padding(.bottom, LorvexDesign.Spacing.s)
             ForEach(groups) { group in
               if let priority = group.priority {
-                TaskQueuePrioritySection(group: group, priority: priority, isExpanded: queueExpansion(priority), store: store)
+                TaskQueuePrioritySection(group: group, priority: priority, isExpanded: queueExpansion(priority), store: store, targetedPriority: $targetedPriority)
               }
             }
             if store.taskWorkspaceHasMore(status: .open) {
