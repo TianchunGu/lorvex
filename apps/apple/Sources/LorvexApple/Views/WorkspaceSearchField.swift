@@ -59,6 +59,10 @@ private struct WorkspaceSearchField: ViewModifier {
     content
       .searchable(text: query, placement: .toolbar, prompt: Text(prompt))
       .searchFocused($isFocused)
+      .onChange(of: isReview) { _, reviewing in
+        if !reviewing { searchDraft.clear() }
+      }
+      .onDisappear { searchDraft.clear() }
       .onChange(of: store.mainReviewTask.selection?.presentationID) { _, current in
         if current == nil && isReview && store.selection == .reviews {
           searchDraft.commit(to: $store.searchText)

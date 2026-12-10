@@ -144,12 +144,47 @@ struct ReviewTaskPresentationTests {
     overlay.window = nil
     keys.bind(to: overlay)
     #expect(overlay.window === window)
-    let child = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    let child = ReviewInteractiveChildWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
     window.addChildWindow(child, ordered: .above)
     child.orderFrontRegardless()
     defer { child.orderOut(nil); window.removeChildWindow(child) }
+    #expect(child.canBecomeKey)
     #expect(overlay.hasNestedPresentation)
     #expect(overlay.close() == nil)
+    for (characters, keyCode, modifiers) in [("\u{1b}", UInt16(53), NSEvent.ModifierFlags()),
+      ("w", UInt16(13), NSEvent.ModifierFlags.command)] {
+      let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
+        modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: characters, charactersIgnoringModifiers: characters,
+        isARepeat: false, keyCode: keyCode))
+      #expect(!keys.handle(event))
+    }
+  }
+
+  @Test(arguments: ["nonKey", "ignoresMouse", "hidden"])
+  func auxiliaryChildrenAllowClosing(_ kind: String) async throws {
+    let parent = AppStore(core: try await makeSeededInMemoryCore())
+    await parent.refresh()
+    let id = try #require(parent.today.tasks.first?.id)
+    let overlay = parent.mainReviewTask
+    overlay.open(id, from: parent, undoManager: nil) {}
+    let editor = try #require(overlay.selection?.store)
+    await editor.loadDetachedTaskWindow(taskID: id)
+    let window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    let child: NSWindow = kind == "nonKey"
+      ? NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+      : ReviewInteractiveChildWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    overlay.window = window
+    window.addChildWindow(child, ordered: .above)
+    child.ignoresMouseEvents = kind == "ignoresMouse"
+    child.orderFrontRegardless()
+    if kind == "hidden" { child.orderOut(nil) }
+    defer { child.orderOut(nil); window.removeChildWindow(child) }
+    #expect(child.isVisible == (kind != "hidden"))
+    #expect(child.canBecomeKey == (kind != "nonKey"))
+    #expect(!overlay.hasNestedPresentation)
+    await overlay.close()?.value
+    #expect(overlay.selection == nil)
   }
 
   @Test(arguments: [false, true])
@@ -198,6 +233,9 @@ struct ReviewTaskPresentationTests {
     for _ in 0..<100 where overlay.closing { try await Task.sleep(for: .milliseconds(10)) }
     #expect(committed.isEmpty)
     #expect(binding.wrappedValue == "abc")
+    draft.clear()
+    #expect(binding.wrappedValue.isEmpty)
+    #expect(committed.isEmpty)
     editor.errorMessage = nil
     editor.taskDetailTitle = "Corrected"
     binding.wrappedValue = "abcd"
@@ -265,4 +303,9 @@ private struct ReviewFocusProbe: View {
       return Color.clear
     }
   }
+}
+
+@MainActor
+private final class ReviewInteractiveChildWindow: NSWindow {
+  override var canBecomeKey: Bool { true }
 }

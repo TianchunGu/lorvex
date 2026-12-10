@@ -22,7 +22,9 @@ final class ReviewTaskPresentation {
   var hasNestedPresentation: Bool {
     guard let editor = selection?.store else { return false }
     return window?.attachedSheet != nil
-      || window?.childWindows?.contains(where: { $0.isVisible }) == true
+      || window?.childWindows?.contains(where: {
+        $0.isVisible && !$0.ignoresMouseEvents && $0.canBecomeKey
+      }) == true
       || editor.errorMessage != nil
       || editor.pendingPermanentDeleteTask != nil || editor.pendingRecurringCancelTaskID != nil
       || editor.pendingRecurringBatchCancel != nil
@@ -149,6 +151,8 @@ final class ReviewSearchDraft {
       presentation.close { self.commit(to: query) }
     })
   }
+
+  func clear() { pendingText = nil }
 
   func commit(to query: Binding<String>) {
     guard let pendingText else { return }
