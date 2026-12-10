@@ -12,7 +12,8 @@ extension SettingsView {
     Section {
       SettingsCloudSyncModePanel(mode: $settings.cloudSyncMode)
         .disabled(
-          cloudDeleteInProgress || store.isDataImportRunning || store.isLocalFactoryResetRunning)
+          !store.isCloudKitSyncAvailable || cloudDeleteInProgress || store.isDataImportRunning
+            || store.isLocalFactoryResetRunning)
         .onChange(of: settings.cloudSyncMode) { _, mode in
           switch mode {
           case .off:
@@ -25,7 +26,16 @@ extension SettingsView {
           }
         }
     } footer: {
-      Text(settings.cloudSyncMode.localizedSettingsDetail)
+      if store.isCloudKitSyncAvailable {
+        Text(settings.cloudSyncMode.localizedSettingsDetail)
+      } else {
+        Text(String(
+          localized: "settings.cloud_sync.unavailable_local_build",
+          defaultValue:
+            "iCloud sync isn’t available in unsigned local builds. Use a signed release build to sync across devices.",
+          table: "Localizable",
+          bundle: LorvexL10n.bundle))
+      }
     }
 
     let statusReport = store.cloudSyncStatusReport

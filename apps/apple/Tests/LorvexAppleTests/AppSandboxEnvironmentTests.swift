@@ -103,5 +103,55 @@ struct AppSandboxEnvironmentTests {
       #expect(AppSandboxEnvironment.entitledAppGroupContainerURL(
         for: LorvexProductMetadata.appGroupIdentifier) == nil)
     }
+
+    @Test("unsigned macOS test process is not entitled to CloudKit container")
+    func unsignedMacProcessHasNoCloudKitEntitlement() {
+      #expect(!AppSandboxEnvironment.isEntitledToCloudKitContainer())
+    }
   #endif
+
+  @Test("mobile Apple platforms skip macOS signing check for CloudKit container")
+  func mobilePlatformsAllowCloudKitWithoutMacSigningCheck() {
+    #expect(AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      LorvexProductMetadata.cloudKitContainerIdentifier,
+      platformRequiresEntitlementCheck: false,
+      teamIdentifier: nil,
+      entitledContainers: [],
+      entitledServices: []))
+  }
+
+  @Test("macOS allows CloudKit only when team ID, container ID, and CloudKit service all match")
+  func macOSRequiresTeamContainerAndCloudKitService() {
+    let containerID = LorvexProductMetadata.cloudKitContainerIdentifier
+    #expect(AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      containerID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "VP5XSC3VN6",
+      entitledContainers: [containerID],
+      entitledServices: ["CloudKit"]))
+    #expect(!AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      containerID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: nil,
+      entitledContainers: [containerID],
+      entitledServices: ["CloudKit"]))
+    #expect(!AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      containerID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "not set",
+      entitledContainers: [containerID],
+      entitledServices: ["CloudKit"]))
+    #expect(!AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      containerID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "VP5XSC3VN6",
+      entitledContainers: ["iCloud.com.example.other"],
+      entitledServices: ["CloudKit"]))
+    #expect(!AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      containerID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "VP5XSC3VN6",
+      entitledContainers: [containerID],
+      entitledServices: ["CloudDocuments"]))
+  }
 }

@@ -28,10 +28,17 @@ enum LorvexAppleBootstrap {
   @MainActor
   static func makeStore(settings: AppSettingsStore) -> AppStore {
     let core = AppCoreFactory.make()
-    let cloudSyncMode = CloudSyncFactory.resolveMode(
-      persistedMode: settings.cloudSyncMode,
-      environment: settings.environment
-    )
+    let isCloudKitSyncAvailable = AppSandboxEnvironment.isEntitledToCloudKitContainer(
+      AppMetadata.cloudKitContainerIdentifier)
+    if !isCloudKitSyncAvailable, settings.cloudSyncMode != .off {
+      settings.cloudSyncMode = .off
+    }
+    let cloudSyncMode = isCloudKitSyncAvailable
+      ? CloudSyncFactory.resolveMode(
+          persistedMode: settings.cloudSyncMode,
+          environment: settings.environment
+        )
+      : .off
     let store = AppStore(
       core: core,
       feedbackProvider: AppKitFeedbackProvider(),
@@ -65,6 +72,7 @@ enum LorvexAppleBootstrap {
       widgetSnapshotPublisher: FileWidgetSnapshotPublisher.configuredFromEnvironment()
         ?? NoopWidgetSnapshotPublisher(),
       cloudSyncMode: cloudSyncMode,
+      isCloudKitSyncAvailable: isCloudKitSyncAvailable,
       cloudSyncController: AppCoreFactory.makeCloudSyncController(core: core),
       eventKitCoordinator: makeEventKitCoordinator(core: core, settings: settings),
       eventKitIntegrationEnabled: settings.eventKitEnabled,

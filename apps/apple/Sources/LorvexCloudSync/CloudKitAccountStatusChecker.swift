@@ -45,6 +45,9 @@ public struct LiveCloudKitAccountStatusChecker: CloudKitAccountStatusChecking {
   }
 
   public func checkAccountStatus() async throws -> CloudKitAccountAvailability {
+    guard AppSandboxEnvironment.isEntitledToCloudKitContainer(containerIdentifier) else {
+      return .couldNotDetermine
+    }
     let status = try await CKContainer(identifier: containerIdentifier).accountStatus()
     return CloudKitAccountAvailability(from: status)
   }

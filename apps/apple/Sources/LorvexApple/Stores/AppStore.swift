@@ -449,6 +449,7 @@ final class AppStore {
   let habitReminderScheduler: any HabitReminderScheduling
   let widgetSnapshotPublisher: any WidgetSnapshotPublishing
   var cloudSyncMode: CloudSyncMode
+  let isCloudKitSyncAvailable: Bool
   /// Optional policy inherited by a coordinator-less detached window. CloudKit
   /// ownership and retention policy are separate concerns: a detached window
   /// must never run sync, but it must still honor the parent app's live-mode
@@ -499,6 +500,7 @@ final class AppStore {
     habitReminderScheduler: any HabitReminderScheduling = NoopHabitReminderScheduler(),
     widgetSnapshotPublisher: any WidgetSnapshotPublishing = NoopWidgetSnapshotPublisher(),
     cloudSyncMode: CloudSyncMode = .off,
+    isCloudKitSyncAvailable: Bool = true,
     includeActiveOutboxCapProvider: (@MainActor @Sendable () -> Bool)? = nil,
     cloudSyncController: CloudSyncController? = nil,
     eventKitCoordinator: EventKitCoordinator? = nil,
@@ -525,6 +527,7 @@ final class AppStore {
     self.habitReminderScheduler = habitReminderScheduler
     self.widgetSnapshotPublisher = widgetSnapshotPublisher
     self.cloudSyncMode = cloudSyncMode
+    self.isCloudKitSyncAvailable = isCloudKitSyncAvailable
     self.includeActiveOutboxCapProvider = includeActiveOutboxCapProvider
     self.cloudSyncController = cloudSyncController
     self.eventKitCoordinator = eventKitCoordinator

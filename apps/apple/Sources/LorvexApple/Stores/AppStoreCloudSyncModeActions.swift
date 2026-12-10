@@ -8,6 +8,11 @@ extension AppStore {
   /// mode (`LORVEX_CLOUD_SYNC`) keeps the running mode, and the saved
   /// choice applies at a launch without that override.
   func turnOnCloudSync(settings: AppSettingsStore) {
+    guard isCloudKitSyncAvailable else {
+      settings.cloudSyncMode = .off
+      cloudSyncMode = .off
+      return
+    }
     settings.cloudSyncMode = .live
     guard
       CloudSyncFactory.resolveMode(
@@ -31,7 +36,9 @@ extension AppStore {
   /// controller (previews and tests without one).
   @discardableResult
   func turnOnCloudSync(request: CloudDeletionReenableRequest) -> Task<Void, Never>? {
-    guard cloudSyncMode != .live, isCurrent(request), let cloudSyncController else { return nil }
+    guard isCloudKitSyncAvailable, cloudSyncMode != .live, isCurrent(request),
+      let cloudSyncController
+    else { return nil }
     cloudSyncMode = .live
     return Task {
       await liftCloudDeletionPauseForExplicitReenable(request: request)
