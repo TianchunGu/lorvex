@@ -57,4 +57,51 @@ struct AppSandboxEnvironmentTests {
       environment: ["APP_SANDBOX_CONTAINER_ID": "com.lorvex.apple"],
       signedEntitlement: { false }))
   }
+
+  @Test("mobile Apple platforms skip macOS signing entitlement check for App Group")
+  func mobilePlatformsAllowAppGroupWithoutMacSigningCheck() {
+    #expect(AppSandboxEnvironment.isEntitledToAppGroup(
+      LorvexProductMetadata.appGroupIdentifier,
+      platformRequiresEntitlementCheck: false,
+      teamIdentifier: nil,
+      entitledGroups: []))
+  }
+
+  @Test("macOS allows App Group only when a stable team identifier and matching group exist")
+  func macOSRequiresTeamIdentifierAndGroup() {
+    let groupID = LorvexProductMetadata.appGroupIdentifier
+    #expect(AppSandboxEnvironment.isEntitledToAppGroup(
+      groupID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "VP5XSC3VN6",
+      entitledGroups: [groupID]))
+    #expect(!AppSandboxEnvironment.isEntitledToAppGroup(
+      groupID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: nil,
+      entitledGroups: [groupID]))
+    #expect(!AppSandboxEnvironment.isEntitledToAppGroup(
+      groupID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "  ",
+      entitledGroups: [groupID]))
+    #expect(!AppSandboxEnvironment.isEntitledToAppGroup(
+      groupID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "not set",
+      entitledGroups: [groupID]))
+    #expect(!AppSandboxEnvironment.isEntitledToAppGroup(
+      groupID,
+      platformRequiresEntitlementCheck: true,
+      teamIdentifier: "VP5XSC3VN6",
+      entitledGroups: ["group.com.example.other"]))
+  }
+
+  #if os(macOS)
+    @Test("unsigned macOS test process resolves entitledAppGroupContainerURL to nil")
+    func unsignedMacProcessHasNoEntitledAppGroupContainer() {
+      #expect(AppSandboxEnvironment.entitledAppGroupContainerURL(
+        for: LorvexProductMetadata.appGroupIdentifier) == nil)
+    }
+  #endif
 }

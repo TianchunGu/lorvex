@@ -44,6 +44,90 @@ import Security
 /// about whether the environment they are running in is sandboxed.
 public enum AppSandboxEnvironment {
   public static let sandboxEntitlementKey = "com.apple.security.app-sandbox"
+  public static let appGroupsEntitlementKey = "com.apple.security.application-groups"
+
+  /// Resolves the App Group container URL only when this process is entitled to it.
+  /// On macOS, `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)`
+  /// can still return a path on unsandboxed/ad-hoc builds whose Team ID or App Group
+  /// entitlement is absent; TCC blocks access to that path, so unentitled builds
+  /// must receive `nil` and fall back to Application Support.
+  public static func entitledAppGroupContainerURL(
+    for appGroupID: String = LorvexProductMetadata.appGroupIdentifier,
+    fileManager: FileManager = .default
+  ) -> URL? {
+    guard isEntitledToAppGroup(appGroupID) else { return nil }
+    return fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+  }
+
+  public static func isEntitledToAppGroup(
+    _ appGroupID: String = LorvexProductMetadata.appGroupIdentifier
+  ) -> Bool {
+    #if os(macOS)
+      return isEntitledToAppGroup(
+        appGroupID,
+        platformRequiresEntitlementCheck: true,
+        teamIdentifier: signingTeamIdentifier(),
+        entitledGroups: signedAppGroupEntitlements())
+    #else
+      return true
+    #endif
+  }
+
+  static func isEntitledToAppGroup(
+    _ appGroupID: String,
+    platformRequiresEntitlementCheck: Bool,
+    teamIdentifier: String?,
+    entitledGroups: [String]
+  ) -> Bool {
+    guard platformRequiresEntitlementCheck else { return true }
+    guard let teamIdentifier else { return false }
+    let trimmedTeam = teamIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmedTeam.isEmpty,
+      trimmedTeam.caseInsensitiveCompare("not set") != .orderedSame
+    else {
+      return false
+    }
+    return entitledGroups.contains(appGroupID)
+  }
+
+  #if os(macOS)
+    private static func signedAppGroupEntitlements() -> [String] {
+      guard let task = SecTaskCreateFromSelf(nil),
+        let value = SecTaskCopyValueForEntitlement(task, appGroupsEntitlementKey as CFString, nil)
+      else {
+        return []
+      }
+      if let groups = value as? [String] {
+        return groups
+      }
+      if let group = value as? String {
+        return [group]
+      }
+      return []
+    }
+
+    private static func signingTeamIdentifier() -> String? {
+      var code: SecCode?
+      guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code else {
+        return nil
+      }
+      var staticCode: SecStaticCode?
+      guard SecCodeCopyStaticCode(code, SecCSFlags(), &staticCode) == errSecSuccess,
+        let staticCode
+      else {
+        return nil
+      }
+      var information: CFDictionary?
+      let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+      guard SecCodeCopySigningInformation(staticCode, flags, &information) == errSecSuccess,
+        let information
+      else {
+        return nil
+      }
+      let info = information as NSDictionary
+      return info[kSecCodeInfoTeamIdentifier] as? String
+    }
+  #endif
 
   /// The current process's signed `com.apple.security.app-sandbox` entitlement:
   /// `true`/`false` when the entitlement is present and boolean, `nil` when it
