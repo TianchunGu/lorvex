@@ -76,13 +76,15 @@ extension SwiftLorvexCoreService {
       guard let record = try TaskWorkSessionRepo.get(db, id: id) else {
         throw StoreError.invariant("Missing newly created work interval")
       }
+      let after = try OutboxEnqueue.readEntityPayloadSnapshot(
+        db, entityType: EntityName.taskWorkSession, entityId: id)
       try writeChangelogRow(
         db,
         ChangelogEntry(
           operation: "create_work_session",
           entityType: EntityName.taskWorkSession, entityId: id,
           summary: "Added historical work interval",
-          before: nil, after: record.jsonValue), deviceId: deviceId)
+          before: nil, after: after), deviceId: deviceId)
       return LorvexWorkSession(
         record: record, taskTitle: task["title"], hasOverlap: !conflicts.isEmpty,
         hasUnfinishedTaskMismatch: false)

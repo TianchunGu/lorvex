@@ -19,7 +19,7 @@ struct WorkSessionCreateSheet: View {
   @State private var confirming = false
 
   init(
-    store: AppStore, task: LorvexTask? = nil, day: String? = nil,
+    store: AppStore, task: LorvexTask? = nil, day: String? = nil, selectedTaskID: String? = nil,
     saved: @escaping @MainActor () -> Void
   ) {
     self.store = store
@@ -29,7 +29,7 @@ struct WorkSessionCreateSheet: View {
     let range = Self.defaultRange(day: day, now: Date(), timeZone: store.logicalTimeZone)
     _start = State(initialValue: range.start)
     _end = State(initialValue: range.end)
-    _selection = State(initialValue: task?.id)
+    _selection = State(initialValue: task?.id ?? selectedTaskID)
   }
 
   nonisolated static func defaultRange(day: String?, now: Date, timeZone: TimeZone) -> DateInterval
@@ -54,9 +54,19 @@ struct WorkSessionCreateSheet: View {
   }
 
   private var matches: [WorkSessionTaskChoice] {
-    guard !query.isEmpty else { return choices }
-    return choices.filter {
-      $0.title.localizedStandardContains(query) || $0.listName.localizedStandardContains(query)
+    Self.matchingChoices(choices, query: query)
+  }
+
+  nonisolated static func matchingChoices(
+    _ choices: [WorkSessionTaskChoice], query: String,
+    inboxName: String = LorvexListNaming.localizedInboxName
+  ) -> [WorkSessionTaskChoice] {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !term.isEmpty else { return choices }
+    return choices.filter { choice in
+      choice.title.containsSearchTerm(term)
+        || LorvexListNaming.matchNames(id: choice.listID, name: choice.listName, inboxName: inboxName)
+          .contains { $0.containsSearchTerm(term) }
     }
   }
 
@@ -87,17 +97,19 @@ struct WorkSessionCreateSheet: View {
         Label(WorkSessionCopy.overlap, systemImage: "exclamationmark.triangle")
           .font(LorvexDesign.Typography.primaryEmphasis).foregroundStyle(
             LorvexDesign.Palette.warning)
-        ScrollView {
-          VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-            ForEach(conflicts) { row in
-              VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-                Text(userContent: row.taskTitle)
-                Text(WorkSessionCopy.range(row, timeZone: store.logicalTimeZone))
-                  .font(LorvexDesign.Typography.secondaryText)
-              }.frame(maxWidth: .infinity, alignment: .leading)
+        LorvexScrollCapLayout(maxHeight: 110) {
+          ScrollView {
+            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+              ForEach(conflicts) { row in
+                VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+                  Text(userContent: row.taskTitle)
+                  Text(WorkSessionCopy.range(row, timeZone: store.logicalTimeZone))
+                    .font(LorvexDesign.Typography.secondaryText)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+              }
             }
           }
-        }.frame(maxHeight: 110)
+        }
         Text(WorkSessionCopy.explanation).font(LorvexDesign.Typography.secondaryText)
       }
       HStack {
@@ -138,6 +150,7 @@ struct WorkSessionCreateSheet: View {
           localized: "tasks.search.prompt", defaultValue: "Search All Tasks",
           table: "Localizable", bundle: LorvexL10n.bundle), text: $query
       )
+      .textFieldStyle(.roundedBorder)
       .lorvexSingleLine($query)
       .accessibilityIdentifier("work.create.search")
       List(matches, selection: $selection) { choice in

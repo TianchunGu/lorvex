@@ -177,7 +177,7 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
 
 - **`.frame(maxHeight: N)` takes all of N** when offered it, and centers a
   shorter child. Alone it never shrinks below the ideal height; add
-  `minHeight: 0`. Cap a scrolling region's height with `MobileScrollCapLayout`,
+  `minHeight: 0`. Cap a scrolling region's height with `LorvexScrollCapLayout`,
   which takes its content's height up to the cap.
 - **An `HStack` offers each of two flexible children half the row**, so a
   label beside a long button wraps although room exists. Use

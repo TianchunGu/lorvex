@@ -34,7 +34,17 @@
         await capture(
           WorkSessionDayPanel(store: store, date: day).padding().frame(width: 600),
           name: "work-review")
-        await capture(WorkSessionCreateSheet(store: store, day: day) {}, name: "work-overlap")
+        await capture(
+          WorkSessionCreateSheet(store: store, day: day, selectedTaskID: task.id) {},
+          name: "work-overlap")
+        for offset in [300.0, 600.0] {
+          _ = try await store.core.createWorkSession(
+            taskID: task.id, startedAt: range.start.addingTimeInterval(offset),
+            endedAt: range.end, allowOverlap: true)
+        }
+        await capture(
+          WorkSessionCreateSheet(store: store, day: day, selectedTaskID: task.id) {},
+          name: "work-overlap-many")
       } catch {
         emit("Past work preview failed: \(error)")
       }
