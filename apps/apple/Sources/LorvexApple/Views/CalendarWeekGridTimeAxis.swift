@@ -8,6 +8,7 @@ struct CalendarTimeAxisGeometry: Equatable {
   var scrollableHeight: CGFloat
   /// How far the axis is scrolled from its top.
   var offset: CGFloat
+  var viewportHeight: CGFloat = 0
 
   init(scrollableHeight: CGFloat, offset: CGFloat) {
     self.scrollableHeight = scrollableHeight
@@ -15,6 +16,7 @@ struct CalendarTimeAxisGeometry: Equatable {
   }
 
   init(_ geometry: ScrollGeometry) {
+    viewportHeight = geometry.containerSize.height
     scrollableHeight =
       geometry.containerSize.height > 0
       ? max(0, geometry.contentSize.height - geometry.containerSize.height) : 0
@@ -71,6 +73,7 @@ final class CalendarTimeAxisTracker {
   private(set) var placedOffset: CGFloat?
   /// The requests left in the placement under way; zero when none is.
   private var requestsLeft = requestBudget
+  private var zoomPlacement: (offset: CGFloat, scrollableHeight: CGFloat, requests: Int)?
 
   /// Whether the grid is still putting the axis on its hour.
   var isPlacing: Bool { requestsLeft > 0 }
@@ -86,6 +89,15 @@ final class CalendarTimeAxisTracker {
   ) -> Request? {
     let previous = geometry
     geometry = axis
+    if let placement = zoomPlacement {
+      guard abs(axis.scrollableHeight - placement.scrollableHeight) < 1 else { return nil }
+      if abs(axis.offset - placement.offset) < 1 || placement.requests == 0 {
+        zoomPlacement = nil
+        return nil
+      }
+      zoomPlacement?.requests -= 1
+      return Request(offset: placement.offset, isAnimated: false)
+    }
     guard axis.scrollableHeight > 0 else { return nil }
     // A new size under an axis the person has not scrolled: the hour it stood
     // on may no longer be the one it can reach, and a size reported while a
@@ -109,6 +121,21 @@ final class CalendarTimeAxisTracker {
   /// the axis stands is theirs.
   func personScrolled() {
     requestsLeft = 0
+    zoomPlacement = nil
+  }
+
+  /// Wait for the scaled layout before scrolling; the old layout would clamp
+  /// the requested offset against the previous content height.
+  func zoomed(to scale: CalendarTimelineScale, anchor: CalendarTimelineZoomAnchor) {
+    requestsLeft = 0
+    placedOffset = nil
+    zoomPlacement = (anchor.offset(at: scale),
+      max(0, scale.hourHeight * 24 - anchor.viewportHeight), Self.requestBudget)
+  }
+
+  func stillWants(_ request: Request) -> Bool {
+    let target = zoomPlacement?.offset ?? placedOffset
+    return target.map { abs($0 - request.offset) < 1 } ?? false
   }
 
   /// The anchor hour moved. The axis follows it unless the person has
@@ -121,7 +148,8 @@ final class CalendarTimeAxisTracker {
   /// The grid shows another range of days, or what its days hold gave it
   /// another hour to open on. The axis goes there wherever it stands.
   func rangeChanged(anchorHour: Int, hourHeight: CGFloat) -> Request? {
-    place(onHour: anchorHour, hourHeight: hourHeight)
+    zoomPlacement = nil
+    return place(onHour: anchorHour, hourHeight: hourHeight)
   }
 
   /// A request that puts the axis on `hour`, or nil when it is already there

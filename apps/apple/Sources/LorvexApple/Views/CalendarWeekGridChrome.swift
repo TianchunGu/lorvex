@@ -405,12 +405,19 @@ extension CalendarWeekGridView {
     let gutter = gutterWidth
     return VStack(spacing: 0) {
       ForEach(0..<24, id: \.self) { hour in
-        Text(labels[hour])
-          .font(LorvexDesign.Typography.tertiaryText)
-          .foregroundStyle(.secondary)
-          .frame(
-            width: gutter - CalendarWeekGridMetrics.gutterLabelInset, height: hourHeight,
-            alignment: .topTrailing)
+        ZStack(alignment: .topTrailing) {
+          Text(labels[hour])
+          if timelineScale.snapMinutes == 5 {
+            ForEach([15, 30, 45], id: \.self) { minute in
+              Text(verbatim: String(format: ":%02d", minute))
+                .offset(y: hourHeight * CGFloat(minute) / 60)
+            }
+          }
+        }
+        .font(LorvexDesign.Typography.tertiaryText)
+        .foregroundStyle(.secondary)
+        .frame(width: gutter - CalendarWeekGridMetrics.gutterLabelInset,
+          height: hourHeight, alignment: .topTrailing)
       }
     }
     .frame(width: gutter)

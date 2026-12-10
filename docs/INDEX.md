@@ -36,6 +36,10 @@ Behavioral contracts and product philosophy for the Apple app.
 - [`design/SCHEMA_OPTIMALITY.md`](design/SCHEMA_OPTIMALITY.md) — The two-regime schema invariant behind the post-launch schema-freeze gate.
 - [`design/EXPORT_IMPORT_PARITY.md`](design/EXPORT_IMPORT_PARITY.md) — The version-1 data export/import contract behind Settings → Data: portable category documents, the Apple-native task-graph member, JSON and ZIP containers, and retained per-version decoders.
 
+## Implementation plans
+
+- [Mac 时间轴缩放与精确选时](plans/2026-12-10-calendar-timeline-zoom.md) — 今天及日历日／周视图的交互、验证与人工验收。
+
 ## Shared artifacts
 
 - [`../schema/README.md`](../schema/README.md) — SQLite schema authority + parity.

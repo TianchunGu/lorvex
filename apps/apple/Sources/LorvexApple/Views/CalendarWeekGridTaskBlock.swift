@@ -29,7 +29,8 @@ extension CalendarWeekGridView {
     let isRunning = isRunningNow(block, on: day) && !block.isDone
     let isSelected = store.selectedTaskID == block.task.id
     let active = rescheduleDraft?.blockID == block.id ? rescheduleDraft : nil
-    let preview = CalendarBlockMovePreview(draft: active)
+    let preview = CalendarBlockMovePreview(draft: active,
+      time: block.startMin..<block.endMin, hourHeight: hourHeight, snap: snapMinutes)
     // A resize in progress cannot shrink the block below a quarter hour.
     let renderedHeight =
       active == nil
@@ -38,7 +39,7 @@ extension CalendarWeekGridView {
     // While a drag is under way the block reads the time its release would give it.
     let landed = active?.landedTime(
       of: block.startMin..<block.endMin, hourHeight: hourHeight,
-      minimumLength: CalendarGridMove.snapMinutes)
+      minimumLength: CalendarGridMove.snapMinutes, snap: snapMinutes)
     let isResizable = !block.isDone
     let showsResizeGrips = isSelected || hoveredBlockID == block.id
     let isCompact = laneWidth < LorvexDesign.CalendarMetrics.compactLaneWidth

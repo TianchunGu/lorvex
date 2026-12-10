@@ -82,8 +82,7 @@ public enum CalendarGridMove {
   /// The minute `y` points below the top of a day column stands for, kept
   /// inside the day (a point past the bottom reads as 23:59).
   public static func minute(atY y: CGFloat, hourHeight: CGFloat) -> Int {
-    let clamped = max(0, min(24 * hourHeight - 1, y))
-    return Int(clamped / hourHeight * 60)
+    Int(max(0, min(1439, y / hourHeight * 60)))
   }
 
   /// The start of a block of `duration` minutes dropped with the pointer `y`

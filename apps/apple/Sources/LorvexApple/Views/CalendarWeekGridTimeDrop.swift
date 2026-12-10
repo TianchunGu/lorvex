@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The drop target of one day column of the week grid's time axis. A task
-/// dropped on it starts at the quarter hour under the pointer.
+/// dropped on it starts at the current time step under the pointer.
 ///
 /// SwiftUI's `dropDestination` reports only whether a drag is over the view,
 /// not where, so the column uses a delegate: it learns the pointer's position
@@ -13,6 +13,7 @@ struct TaskTimeDropDelegate: DropDelegate {
   /// Points per hour of the column, which turns the pointer's height into
   /// minutes.
   let hourHeight: CGFloat
+  var snapMinutes: Int = CalendarGridMove.snapMinutes
   /// Called as the pointer moves over the column with the start a drop would
   /// give, and with nil when the drag leaves or ends.
   let hover: @MainActor (Int?) -> Void
@@ -57,10 +58,10 @@ struct TaskTimeDropDelegate: DropDelegate {
     return true
   }
 
-  /// The quarter hour a drop at `location` would start at. The length of the
+  /// The snapped minute a drop at `location` would start at. The length of the
   /// dropped task is not known until release, so the start is not held back
   /// for it here; the store keeps the task's block inside the day.
   private func startMinute(at location: CGPoint) -> Int {
-    CalendarGridMove.dropStart(atY: location.y, hourHeight: hourHeight, duration: 0)
+    CalendarGridMove.dropStart(atY: location.y, hourHeight: hourHeight, duration: 0, snap: snapMinutes)
   }
 }
