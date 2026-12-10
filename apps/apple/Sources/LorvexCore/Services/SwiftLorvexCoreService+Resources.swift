@@ -97,9 +97,8 @@ extension SwiftLorvexCoreService {
     let env = ProcessInfo.processInfo.environment
     let dataDir = FileManager.default
       .urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.path
-    let appGroupContainer = FileManager.default
-      .containerURL(forSecurityApplicationGroupIdentifier: LorvexProductMetadata.appGroupIdentifier)?
-      .path
+    let appGroupContainer = AppSandboxEnvironment.entitledAppGroupContainerURL(
+      for: LorvexProductMetadata.appGroupIdentifier)?.path
     return InMemoryDbLocatorEnv(
       dbPathEnvOverride: env[LorvexCoreRuntimeFactory.databasePathEnvironmentKey].flatMap {
         $0.isEmpty ? nil : $0
