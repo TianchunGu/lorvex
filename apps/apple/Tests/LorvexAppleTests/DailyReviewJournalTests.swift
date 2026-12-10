@@ -81,7 +81,8 @@ struct DailyReviewJournalTests {
     await store.refresh()
     let day = store.selectedReviewDate
     store.dailyReviewBlockersDraft = "First draft"
-    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day))
+    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day)
+      .environment(store.mainReviewTask))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 780),
       styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = host
@@ -266,7 +267,8 @@ struct DailyReviewJournalTests {
     let store = AppStore(core: core)
     await store.refresh()
     let day = store.selectedReviewDate
-    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day))
+    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day)
+      .environment(store.mainReviewTask))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1100, height: 700),
       styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = host
@@ -305,6 +307,7 @@ struct DailyReviewJournalTests {
       mood: nil, energyLevel: nil, wins: nil, blockers: hasSummary ? nil : original, learnings: nil)
     store.adoptLoadedDailyReview(saved, readFor: day)
     let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day)
+      .environment(store.mainReviewTask)
       .environment(\.accessibilityEnabled, true))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 780),
       styleMask: [.titled], backing: .buffered, defer: false)
@@ -345,7 +348,7 @@ struct DailyReviewJournalTests {
     let day = store.selectedReviewDate
     var hasFocus = false
     let host = NSHostingView(rootView: DailyReviewForm(store: store, date: day,
-      onEditorFocusChange: { hasFocus = $0 }))
+      onEditorFocusChange: { hasFocus = $0 }).environment(store.mainReviewTask))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 900, height: 700),
       styleMask: [.titled], backing: .buffered, defer: false)
     window.contentView = host
@@ -381,7 +384,7 @@ struct DailyReviewJournalTests {
     let store = AppStore(core: core, defaults: defaults)
     await store.refresh()
     let day = store.selectedReviewDate
-    let host = NSHostingView(rootView: ReviewsWorkspaceView(store: store, mode: .constant(.daily)))
+    let host = NSHostingView(rootView: ReviewsWorkspaceView(store: store, taskPresentation: store.mainReviewTask, mode: .constant(.daily)))
     let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1060, height: 570),
       styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
     window.contentView = host

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TaskDetailView: View {
   @Bindable var store: AppStore
+  var closeInspector: (() -> Void)?
   @Environment(\.undoManager) var undoManager
   @Environment(\.openWindow) var openWindow
 

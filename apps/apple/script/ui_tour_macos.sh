@@ -39,6 +39,8 @@
 # LORVEX_TOUR_LAST_STOP=<stop> ends the tour once that stop is captured, for a
 # quick look at the first few stops while working on one surface: the tour
 # opens on today, today-suggestion and today-event.
+# -uiPreviewReviewTask captures the daily and weekly Review task cards and scrolls
+# the long checklist inside the daily card.
 # Requires a debug build first: `swift build -j 4 --product LorvexApple`.
 # Output: <outdir>/<workspace>-<appearance>.png for today, today-suggestion
 # (Today with suggested times waiting above its task list), today-event (a

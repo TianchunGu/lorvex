@@ -24,6 +24,15 @@ extension AppStore {
     selection = destination
   }
 
+  /// The main-window menu shares the Review editor's save-before-navigation path.
+  @discardableResult
+  func openMainWorkspace(_ destination: SidebarSelection, openWindow: @escaping () -> Void) -> Task<Void, Never>? {
+    mainReviewTask.close {
+      self.navigateToWorkspace(destination)
+      openWindow()
+    }
+  }
+
   /// Opens the Tasks workspace scoped to the list `id`, from the sidebar's list
   /// rows, the Lists catalog, or the command palette. Dismisses any selected
   /// task first, since the list it belonged to may not be the one opening.

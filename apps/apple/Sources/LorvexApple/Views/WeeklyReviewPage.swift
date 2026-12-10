@@ -14,7 +14,7 @@ struct WeeklyReviewPage: View {
   @Environment(\.openWindow) private var openWindow
   @Environment(\.undoManager) private var undoManager
   @State private var weekAhead: [LorvexAgendaDay]?
-  @State private var inspectedTask: ReviewTaskSheet.Selection?
+  @Environment(ReviewTaskPresentation.self) private var taskPresentation
   @State private var shape: LorvexWeekShape?
 
   private typealias Copy = ReviewCalmCopy
@@ -33,7 +33,9 @@ struct WeeklyReviewPage: View {
               currentWeekEnding: store.isViewingCurrentWeek ? store.logicalTodayDateString : nil,
               openDay: openDay,
               openTask: { id in
-                inspectedTask = .init(id: id, from: store, undoManager: undoManager)
+                taskPresentation.open(id, from: store, undoManager: undoManager) {
+                  await store.reloadViewedWeekActivity()
+                }
               },
               decide: { id in Task { await store.parkReviewTaskInSomeday(id) } },
               completedExpansion: .init(period: .week(endingOn: store.weeklyReviewAnchor ?? store.logicalTodayDateString),
@@ -63,9 +65,6 @@ struct WeeklyReviewPage: View {
         .frame(maxWidth: .infinity)
       }
     }
-    .sheet(item: $inspectedTask, onDismiss: {
-      Task { await store.reloadViewedWeekActivity() }
-    }) { item in ReviewTaskSheet(selection: item) }
     .background(.background)
     .accessibilityIdentifier("reviews.weekly")
     .task(id: store.weekReviewReadKey) {

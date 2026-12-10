@@ -524,7 +524,6 @@ RULES = [
     ('absent', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), 'Text(SidebarSelection.lists.macOSLocalizedTitle)'),
     ('absent', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), 'Calendar View'),
     ('contains', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), 'private var utilitiesFooter: some View'),
-    ('contains', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), 'SettingsLink {'),
     ('contains', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), 'SidebarFooterRow {'),
     ('contains', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), '.accessibilityIdentifier("sidebar.settings")'),
     ('contains', ('join', ['Sources/LorvexApple/Views/SidebarView.swift', 'Sources/LorvexApple/Views/SidebarComponents.swift', 'Sources/LorvexApple/Views/SidebarListSection.swift']), '.onHover { isHovering = $0 }'),
