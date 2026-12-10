@@ -28,6 +28,13 @@
 用户直接给 Codex 的明确实现指令也可进入实现阶段，无需为形式另建 Issue。
 合并、上游贡献与发布遵循 fork 流程及用户当前授权，不因建单或提 PR 自动执行。
 
+## UI 设计与开发
+
+涉及 Lorvex Apple 应用的 UI 方案、实现或界面评审时，使用项目级
+[lorvex-ui Skill](.agents/skills/lorvex-ui/SKILL.md)，复用现有设计规范、组件与验收流程。
+`ui-ux-pro-max` 仅作为按需辅助，未安装时不阻断工作；调用方式见该 Skill 的可选参考。
+本入口不改变上表的身份分工与写入边界。
+
 ## Issue 交接
 
 起草或创建供 Codex 执行的 Issue 时，使用项目级
