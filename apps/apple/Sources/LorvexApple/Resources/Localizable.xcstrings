@@ -115588,6 +115588,191 @@
         }
       }
     },
+    "settings.cloud_sync.unavailable_local_build": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزامنة iCloud غير متاحة في الإصدارات المحلية غير الموقّعة. استخدم إصدارًا موقّعًا للمزامنة بين الأجهزة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "স্বাক্ষরবিহীন লোকাল বিল্ডে iCloud সিঙ্ক উপলব্ধ নয়। ডিভাইস জুড়ে সিঙ্ক করতে একটি স্বাক্ষরিত রিলিজ বিল্ড ব্যবহার করুন।"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die iCloud-Synchronisierung ist in unsignierten lokalen Builds nicht verfügbar. Verwende für die Synchronisierung zwischen Geräten einen signierten Release-Build."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ο συγχρονισμός iCloud δεν είναι διαθέσιμος σε ανυπόγραφες τοπικές εκδόσεις. Χρησιμοποιήστε μια υπογεγραμμένη έκδοση για συγχρονισμό μεταξύ συσκευών."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync isn’t available in unsigned local builds. Use a signed release build to sync across devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La sincronización de iCloud no está disponible en compilaciones locales sin firmar. Usa una compilación firmada para sincronizar entre dispositivos."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همگام‌سازی iCloud در نسخه‌های محلی بدون امضا در دسترس نیست. برای همگام‌سازی بین دستگاه‌ها از یک نسخه امضاشده استفاده کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La synchronisation iCloud n’est pas disponible dans les versions locales non signées. Utilisez une version signée pour synchroniser entre vos appareils."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סנכרון iCloud אינו זמין בגרסאות מקומיות לא חתומות. השתמש בגרסה חתומה כדי לסנכרן בין מכשירים."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बिना हस्ताक्षर वाले लोकल बिल्ड में iCloud सिंक उपलब्ध नहीं है। डिवाइस के बीच सिंक करने के लिए हस्ताक्षरित रिलीज़ बिल्ड का उपयोग करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penyelarasan iCloud tidak tersedia pada build lokal yang tidak ditandatangani. Gunakan build rilis yang ditandatangani untuk menyelaraskan antarperangkat."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La sincronizzazione iCloud non è disponibile nelle build locali non firmate. Usa una build di rilascio firmata per sincronizzare tra dispositivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名のないローカルビルドではiCloud同期を利用できません。デバイス間で同期するには署名済みのリリースビルドを使用してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서명되지 않은 로컬 빌드에서는 iCloud 동기화를 사용할 수 없습니다. 기기 간 동기화를 사용하려면 서명된 릴리스 빌드를 사용하세요."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्वाक्षरी नसलेल्या लोकल बिल्डमध्ये iCloud सिंक उपलब्ध नाही. डिव्हाइसेसमध्ये सिंक करण्यासाठी स्वाक्षरी केलेला रिलीझ बिल्ड वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penyelarasan iCloud tidak tersedia dalam binaan tempatan yang tidak ditandatangani. Gunakan binaan keluaran yang ditandatangani untuk menyelaras merentas peranti."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-synchronisatie is niet beschikbaar in niet-ondertekende lokale builds. Gebruik een ondertekende release-build om tussen apparaten te synchroniseren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizacja iCloud nie jest dostępna w niepodpisanych kompilacjach lokalnych. Użyj podpisanej kompilacji, aby synchronizować między urządzeniami."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sincronização do iCloud não está disponível em compilações locais não assinadas. Use uma versão assinada para sincronizar entre dispositivos."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizarea iCloud nu este disponibilă în versiunile locale nesemnate. Folosiți o versiune semnată pentru a sincroniza între dispozitive."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация iCloud недоступна в неподписанных локальных сборках. Используйте подписанную релизную сборку для синхронизации между устройствами."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "கையொப்பமிடப்படாத உள்ளூர் உருவாக்கங்களில் iCloud ஒத்திசைவு கிடைக்காது. சாதனங்களுக்கு இடையே ஒத்திசைக்க கையொப்பமிட்ட வெளியீட்டு உருவாக்கத்தைப் பயன்படுத்தவும்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "సంతకం చేయని లోకల్ బిల్డ్‌లలో iCloud సింక్ అందుబాటులో లేదు. పరికరాల మధ్య సింక్ చేయడానికి సంతకం చేసిన రిలీజ్ బిల్డ్‌ను ఉపయోగించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การซิงค์ iCloud ไม่พร้อมใช้งานในบิลด์โลคัลที่ไม่ได้ลงนาม โปรดใช้บิลด์ที่ลงนามแล้วเพื่อซิงค์ข้ามอุปกรณ์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İmzalanmamış yerel derlemelerde iCloud eşzamanlaması kullanılamaz. Aygıtlar arasında eşzamanlamak için imzalı bir sürüm derlemesi kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізація iCloud недоступна в непідписаних локальних збірках. Використовуйте підписану релізну збірку для синхронизації між пристроями."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غیر دستخط شدہ مقامی بلڈز میں iCloud سنک دستیاب نہیں ہے۔ آلات کے درمیان سنک کرنے کے لیے دستخط شدہ ریلیز بلڈ استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đồng bộ hóa iCloud không khả dụng trong các bản dựng cục bộ chưa ký. Hãy dùng bản phát hành đã ký để đồng bộ giữa các thiết bị."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地未签名构建不支持 iCloud 同步，请使用正式签名版进行跨设备同步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未簽署的本機建置版本不支援 iCloud 同步，請使用正式簽署版本進行跨裝置同步。"
+          }
+        }
+      }
+    },
     "settings.cloud_sync.undecodable": {
       "extractionState": "manual",
       "localizations": {

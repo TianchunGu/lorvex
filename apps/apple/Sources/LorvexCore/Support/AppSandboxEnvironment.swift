@@ -45,6 +45,9 @@ import Security
 public enum AppSandboxEnvironment {
   public static let sandboxEntitlementKey = "com.apple.security.app-sandbox"
   public static let appGroupsEntitlementKey = "com.apple.security.application-groups"
+  public static let iCloudContainerIdentifiersEntitlementKey =
+    "com.apple.developer.icloud-container-identifiers"
+  public static let iCloudServicesEntitlementKey = "com.apple.developer.icloud-services"
 
   /// Resolves the App Group container URL only when this process is entitled to it.
   /// On macOS, `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)`
@@ -67,7 +70,7 @@ public enum AppSandboxEnvironment {
         appGroupID,
         platformRequiresEntitlementCheck: true,
         teamIdentifier: signingTeamIdentifier(),
-        entitledGroups: signedAppGroupEntitlements())
+        entitledGroups: signedStringArrayEntitlement(appGroupsEntitlementKey))
     #else
       return true
     #endif
@@ -80,28 +83,56 @@ public enum AppSandboxEnvironment {
     entitledGroups: [String]
   ) -> Bool {
     guard platformRequiresEntitlementCheck else { return true }
-    guard let teamIdentifier else { return false }
-    let trimmedTeam = teamIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmedTeam.isEmpty,
-      trimmedTeam.caseInsensitiveCompare("not set") != .orderedSame
-    else {
-      return false
-    }
+    guard hasStableTeamIdentifier(teamIdentifier) else { return false }
     return entitledGroups.contains(appGroupID)
   }
 
+  public static func isEntitledToCloudKitContainer(
+    _ containerIdentifier: String = LorvexProductMetadata.cloudKitContainerIdentifier
+  ) -> Bool {
+    #if os(macOS)
+      return isEntitledToCloudKitContainer(
+        containerIdentifier,
+        platformRequiresEntitlementCheck: true,
+        teamIdentifier: signingTeamIdentifier(),
+        entitledContainers: signedStringArrayEntitlement(iCloudContainerIdentifiersEntitlementKey),
+        entitledServices: signedStringArrayEntitlement(iCloudServicesEntitlementKey))
+    #else
+      return true
+    #endif
+  }
+
+  static func isEntitledToCloudKitContainer(
+    _ containerIdentifier: String,
+    platformRequiresEntitlementCheck: Bool,
+    teamIdentifier: String?,
+    entitledContainers: [String],
+    entitledServices: [String]
+  ) -> Bool {
+    guard platformRequiresEntitlementCheck else { return true }
+    guard hasStableTeamIdentifier(teamIdentifier) else { return false }
+    return entitledContainers.contains(containerIdentifier) && entitledServices.contains("CloudKit")
+  }
+
+  private static func hasStableTeamIdentifier(_ teamIdentifier: String?) -> Bool {
+    guard let teamIdentifier else { return false }
+    let trimmedTeam = teamIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !trimmedTeam.isEmpty
+      && trimmedTeam.caseInsensitiveCompare("not set") != .orderedSame
+  }
+
   #if os(macOS)
-    private static func signedAppGroupEntitlements() -> [String] {
+    private static func signedStringArrayEntitlement(_ key: String) -> [String] {
       guard let task = SecTaskCreateFromSelf(nil),
-        let value = SecTaskCopyValueForEntitlement(task, appGroupsEntitlementKey as CFString, nil)
+        let value = SecTaskCopyValueForEntitlement(task, key as CFString, nil)
       else {
         return []
       }
-      if let groups = value as? [String] {
-        return groups
+      if let items = value as? [String] {
+        return items
       }
-      if let group = value as? String {
-        return [group]
+      if let item = value as? String {
+        return [item]
       }
       return []
     }

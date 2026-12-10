@@ -45,8 +45,9 @@ extension SettingsView {
           }
         }
         .disabled(
-          cloudDeleteInProgress || resetInProgress || store.isDataImportRunning
-            || store.isLocalFactoryResetRunning || store.isCloudDataDeletionRunning)
+          !store.isCloudKitSyncAvailable || cloudDeleteInProgress || resetInProgress
+            || store.isDataImportRunning || store.isLocalFactoryResetRunning
+            || store.isCloudDataDeletionRunning)
         .accessibilityLabel(Self.cloudDeleteTitle)
         .accessibilityIdentifier("settings.cloudDelete.button")
       } label: {

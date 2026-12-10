@@ -66,3 +66,34 @@ func appSettingsStoreRoundTripsPersistenceForCloudSyncMode() {
   let settings2 = AppSettingsStore(defaults: defaults, environment: [:])
   #expect(settings2.cloudSyncMode == .live)
 }
+
+#if os(macOS)
+  @Test
+  func unentitledMacProcessSkipsCKContainerLookupSafely() async throws {
+    let status = try await LiveCloudKitAccountStatusChecker().checkAccountStatus()
+    #expect(status == .couldNotDetermine)
+    let accountID = await CloudKitUserRecordAccountIdentifier().currentAccountIdentifier()
+    #expect(accountID == nil)
+  }
+#endif
+
+@Test
+@MainActor
+func storeWithUnavailableCloudKitIgnoresTurnOnAndResetsPersistedMode() throws {
+  let suiteName = "test.cloudSyncUnavailable.\(UUID().uuidString)"
+  let defaults = UserDefaults(suiteName: suiteName)!
+  defer { defaults.removePersistentDomain(forName: suiteName) }
+
+  let settings = AppSettingsStore(defaults: defaults, environment: [:])
+  settings.cloudSyncMode = .live
+
+  let store = AppStore(
+    core: try SwiftLorvexCoreService.inMemory(),
+    cloudSyncMode: .off,
+    isCloudKitSyncAvailable: false,
+    defaults: defaults)
+  store.turnOnCloudSync(settings: settings)
+
+  #expect(settings.cloudSyncMode == .off)
+  #expect(store.cloudSyncMode == .off)
+}

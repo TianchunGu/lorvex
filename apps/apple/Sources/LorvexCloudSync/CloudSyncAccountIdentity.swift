@@ -40,7 +40,10 @@ public struct CloudKitUserRecordAccountIdentifier: CloudKitAccountIdentifying {
     containerIdentifier: String = LorvexProductMetadata.cloudKitContainerIdentifier
   ) {
     self.init(recordNameProvider: {
-      try await CKContainer(identifier: containerIdentifier).userRecordID().recordName
+      guard AppSandboxEnvironment.isEntitledToCloudKitContainer(containerIdentifier) else {
+        return ""
+      }
+      return try await CKContainer(identifier: containerIdentifier).userRecordID().recordName
     })
   }
 

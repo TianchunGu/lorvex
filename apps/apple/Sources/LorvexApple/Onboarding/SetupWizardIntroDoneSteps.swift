@@ -32,6 +32,17 @@ struct CloudSyncStep: View {
           title: LocalizedStringResource("setup.sync.off.title", defaultValue: "Off whenever you like", table: "Localizable", bundle: LorvexL10n.bundle),
           detail: LocalizedStringResource("setup.sync.off.detail", defaultValue: "Turn syncing off anytime in Settings. Your data stays on this Mac.", table: "Localizable", bundle: LorvexL10n.bundle))
       }
+      if !store.isCloudKitSyncAvailable {
+        Text(String(
+          localized: "settings.cloud_sync.unavailable_local_build",
+          defaultValue:
+            "iCloud sync isn’t available in unsigned local builds. Use a signed release build to sync across devices.",
+          table: "Localizable",
+          bundle: LorvexL10n.bundle))
+          .font(LorvexDesign.Typography.secondaryText)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     } actions: {
       Button(String(localized: "setup.not_now", defaultValue: "Not Now", table: "Localizable", bundle: LorvexL10n.bundle), action: onNext)
         .accessibilityIdentifier("setup.sync.notNow")
@@ -39,6 +50,7 @@ struct CloudSyncStep: View {
         store.turnOnCloudSync(settings: settings)
         onSync()
       }
+      .disabled(!store.isCloudKitSyncAvailable)
       .accessibilityIdentifier("setup.sync.turnOn")
     }
   }
