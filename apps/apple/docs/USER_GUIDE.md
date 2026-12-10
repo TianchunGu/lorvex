@@ -3234,6 +3234,20 @@ the inspector is open it takes the schedule's place unless the window is wide
 enough for both, and the grid comes back where you left it when you close the
 inspector.
 
+On the Mac, pinch over the time grid to change its vertical density. This works
+in Today's schedule and Calendar's Day and Week views, over both blocks and
+empty time. Text and column widths stay the same size. The scale menu above
+the grid shows the percentage and selection step; it offers Zoom In (⌥⌘=),
+Zoom Out (⌥⌘−), and Reset Timeline Scale (⌥⌘0). Pinching keeps the time under
+the pointer in place where the day's scroll boundaries allow it; menu actions
+keep the middle of the viewport in place. At 300% and above, creating, moving,
+resizing, and dropping tasks use five-minute steps; below that they use fifteen
+minutes. Existing minimum durations stay unchanged: fifteen minutes for creation and
+task resizing, twenty minutes for event resizing. Moving a block keeps
+its existing offset from the time marks. Zooming alone never edits a schedule,
+and zoom is paused while a drag is in progress. Each grid owns its scale for
+its current lifetime; the Month view has no hourly axis to zoom.
+
 In a narrow Mac window the schedule moves into the list instead: calendar
 events and timed tasks in time order, above the tasks without a time. There,
 an event that runs past midnight shows its start on the day it begins and

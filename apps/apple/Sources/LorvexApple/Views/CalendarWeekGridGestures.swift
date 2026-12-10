@@ -6,64 +6,19 @@ import SwiftUI
 /// body. Kept as an extension on the view so the gestures read and write the
 /// view's `@State` drag-preview drafts directly without threading bindings.
 extension CalendarWeekGridView {
-  /// Maps a Y-coordinate in the day column to a minute-of-day, clamped to
-  /// `[0, 24*60-1]`.
-  func minuteOfDay(forY y: CGFloat) -> Int {
-    let clampedY = max(0, min(CGFloat(24) * hourHeight - 1, y))
-    return Int(clampedY / hourHeight * 60)
-  }
-
-  /// Maps a Y-coordinate to a minute-of-day, snapped to the nearest `snapTo`
-  /// minutes. When `roundingUp` is true (used for end-of-drag), rounds
-  /// upward so a small drag still yields a non-zero block.
-  func snappedMinute(
-    forY y: CGFloat, snapTo: Int, roundingUp: Bool = false
-  ) -> Int {
-    let raw = minuteOfDay(forY: y)
-    if roundingUp {
-      return ((raw + snapTo - 1) / snapTo) * snapTo
-    }
-    return (raw / snapTo) * snapTo
-  }
-
-  /// Drag-to-create gesture: press-and-drag on empty space sketches a
-  /// translucent block; release commits a new event whose start is the
-  /// earlier Y (snapped to 15 min) and duration is the drag span (snapped,
-  /// minimum 15 min).
+  /// Preview and commit share the same snapped range and day-boundary clamp.
   func createGesture(for day: CalendarGridDay, dayIndex: Int) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
-        createDraft = CreateDraft(
-          dayIndex: dayIndex,
-          startY: value.startLocation.y,
-          currentY: value.location.y)
+        guard magnificationAnchor == nil else { return }
+        createDraft = CreateDraft(dayIndex: dayIndex,
+          startY: value.startLocation.y, currentY: value.location.y)
       }
       .onEnded { value in
         defer { createDraft = nil }
-        let topY = min(value.startLocation.y, value.location.y)
-        let bottomY = max(value.startLocation.y, value.location.y)
-        // Require a real vertical sweep (≥ one snap row) before committing a
-        // drag-created event. A 6 pt twitch on what the user intended as a
-        // tap-to-create would otherwise silently make a 15-min event at the
-        // wrong duration; below the threshold we fall through to the
-        // tap-to-create handler's behavior (60-min default at the hour).
-        let dragHeight = bottomY - topY
-        let snapRowHeight = hourHeight * CGFloat(Self.snapMinutes) / 60
-        guard dragHeight >= snapRowHeight else {
-          let minutes = minuteOfDay(forY: topY)
-          createAt(day.date, (minutes / 60) * 60, 60)
-          return
-        }
-        let rawStart = minuteOfDay(forY: topY)
-        let rawEnd = minuteOfDay(forY: bottomY)
-        let snap = Self.snapMinutes
-        let snappedStart = (rawStart / snap) * snap
-        // Round duration UP so a drag-end at 10:14 still yields a 15-min slot
-        // (rather than collapsing to 0).
-        let rawDuration = max(snap, rawEnd - snappedStart)
-        let snappedDuration = ((rawDuration + snap - 1) / snap) * snap
-        let clampedStart = max(0, min(24 * 60 - snappedDuration, snappedStart))
-        createAt(day.date, clampedStart, snappedDuration)
+        guard createDraft != nil, magnificationAnchor == nil else { return }
+        let range = timelineScale.creation(from: value.startLocation.y, to: value.location.y)
+        createAt(day.date, range.lowerBound, range.count)
       }
   }
 
@@ -78,6 +33,7 @@ extension CalendarWeekGridView {
   ) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
+        guard magnificationAnchor == nil else { return }
         rescheduleDraft = RescheduleDraft(
           blockID: block.event.id,
           kind: .move,
@@ -85,11 +41,12 @@ extension CalendarWeekGridView {
           columnWidth: columnWidth)
       }
       .onEnded { value in
+        guard magnificationAnchor == nil, rescheduleDraft != nil else { return }
         let totalMinutes = block.endMin - block.startMin
         let landing = CalendarGridMove.landing(
           startMinute: block.startMin, duration: totalMinutes, translation: value.translation,
           hourHeight: hourHeight, columnWidth: columnWidth, dayIndex: dayIndex,
-          dayCount: totalDays)
+          dayCount: totalDays, snap: snapMinutes)
         clearRescheduleDraft()
 
         // Build the new start / end Dates from the displayed date + minute-of-day.
@@ -107,7 +64,7 @@ extension CalendarWeekGridView {
   }
 
   /// Move gesture for a timed task's block: the same drag as an event's. A
-  /// vertical drag shifts the task's start in quarter hours, a horizontal drag
+  /// vertical drag shifts the task's start by the current step, a horizontal drag
   /// moves it to another day column, and the block keeps its length. Release
   /// plans the task there through `store.planTasks`, so ⌘Z puts it back. The
   /// preview stays where it was dropped until the write has landed and the grid
@@ -120,6 +77,7 @@ extension CalendarWeekGridView {
   ) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
+        guard magnificationAnchor == nil else { return }
         rescheduleDraft = RescheduleDraft(
           blockID: block.id,
           kind: .move,
@@ -127,10 +85,11 @@ extension CalendarWeekGridView {
           columnWidth: columnWidth)
       }
       .onEnded { value in
+        guard magnificationAnchor == nil, rescheduleDraft != nil else { return }
         let landing = CalendarGridMove.landing(
           startMinute: block.startMin, duration: block.endMin - block.startMin,
           translation: value.translation, hourHeight: hourHeight, columnWidth: columnWidth,
-          dayIndex: dayIndex, dayCount: totalDays)
+          dayIndex: dayIndex, dayCount: totalDays, snap: snapMinutes)
         guard !landing.isUnchanged else {
           clearRescheduleDraft()
           return
@@ -147,7 +106,7 @@ extension CalendarWeekGridView {
 
   /// Resize gesture for a timed task's block, from its top grip (`edge` is
   /// ``CalendarGridMove/Edge/start``) or its bottom grip (``CalendarGridMove/Edge/end``):
-  /// a vertical drag moves that edge in quarter hours and leaves the other where
+  /// a vertical drag moves that edge by the current step and leaves the other where
   /// it is, and the block never gets shorter than one quarter hour. Release sets
   /// the task's time through `store.planTasks`, so ⌘Z restores the old one, and
   /// the task's estimate stays as it was. As with a move, the preview stays
@@ -157,6 +116,7 @@ extension CalendarWeekGridView {
   ) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
+        guard magnificationAnchor == nil else { return }
         rescheduleDraft = RescheduleDraft(
           blockID: block.id,
           kind: edge == .end ? .resize : .resizeTop,
@@ -164,10 +124,11 @@ extension CalendarWeekGridView {
           columnWidth: 0)
       }
       .onEnded { value in
+        guard magnificationAnchor == nil, rescheduleDraft != nil else { return }
         let current = block.startMin..<block.endMin
         let resized = CalendarGridMove.resized(
           current, edge: edge, translationHeight: value.translation.height,
-          hourHeight: hourHeight)
+          hourHeight: hourHeight, snap: snapMinutes)
         guard resized != current else {
           clearRescheduleDraft()
           return
@@ -205,6 +166,7 @@ extension CalendarWeekGridView {
   func resizeGesture(for block: CalendarGridTimedBlock) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
+        guard magnificationAnchor == nil else { return }
         rescheduleDraft = RescheduleDraft(
           blockID: block.event.id,
           kind: .resize,
@@ -212,9 +174,10 @@ extension CalendarWeekGridView {
           columnWidth: 0)
       }
       .onEnded { value in
+        guard magnificationAnchor == nil, rescheduleDraft != nil else { return }
         let resized = CalendarGridMove.resized(
           block.startMin..<block.endMin, edge: .end, translationHeight: value.translation.height,
-          hourHeight: hourHeight, minimumLength: Self.minimumBlockMinutes)
+          hourHeight: hourHeight, minimumLength: Self.minimumBlockMinutes, snap: snapMinutes)
         clearRescheduleDraft()
         guard resized.upperBound != block.endMin else { return }
         let dayDate = calendar.date(byAdding: .day, value: 0, to: weekStart) ?? weekStart
@@ -239,6 +202,7 @@ extension CalendarWeekGridView {
   func resizeTopGesture(for block: CalendarGridTimedBlock) -> some Gesture {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
+        guard magnificationAnchor == nil else { return }
         rescheduleDraft = RescheduleDraft(
           blockID: block.event.id,
           kind: .resizeTop,
@@ -246,11 +210,12 @@ extension CalendarWeekGridView {
           columnWidth: 0)
       }
       .onEnded { value in
+        guard magnificationAnchor == nil, rescheduleDraft != nil else { return }
         // Dragging up gives an earlier start, dragging down a later one.
         let resized = CalendarGridMove.resized(
           block.startMin..<block.endMin, edge: .start,
           translationHeight: value.translation.height, hourHeight: hourHeight,
-          minimumLength: Self.minimumBlockMinutes)
+          minimumLength: Self.minimumBlockMinutes, snap: snapMinutes)
         clearRescheduleDraft()
         guard resized.lowerBound != block.startMin else { return }
         let parsedDay =

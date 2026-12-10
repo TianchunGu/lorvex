@@ -76,6 +76,7 @@ func calendarWeekScrollAnchorSignature(
 
 struct CalendarWeekGridHourCell: View {
   let hourHeight: CGFloat
+  var snapMinutes: Int = 15
 
   var body: some View {
     Rectangle()
@@ -86,9 +87,13 @@ struct CalendarWeekGridHourCell: View {
           .opacity(CalendarWeekGridMetrics.hourLineOpacity)
       }
       .overlay(alignment: .top) {
-        Divider()
-          .opacity(CalendarWeekGridMetrics.halfHourLineOpacity)
-          .offset(y: hourHeight / 2)
+        ForEach(Array(stride(from: snapMinutes, to: 60, by: snapMinutes)), id: \.self) { minute in
+          Divider()
+            .opacity(minute == 30
+              ? CalendarWeekGridMetrics.halfHourLineOpacity
+              : CalendarWeekGridMetrics.halfHourLineOpacity * 0.6)
+            .offset(y: hourHeight * CGFloat(minute) / 60)
+        }
       }
   }
 }

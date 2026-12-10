@@ -27,7 +27,7 @@ struct CalendarWeekGridView: View {
   let openTask: (LorvexTask) -> Void
   /// Opens the create-event sheet pre-filled with a start instant + duration.
   /// Duration is in minutes; tap-to-create passes a default (60), drag-to-
-  /// create on the empty slot passes the dragged duration (snapped to 15-min).
+  /// create on the empty slot passes the snapped dragged duration.
   let createAt: (Date, Int, Int) -> Void
   /// Whether the row of day names and numbers stands above the grid. A host
   /// that names the one day it shows itself leaves the row out.
@@ -39,7 +39,13 @@ struct CalendarWeekGridView: View {
   /// calendar's loaded range (``AppStore/scheduledTasks``).
   var tasks: [LorvexTask]? = nil
 
-  let hourHeight: CGFloat = CalendarWeekGridMetrics.hourHeight
+  @State var timelineScale = CalendarTimelineScale.initial
+  @State var magnificationAnchor: CalendarTimelineZoomAnchor?
+  var hourHeight: CGFloat { timelineScale.hourHeight }
+  var snapMinutes: Int { timelineScale.snapMinutes }
+  var hasActiveDrag: Bool {
+    createDraft != nil || rescheduleDraft != nil || timeDropTarget != nil || dropTargetedDay != nil
+  }
   /// The one width the header, the all-day strip and the hour gutter keep for
   /// their leading column, so every day column starts at the same place in all
   /// three: wide enough for the display locale's widest hour label and the
@@ -55,9 +61,6 @@ struct CalendarWeekGridView: View {
   // weekday. The product clock separately determines today and the now line.
   @Environment(\.calendar) var calendar
   @Environment(\.undoManager) var undoManager
-  /// Drag-to-move and drag-to-resize snap to this granularity (matching the
-  /// 15-minute increments most calendar UIs use).
-  static let snapMinutes: Int = CalendarGridMove.snapMinutes
   /// Minimum drag distance before a move gesture is recognised, so a tap
   /// still selects the event instead of starting a drag.
   static let dragMinimumDistance: CGFloat = 6
@@ -73,6 +76,7 @@ struct CalendarWeekGridView: View {
   /// Where a task dragged over the time grid would start if it were dropped
   /// now, driving the drop indicator; nil while no task is over the grid.
   @State var timeDropTarget: TimeDropTarget? = nil
+  @State var taskDropPreview = CalendarTaskDropPreview()
   /// Day column currently hovered by a dragged task pill (all-day strip),
   /// driving the drop-target highlight.
   @State var dropTargetedDay: Date? = nil
@@ -86,10 +90,10 @@ struct CalendarWeekGridView: View {
   @State private var overflowPopoverDayID: CalendarGridDay.ID? = nil
   /// Where the time axis is scrolled to. The person's scrolling moves it, and
   /// so do the scrolls ``timeAxis`` asks for.
-  @State private var timeAxisPosition = ScrollPosition(edge: .top)
+  @State var timeAxisPosition = ScrollPosition(edge: .top)
   /// Decides when the grid puts the axis on its anchor hour
   /// (``CalendarTimeAxisTracker``).
-  @State private var timeAxis = CalendarTimeAxisTracker()
+  @State var timeAxis = CalendarTimeAxisTracker()
   /// Day column whose all-day "+N more" popover is open. Internal (not private)
   /// so the all-day strip in `CalendarWeekGridChrome` can drive it.
   @State var allDayOverflowDayID: CalendarGridDay.ID? = nil
@@ -107,17 +111,19 @@ struct CalendarWeekGridView: View {
     /// released now: the whole block moved for a move, its end for a bottom
     /// resize, its start for a top resize. `minimumLength` is the shortest
     /// block a resize leaves.
-    func landedTime(of time: Range<Int>, hourHeight: CGFloat, minimumLength: Int) -> Range<Int> {
+    func landedTime(of time: Range<Int>, hourHeight: CGFloat, minimumLength: Int,
+      snap: Int = CalendarGridMove.snapMinutes
+    ) -> Range<Int> {
       switch kind {
       case .move:
         let landing = CalendarGridMove.landing(
           startMinute: time.lowerBound, duration: time.count, translation: translation,
-          hourHeight: hourHeight, columnWidth: 0, dayIndex: 0, dayCount: 1)
+          hourHeight: hourHeight, columnWidth: 0, dayIndex: 0, dayCount: 1, snap: snap)
         return landing.startMinute..<landing.startMinute + time.count
       case .resize, .resizeTop:
         return CalendarGridMove.resized(
           time, edge: kind == .resize ? .end : .start, translationHeight: translation.height,
-          hourHeight: hourHeight, minimumLength: minimumLength)
+          hourHeight: hourHeight, minimumLength: minimumLength, snap: snap)
       }
     }
   }
@@ -127,21 +133,16 @@ struct CalendarWeekGridView: View {
   struct TimeDropTarget: Equatable {
     let dayIndex: Int
     var startMinute: Int
+    var ranges: [Range<Int>] = []
   }
 
   /// Drag-to-create preview state: which day column the user pressed on, and
   /// the start + current Y inside that column (in points). The view renders
-  /// a translucent ghost block from `startY` to `currentY`. Snapped to
-  /// 15-minute increments on commit.
+  /// the snapped range that releasing the gesture would create.
   struct CreateDraft: Equatable {
     let dayIndex: Int
     var startY: CGFloat
     var currentY: CGFloat
-    /// Returns the (min, max) Y in points so the preview rect renders
-    /// upward-dragging selections correctly.
-    var ordered: (top: CGFloat, bottom: CGFloat) {
-      (min(startY, currentY), max(startY, currentY))
-    }
   }
 
   private var days: [CalendarGridDay] {
@@ -167,7 +168,10 @@ struct CalendarWeekGridView: View {
     } else {
       // One turn of the main actor later: a scroll asked during the layout
       // pass that reports the scroll view's size is dropped.
-      Task { @MainActor in timeAxisPosition.scrollTo(y: request.offset) }
+      Task { @MainActor in
+        guard timeAxis.stillWants(request) else { return }
+        timeAxisPosition.scrollTo(y: request.offset)
+      }
     }
   }
 
@@ -196,6 +200,7 @@ struct CalendarWeekGridView: View {
         allDayStrip(columns)
         Divider()
       }
+      timelineZoomMenu
       ScrollView {
         HStack(alignment: .top, spacing: 0) {
           hourGutter()
@@ -225,6 +230,9 @@ struct CalendarWeekGridView: View {
       // and the grid loses nothing — the hour gutter already says where the
       // view sits in the day, which is all a scroller would report.
       .scrollIndicators(.never)
+      .background {
+        CalendarTimelineMagnification(magnify: magnifyTimeline)
+      }
       // The grid reports the axis's geometry, the person's scrolling, and each
       // change of the anchor to `timeAxis`, and carries out the scrolls it
       // asks for. Asking once on appear is not enough: the workspace a window
@@ -250,12 +258,14 @@ struct CalendarWeekGridView: View {
         // The grid identity is reused across week navigation, so an interrupted
         // drag (resign-key, mid-drag refresh) would otherwise strand its
         // translucent draft rectangle on the new week. Clear both drafts.
+        magnificationAnchor = nil
         createDraft = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
         timeDropTarget = nil
       }
       .onDisappear {
+        magnificationAnchor = nil
         createDraft = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
@@ -306,7 +316,7 @@ struct CalendarWeekGridView: View {
         // Hour grid lines.
         VStack(spacing: 0) {
           ForEach(0..<24, id: \.self) { _ in
-            CalendarWeekGridHourCell(hourHeight: hourHeight)
+            CalendarWeekGridHourCell(hourHeight: hourHeight, snapMinutes: snapMinutes)
           }
         }
 
@@ -334,15 +344,16 @@ struct CalendarWeekGridView: View {
 
         // Empty-slot interaction overlay sits BEHIND the event blocks in
         // z-order so blocks catch their own taps / drags first; empty-area
-        // hits fall through to this layer. Tap → create-at-hour with default
+        // hits fall through to this layer. Tap → create-at-time with default
         // 60-min duration; drag → create-with-custom-duration. Drag has
         // `minimumDistance: 6` so taps still fire the simple-create handler.
         Color.clear
           .contentShape(Rectangle())
           .onTapGesture { location in
-            let minutes = minuteOfDay(forY: location.y)
-            let hourSnapped = (minutes / 60) * 60
-            createAt(day.date, hourSnapped, 60)
+            guard magnificationAnchor == nil else { return }
+            let start = CalendarGridMove.dropStart(
+              atY: location.y, hourHeight: hourHeight, duration: 60, snap: snapMinutes)
+            createAt(day.date, start, 60)
           }
           .gesture(createGesture(for: day, dayIndex: dayIndex))
 
@@ -351,10 +362,9 @@ struct CalendarWeekGridView: View {
         // snapped start–end window in a small overlay so the user sees what
         // they'll get before they release.
         if let draft = createDraft, draft.dayIndex == dayIndex {
-          let bounds = draft.ordered
-          let startMin = snappedMinute(forY: bounds.top, snapTo: Self.snapMinutes)
-          let endMin = snappedMinute(forY: bounds.bottom, snapTo: Self.snapMinutes, roundingUp: true)
-          let span = max(endMin - startMin, Self.minimumBlockMinutes)
+          let range = timelineScale.creation(from: draft.startY, to: draft.currentY)
+          let startMin = range.lowerBound
+          let span = range.count
           ZStack(alignment: .topLeading) {
             Rectangle()
               .fill(.tint.opacity(0.18))
@@ -362,7 +372,7 @@ struct CalendarWeekGridView: View {
                 RoundedRectangle(cornerRadius: CalendarWeekGridMetrics.eventCornerRadius)
                   .strokeBorder(.tint.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
               )
-            if max(bounds.bottom - bounds.top, 4) > 18 {
+            if CGFloat(span) / 60 * hourHeight > 18 {
               Text(lorvexClockRangeLabel(startMinutes: startMin, endMinutes: startMin + span))
               .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
               .foregroundStyle(.tint)
@@ -370,8 +380,8 @@ struct CalendarWeekGridView: View {
               .padding(.vertical, LorvexDesign.Spacing.hairline)
             }
           }
-          .frame(height: max(bounds.bottom - bounds.top, 4))
-          .offset(y: bounds.top)
+          .frame(height: CGFloat(span) / 60 * hourHeight)
+          .offset(y: CGFloat(startMin) / 60 * hourHeight)
           .allowsHitTesting(false)
           .accessibilityHidden(true)
         }
@@ -399,7 +409,7 @@ struct CalendarWeekGridView: View {
         }
 
         if let target = timeDropTarget, target.dayIndex == dayIndex {
-          timeDropIndicator(startMinute: target.startMinute)
+          timeDropPreview(target)
         }
 
         overflowBadge(for: day)
@@ -422,9 +432,14 @@ struct CalendarWeekGridView: View {
       .onDrop(
         of: [.lorvexTask],
         delegate: TaskTimeDropDelegate(
-          hourHeight: hourHeight,
+          hourHeight: hourHeight, snapMinutes: snapMinutes,
           hover: { startMinute in
-            let target = startMinute.map { TimeDropTarget(dayIndex: dayIndex, startMinute: $0) }
+            let target = startMinute.map { minute in
+              TimeDropTarget(dayIndex: dayIndex, startMinute: minute,
+                ranges: taskDropPreview.ranges(startMinute: minute) { id in
+                  store.todayTask(id: id) ?? store.scheduledTasks.first { $0.id == id }
+                })
+            }
             if target == nil, timeDropTarget?.dayIndex != dayIndex { return }
             if timeDropTarget != target { timeDropTarget = target }
           },
@@ -440,12 +455,23 @@ struct CalendarWeekGridView: View {
 
   /// The mark of where a dragged task would start: a line across the column at
   /// the snapped minute, with that time at its leading edge.
-  private func timeDropIndicator(startMinute: Int) -> some View {
+  private func timeDropPreview(_ target: TimeDropTarget) -> some View {
+    ForEach(Array(target.ranges.enumerated()), id: \.offset) { _, range in
+      Rectangle().fill(.tint.opacity(0.12))
+        .frame(height: CGFloat(range.count) / 60 * hourHeight)
+        .offset(y: CGFloat(range.lowerBound) / 60 * hourHeight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      timeDropIndicator(range: range)
+    }
+  }
+
+  private func timeDropIndicator(range: Range<Int>) -> some View {
     ZStack(alignment: .topLeading) {
       Rectangle()
         .fill(.tint)
         .frame(height: 2)
-      Text(lorvexClockTimeLabel(minutes: startMinute))
+      Text(lorvexClockRangeLabel(startMinutes: range.lowerBound, endMinutes: range.upperBound))
         .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
         .foregroundStyle(.white)
         .padding(.horizontal, LorvexDesign.Spacing.xs)
@@ -454,7 +480,7 @@ struct CalendarWeekGridView: View {
         .padding(.leading, LorvexDesign.Spacing.xxs)
         .padding(.top, LorvexDesign.Spacing.xxs)
     }
-    .offset(y: CGFloat(startMinute) / 60 * hourHeight - 1)
+    .offset(y: CGFloat(range.lowerBound) / 60 * hourHeight - 1)
     .zIndex(2)
     .allowsHitTesting(false)
     .accessibilityHidden(true)

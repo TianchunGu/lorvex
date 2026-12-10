@@ -42,7 +42,9 @@ extension CalendarWeekGridView {
     // full-color ring, and a soft lift. This gives the open inspector a visual
     // anchor and makes the tap-again-to-close toggle discoverable.
     let isSelected = block.event.containsDisplayCopy(id: store.selectedCalendarEventID)
-    let preview = CalendarBlockMovePreview(draft: active)
+    let preview = CalendarBlockMovePreview(draft: active,
+      time: block.startMin..<block.endMin, hourHeight: hourHeight, snap: snapMinutes,
+      minimumLength: Self.minimumBlockMinutes)
     // A resize in progress cannot shrink the block below a quarter hour.
     let renderedHeight =
       active == nil
@@ -60,7 +62,7 @@ extension CalendarWeekGridView {
     // it.
     let landed = active?.landedTime(
       of: block.startMin..<block.endMin, hourHeight: hourHeight,
-      minimumLength: Self.minimumBlockMinutes)
+      minimumLength: Self.minimumBlockMinutes, snap: snapMinutes)
 
     return Group {
       if isCompact {
@@ -265,24 +267,16 @@ struct CalendarBlockMovePreview {
   let resizeBottom: CGFloat
   let resizeTop: CGFloat
 
-  init(draft: CalendarWeekGridView.RescheduleDraft?) {
-    switch draft?.kind {
-    case .move:
-      move = draft?.translation ?? .zero
-      resizeBottom = 0
-      resizeTop = 0
-    case .resize:
-      move = .zero
-      resizeBottom = draft?.translation.height ?? 0
-      resizeTop = 0
-    case .resizeTop:
-      move = .zero
-      resizeBottom = 0
-      resizeTop = draft?.translation.height ?? 0
-    case nil:
-      move = .zero
-      resizeBottom = 0
-      resizeTop = 0
-    }
+  init(draft: CalendarWeekGridView.RescheduleDraft?, time: Range<Int>,
+    hourHeight: CGFloat, snap: Int, minimumLength: Int = CalendarGridMove.snapMinutes
+  ) {
+    let landed = draft?.landedTime(of: time, hourHeight: hourHeight,
+      minimumLength: minimumLength, snap: snap) ?? time
+    let top = CGFloat(landed.lowerBound - time.lowerBound) / 60 * hourHeight
+    let bottom = CGFloat(landed.upperBound - time.upperBound) / 60 * hourHeight
+    move = draft?.kind == .move
+      ? CGSize(width: draft?.translation.width ?? 0, height: top) : .zero
+    resizeTop = draft?.kind == .resizeTop ? top : 0
+    resizeBottom = draft?.kind == .resize ? bottom : 0
   }
 }
