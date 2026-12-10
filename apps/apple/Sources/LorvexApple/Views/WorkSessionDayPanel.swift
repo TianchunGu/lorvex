@@ -5,6 +5,7 @@ struct WorkSessionDayPanel: View {
   @Bindable var store: AppStore
   let date: String
   @State private var summary: WorkSessionDaySummary?
+  @State private var adding = false
   @State private var failed = false
   @State private var editing: LorvexWorkSession?
 
@@ -15,6 +16,8 @@ struct WorkSessionDayPanel: View {
           Label(WorkSessionCopy.daily, systemImage: "chart.bar.xaxis")
             .font(LorvexDesign.Typography.primaryEmphasis).accessibilityAddTraits(.isHeader)
           Spacer()
+          Button(WorkSessionCopy.add) { adding = true }
+            .accessibilityIdentifier("reviews.daily.work.add")
           if let summary, !summary.sessions.isEmpty {
             Text(LorvexDurationFormat.seconds(summary.totalSeconds))
               .font(LorvexDesign.Typography.primaryEmphasis).monospacedDigit()
@@ -71,6 +74,9 @@ struct WorkSessionDayPanel: View {
         do { try await Task.sleep(for: .seconds(60)) } catch { return }
         await load()
       }
+    }
+    .sheet(isPresented: $adding) {
+      WorkSessionCreateSheet(store: store, day: date) { Task { await load() } }
     }
     .sheet(item: $editing) { session in
       WorkSessionEditSheet(store: store, session: session) { Task { await load() } }

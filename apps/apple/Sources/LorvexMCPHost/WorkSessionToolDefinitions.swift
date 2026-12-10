@@ -8,5 +8,8 @@ enum WorkSessionToolDefinitions {
     .write(125, WorkSessionToolCatalog.delete) {
       try await $0.deleteWorkSessionResult(arguments: $1)
     },
+    .write(126, WorkSessionToolCatalog.create) {
+      try await $0.createWorkSessionResult(arguments: $1)
+    },
   ]
 }

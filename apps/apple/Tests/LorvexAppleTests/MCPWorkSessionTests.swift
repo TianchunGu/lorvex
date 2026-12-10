@@ -7,7 +7,7 @@ import Testing
 
 @Suite("MCP work intervals")
 struct MCPWorkSessionTests {
-  private func wire(_ value: Value?) throws -> Data {
+  func wire(_ value: Value?) throws -> Data {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
     return try encoder.encode(value)

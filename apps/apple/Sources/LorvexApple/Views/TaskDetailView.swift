@@ -20,7 +20,7 @@ struct TaskDetailView: View {
             headerActions(task: task)
             if leadsWithReply { assistantContextSection(task: task) }
             properties(task: task)
-            TaskWorkSessionSection(store: store, taskID: task.id).id(task.id)
+            TaskWorkSessionSection(store: store, task: task).id(task.id)
             checklistSection(task: task)
             notesSection(task: task)
             if !leadsWithReply { assistantContextSection(task: task) }

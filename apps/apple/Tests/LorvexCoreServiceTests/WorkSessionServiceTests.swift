@@ -11,13 +11,13 @@ import XCTest
 final class WorkSessionServiceTests: XCTestCase {
   private let day = "2026-12-09"
 
-  private func instant(_ time: String) -> Date {
+  func instant(_ time: String) -> Date {
     SyncTimestamp.parse(time)!.date
   }
 
   /// Exercise the production transition and write adapter with a deterministic
   /// instant; no runtime clock override or sleeping is needed.
-  private func transition(
+  func transition(
     _ core: SwiftLorvexCoreService, _ id: String,
     to status: TaskStatus, at time: String
   ) throws {

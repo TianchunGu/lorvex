@@ -67,7 +67,7 @@ extension SwiftLorvexCoreService {
   public func updateWorkSession(
     id: String, startedAt: Date, endedAt: Date
   ) async throws -> LorvexWorkSession {
-    guard endedAt >= startedAt, endedAt <= Date() else {
+    guard endedAt >= startedAt, endedAt <= wallClock() else {
       throw LorvexCoreError.validation(
         field: "ended_at", message: "End must follow start and cannot be in the future")
     }
@@ -102,7 +102,7 @@ extension SwiftLorvexCoreService {
           operation: "update_work_session", entityType: EntityName.taskWorkSession,
           entityId: id, summary: "Corrected work interval", before: before, after: after),
         deviceId: deviceId)
-      guard let result = try Self.workSessions(db, now: Date()).first(where: { $0.id == id }) else {
+      guard let result = try Self.workSessions(db, now: wallClock()).first(where: { $0.id == id }) else {
         throw LorvexCoreError.validation(field: "id", message: "Work session not found")
       }
       return result
@@ -111,7 +111,7 @@ extension SwiftLorvexCoreService {
 
   public func deleteWorkSession(id: String) async throws -> LorvexWorkSession {
     try withWrite { db, hlc, deviceId in
-      guard let original = try Self.workSessions(db, now: Date()).first(where: { $0.id == id })
+      guard let original = try Self.workSessions(db, now: wallClock()).first(where: { $0.id == id })
       else {
         throw LorvexCoreError.validation(field: "id", message: "Work session not found")
       }

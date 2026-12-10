@@ -2,7 +2,7 @@
 
 Status tags: `[SHIPPED]` = present and functional, `[PARTIAL]` = code present but incomplete or has known gaps, `[PLANNED]` = not yet built.
 
-MCP tool count: 126. Scoped calendar edit/delete tools are Apple-specific. Apple Swift is the only Apple ecosystem shipping line for macOS App Store, iOS, iPadOS, watchOS, CloudKit/iCloud, WidgetKit, and App Intents.
+MCP tool count: 127. Scoped calendar edit/delete tools are Apple-specific. Apple Swift is the only Apple ecosystem shipping line for macOS App Store, iOS, iPadOS, watchOS, CloudKit/iCloud, WidgetKit, and App Intents.
 
 ---
 
@@ -77,9 +77,9 @@ All tools are implemented in `LorvexMCPHost`. The host runs `SwiftLorvexCoreServ
 `create_task`, `update_task`, `cancel_task`, `defer_task`, `reopen_task`, `complete_task`, `start_task`, `pause_task`, `move_task_to_list`, `set_task_someday`, `archive_task`, `unarchive_task`, `append_to_task_body`, `set_task_ai_notes`, `set_list_ai_notes`
 
 ### Actual Work Time (Fork)
-`list_work_sessions`, `get_work_summary`, `update_work_session`, `delete_work_session`.
+`create_work_session`, `list_work_sessions`, `get_work_summary`, `update_work_session`, `delete_work_session`.
 Start/pause shares one transactional timer across UI and MCP. The Mac exposes
-interval details and correction, actual calendar blocks, and daily list shares.
+interval details, manual entry and correction, actual calendar blocks, and daily list shares.
 Work history is synchronized independently and retained by v2 native backups;
 pending interruption/overlap records remain visible and excluded from totals.
 

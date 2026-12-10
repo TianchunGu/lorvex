@@ -391,6 +391,21 @@
       "title"
     ]
   },
+  "create_work_session": {
+    "advertises_idempotency_key": true,
+    "properties": {
+      "allow_overlap": "boolean",
+      "ended_at": "string",
+      "idempotency_key": "string",
+      "started_at": "string",
+      "task_id": "string"
+    },
+    "required": [
+      "ended_at",
+      "started_at",
+      "task_id"
+    ]
+  },
   "defer_task": {
     "advertises_idempotency_key": true,
     "properties": {

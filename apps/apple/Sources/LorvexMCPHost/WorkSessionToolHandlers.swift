@@ -27,6 +27,15 @@ extension ToolRegistry {
       text: "Daily recorded work", value: try await coreBridge.workSummary(date: date))
   }
 
+  func createWorkSessionResult(arguments: [String: Value]) async throws -> CallTool.Result {
+    let task = try StrictScalarArguments.string(arguments["task_id"], field: "task_id", default: "")
+    let start = try StrictScalarArguments.string(arguments["started_at"], field: "started_at", default: "")
+    let end = try StrictScalarArguments.string(arguments["ended_at"], field: "ended_at", default: "")
+    let allowOverlap = try StrictScalarArguments.bool(arguments["allow_overlap"], field: "allow_overlap", default: false)
+    return successResult(text: "Recorded work interval", value: try await coreBridge.createWorkSession(
+      taskID: task, start: start, end: end, allowOverlap: allowOverlap))
+  }
+
   func updateWorkSessionResult(arguments: [String: Value]) async throws -> CallTool.Result {
     let id = try StrictScalarArguments.string(arguments["id"], field: "id", default: "")
     let start = try StrictScalarArguments.string(

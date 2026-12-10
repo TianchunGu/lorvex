@@ -111,6 +111,11 @@
         window.orderFrontRegardless()
         try? await Task.sleep(for: .seconds(3))
         emit("LORVEX_UI_PREVIEW_WINDOW=\(window.windowNumber)")
+        if CommandLine.arguments.contains("-uiPreviewPastWork") {
+          await capturePastWork(store: store, beside: window)
+          emit("LORVEX_UI_PREVIEW_TOUR_DONE")
+          return
+        }
         for selection in SidebarSelection.allCases {
           if selection == .reviews { store.mainReviewMode = .weekly }
           store.selection = selection
@@ -663,7 +668,7 @@
     /// A create or edit sheet in a borderless window sized to the sheet's own
     /// frame, so the tour photographs it without presenting a modal.
     @MainActor
-    private static func makeSheetWindow(_ sheet: AnyView, beside main: NSWindow) -> NSWindow {
+    static func makeSheetWindow(_ sheet: AnyView, beside main: NSWindow) -> NSWindow {
       let hostingView = NSHostingView(
         rootView: sheet
           .background(.windowBackground)
@@ -735,7 +740,7 @@
       emit("LORVEX_UI_PREVIEW_STOP_UNACKED=\(name)")
     }
 
-    private static func emit(_ line: String) {
+    static func emit(_ line: String) {
       print(line)
       fflush(stdout)
     }

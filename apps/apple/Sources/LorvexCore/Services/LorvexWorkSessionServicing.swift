@@ -1,6 +1,9 @@
 import Foundation
 
 public protocol LorvexWorkSessionServicing: Sendable {
+  func loadWorkSessionTaskChoices() async throws -> [WorkSessionTaskChoice]
+  func createWorkSession(taskID: String, startedAt: Date, endedAt: Date, allowOverlap: Bool)
+    async throws -> LorvexWorkSession
   func loadWorkSessions(taskID: String?) async throws -> [LorvexWorkSession]
   func loadWorkSessionSummary(date: String) async throws -> WorkSessionDaySummary
   func updateWorkSession(id: String, startedAt: Date, endedAt: Date) async throws
@@ -11,6 +14,22 @@ public protocol LorvexWorkSessionServicing: Sendable {
 }
 
 extension LorvexWorkSessionServicing {
+  public func loadWorkSessionTaskChoices() async throws -> [WorkSessionTaskChoice] {
+    throw LorvexCoreError.unsupportedOperation("loadWorkSessionTaskChoices")
+  }
+
+  public func createWorkSession(taskID: String, startedAt: Date, endedAt: Date) async throws
+    -> LorvexWorkSession
+  {
+    try await createWorkSession(taskID: taskID, startedAt: startedAt, endedAt: endedAt, allowOverlap: false)
+  }
+
+  public func createWorkSession(taskID: String, startedAt: Date, endedAt: Date, allowOverlap: Bool)
+    async throws -> LorvexWorkSession
+  {
+    throw LorvexCoreError.unsupportedOperation("createWorkSession")
+  }
+
   public func importWorkSessionBackup(_ history: WorkSessionBackup) async throws
     -> WorkSessionBackup
   {
