@@ -11,6 +11,8 @@ enum ReviewMode: String, CaseIterable, Hashable {
 struct ReviewsWorkspaceView: View {
   @Bindable var store: AppStore
   @Environment(WorkspaceToolbarContext.self) private var toolbarContext: WorkspaceToolbarContext?
+  let taskPresentation: ReviewTaskPresentation
+  @FocusState private var reviewFocused: Bool
   var windowQuery: String?
   @Binding var mode: ReviewMode
   @State private var dailyReviewEditorFocused = false
@@ -69,6 +71,24 @@ struct ReviewsWorkspaceView: View {
           .id(query)
       }
     }
+    .environment(taskPresentation)
+    .scrollDisabled(taskPresentation.selection != nil)
+    .disabled(taskPresentation.selection != nil)
+    .allowsHitTesting(taskPresentation.selection == nil)
+    .accessibilityHidden(taskPresentation.selection != nil)
+    .focusable()
+    .focusEffectDisabled()
+    .focused($reviewFocused)
+    .overlay {
+      if let selection = taskPresentation.selection {
+        ReviewTaskOverlay(selection: selection, presentation: taskPresentation)
+          .transition(.opacity)
+      }
+    }
+    .reduceMotionAnimation(LorvexDesign.Motion.fade, value: taskPresentation.selection?.id)
+    .onChange(of: taskPresentation.selection?.id) { previous, current in
+      if previous != nil, current == nil { reviewFocused = true }
+    }
     .background(WorkspaceToolbarOwner(layout: toolbarLayout, isPresented: query.isEmpty))
     .onAppear {
       if toolbarLayout.isRetired { toolbarLayout = WorkspaceToolbarLayout(workspace: .reviews) }
@@ -79,6 +99,7 @@ struct ReviewsWorkspaceView: View {
       if query.isEmpty {
         ReviewsWorkspaceToolbar(
           store: store,
+          taskPresentation: taskPresentation,
           state: ReviewsNavigationState(store: store, mode: mode),
           mode: Binding(get: { mode }, set: chooseMode),
           dayStepShortcutsEnabled: !dailyReviewEditorFocused,
@@ -112,18 +133,24 @@ struct ReviewsWorkspaceView: View {
     // The debounce above is cancelled when leaving the daily editor; flush the
     // pending draft on those exits so nothing is lost mid-edit.
     .onChange(of: mode) { _, newMode in
+      taskPresentation.close()
       if newMode != .daily {
         dailyReviewEditorFocused = false
         Task { await store.flushDailyReviewDraftIfNeeded() }
       }
     }
     .onChange(of: store.selectedReviewDate) {
+      taskPresentation.close()
       dailyReviewEditorFocused = false
       dayToLeave = nil
       if mode == .daily, !hasWeekOrigin { weekVisit = nil }
     }
-    .onChange(of: weekEnding) { weekVisit = nil }
+    .onChange(of: weekEnding) {
+      if mode == .weekly { taskPresentation.close() }
+      weekVisit = nil
+    }
     .onChange(of: query) {
+      taskPresentation.close()
       if query.isEmpty {
         toolbarLayout = WorkspaceToolbarLayout(workspace: .reviews)
         toolbarLayout.reviewMode = Binding(get: { mode }, set: chooseMode)
@@ -141,6 +168,7 @@ struct ReviewsWorkspaceView: View {
       }
     }
     .onDisappear {
+      taskPresentation.end()
       toolbarLayout.retire()
       dayToLeave = nil
       weekVisit = nil
@@ -156,6 +184,10 @@ struct ReviewsWorkspaceView: View {
   }
 
   private func chooseMode(_ destination: ReviewMode) {
+    taskPresentation.close { changeMode(to: destination) }
+  }
+
+  private func changeMode(to destination: ReviewMode) {
     guard destination != mode else { return }
     if destination == .weekly, !store.dailyReviewDraftMatchesLoaded {
       dayToLeave = store.selectedReviewDate

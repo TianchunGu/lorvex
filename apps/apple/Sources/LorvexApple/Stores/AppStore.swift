@@ -32,6 +32,7 @@ final class AppStore {
   // MARK: - Navigation (persisted; kept flat — tied to UserDefaults)
 
   /// The main window's Review picker is also a destination for dated links and Spotlight.
+  let mainReviewTask = ReviewTaskPresentation()
   var mainReviewMode: ReviewMode = .daily
 
   var selection: SidebarSelection = .today {

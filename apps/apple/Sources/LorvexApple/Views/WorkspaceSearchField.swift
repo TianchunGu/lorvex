@@ -9,7 +9,7 @@ extension View {
       if let prompt = store.workspaceSearchPrompt(for: selection) {
         Color.clear
           .frame(width: 0, height: 0)
-          .modifier(WorkspaceSearchField(store: store, prompt: prompt))
+          .modifier(WorkspaceSearchField(store: store, prompt: prompt, isReview: selection == .reviews))
       }
     }
   }
@@ -50,11 +50,13 @@ extension AppStore {
 private struct WorkspaceSearchField: ViewModifier {
   @Bindable var store: AppStore
   let prompt: String
+  let isReview: Bool
   @FocusState private var isFocused: Bool
 
   func body(content: Content) -> some View {
+    let query = isReview ? store.mainReviewTask.dismissingBeforeChange($store.searchText) : $store.searchText
     content
-      .searchable(text: $store.searchText, placement: .toolbar, prompt: Text(prompt))
+      .searchable(text: query, placement: .toolbar, prompt: Text(prompt))
       .searchFocused($isFocused)
       .onChange(of: store.isSearchFocusRequested, initial: true) { _, requested in
         guard requested else { return }

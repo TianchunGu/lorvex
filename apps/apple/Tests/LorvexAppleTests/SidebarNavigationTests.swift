@@ -128,11 +128,10 @@ func sidebarPinsMemoryAboveSettingsInTheFooter() throws {
   let source = try sidebarViewSource()
   // Memory is a footer row that shows its own selection while open, pinned
   // above Settings so a long run of lists never scrolls it away.
-  let memory = try #require(source.range(of: "store.navigateToWorkspace(.memory)")?.lowerBound)
-  let settings = try #require(source.range(of: "SettingsLink {")?.lowerBound)
+  let memory = try #require(source.range(of: #".accessibilityIdentifier("sidebar.memory")"#)?.lowerBound)
+  let settings = try #require(source.range(of: #".accessibilityIdentifier("sidebar.settings")"#)?.lowerBound)
   #expect(memory < settings)
   #expect(source.contains("SidebarFooterRow(isSelected: store.selection == .memory)"))
-  #expect(source.contains(#".accessibilityIdentifier("sidebar.memory")"#))
 }
 
 @Test

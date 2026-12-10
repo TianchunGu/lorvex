@@ -16,6 +16,7 @@ struct SidebarView: View {
     @State var editingList: LorvexList?
     @State var dropTargetedRow: SidebarRowSelection?
     @State var listPendingDeletion: LorvexList?
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) var openWindow
     @Environment(\.undoManager) var undoManager
 
@@ -80,7 +81,7 @@ struct SidebarView: View {
         Binding(
             get: { selectedRow },
             set: { newValue in
-                if let newValue { navigate(to: newValue) }
+                if let newValue { store.mainReviewTask.close { navigate(to: newValue) } }
             }
         )
     }
@@ -147,7 +148,7 @@ struct SidebarView: View {
     private var utilitiesFooter: some View {
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
             Button {
-                store.navigateToWorkspace(.memory)
+                store.mainReviewTask.close { store.navigateToWorkspace(.memory) }
             } label: {
                 SidebarFooterRow(isSelected: store.selection == .memory) {
                     Image(systemName: SidebarSelection.memory.systemImage)
@@ -160,13 +161,16 @@ struct SidebarView: View {
             .accessibilityAddTraits(store.selection == .memory ? .isSelected : [])
             .accessibilityIdentifier("sidebar.memory")
 
-            SettingsLink {
+            Button {
+                store.mainReviewTask.close { openSettings() }
+            } label: {
                 SidebarFooterRow {
                     Image(systemName: "gearshape")
                 } title: {
                     Text(LocalizedStringResource("sidebar.settings", defaultValue: "Settings", table: "Localizable", bundle: LorvexL10n.bundle))
                 }
             }
+            .buttonStyle(.plain)
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "sidebar.settings", defaultValue: "Settings", table: "Localizable", bundle: LorvexL10n.bundle))
             .accessibilityIdentifier("sidebar.settings")

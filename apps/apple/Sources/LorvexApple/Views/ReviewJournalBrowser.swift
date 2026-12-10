@@ -202,13 +202,14 @@ extension FocusedValues {
 
 struct DetachedReviewWorkspace: View {
   let store: AppStore
+  @State private var taskPresentation = ReviewTaskPresentation()
   @State private var query = ""
   @State private var mode: ReviewMode = .daily
   @FocusState private var searchFocused: Bool
 
   var body: some View {
-    ReviewsWorkspaceView(store: store, windowQuery: query, mode: $mode)
-      .searchable(text: $query, placement: .toolbar, prompt: Text(ReviewJournalBrowser.searchPrompt))
+    ReviewsWorkspaceView(store: store, taskPresentation: taskPresentation, windowQuery: query, mode: $mode)
+      .searchable(text: taskPresentation.dismissingBeforeChange($query), placement: .toolbar, prompt: Text(ReviewJournalBrowser.searchPrompt))
       .searchFocused($searchFocused)
       .focusedSceneValue(\.findInDetachedReview, { searchFocused = true })
   }
