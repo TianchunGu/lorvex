@@ -5,6 +5,46 @@
 再向 [boyugou/lorvex](https://github.com/boyugou/lorvex) 提交新的上游 PR。
 不要因 GitHub 将上游识别为默认目标而误投 PR。
 
+## 个人使用与验证范围
+
+本个人 fork 以 **macOS 日常使用**为唯一默认维护与验收目标。本节是平台范围的规则来源，
+优先于上游两份 `CLAUDE.md` 中的全平台验证与交付要求；两份手册保持原文，
+其架构、数据兼容性、隐私与公开安全规则继续适用。扩大到其他平台的维护、验证或发布，
+仅按用户当前明确指令执行。提交推送、合并、安装和发布仍分别遵循已有授权边界，
+不因完成 Mac 验证而自动发布 Mac 或其他端构建。
+
+| 变更范围 | 默认验证与处理 |
+| --- | --- |
+| Mac 应用、MCP、Mac 小组件及其实际依赖 | Mac 构建与相关测试；界面变化检查受影响 Mac 页面的无头截图及必要交互 |
+| Mac 使用的共享核心、数据存储、同步、数据库迁移 | 保留共享测试与数据兼容性门禁；核心包变更增加独立核心包测试 |
+| 纯 iOS／iPadOS／watchOS 等其他客户端 | 尽力保留完整上游实现；默认不构建、不测试、不截图、不安装运行时，也不承担专属兼容性修复 |
+| 其他客户端问题影响 Mac 构建、行为或数据安全 | 按 Mac 问题处理，解决后再合入；成本不合适时暂缓该批同步 |
+| 纯文档／Skill | 内容与链接核对、静态门禁；不为此启动应用或截图 |
+
+Swift 默认入口为 `apps/apple/script/verify_mac.sh`，核心变更加 `--core`，
+迭代时使用 `--filter <正则>`。该入口显式启用 `LORVEX_VERIFY_MAC_ONLY=1` 的 SwiftPM
+清单配置：从 Mac 应用、MCP 和 Mac 小组件的实际依赖图保留目标，
+保留核心服务测试，排除其他客户端及导入它们的混合测试文件。
+混合文件中的 Mac 用例也会随文件排除，不能将结果描述为完整全平台套件通过；
+需要的 Mac 回归应独立放在不依赖其他客户端的文件中。
+`--print-scope` 仅输出保留目标和测试排除清单，不构建或运行测试。
+普通构建与 `verify_swift.sh` 继续保留完整上游范围，不作为本 fork 的默认入口。
+
+现有 Swift Testing 含固定英文日期、复数与文案断言，Mac 入口默认仅给测试进程设置
+`en_US`／英文参数，不修改系统偏好；`--system-locale` 用于另行检查当前区域。
+截图按实际使用语言检查。报告必须区分完整 Mac 范围、定向过滤、排除项与已知失败，
+不得把缩小测试范围或切换区域描述为修复了产品问题。
+
+推送前仍运行 `apps/apple/script/verify_static_gates.sh`。公开安全、schema／迁移／同步载荷
+契约和影响 Mac 的门禁不得跳过。若失败已证实仅属于其他客户端，记录检查、原因和
+不影响 Mac 的依据，可按本节缩小验收范围；不能称整套静态门禁通过，也不顺带维修其他端。
+
+同步上游时先保留完整上游实现，明确且低成本的冲突直接解决。其他端专属构建或测试问题
+不单独阻塞 Mac 更新。若仍需大量其他端维护，或共享冲突无法保证 Mac 安全，
+放弃／暂缓本轮集成，保持个人 `main` 的稳定版本，记录目标提交与阻塞原因；
+`upstream-sync` 仍只镜像完整上游。不要一律选择个人版本解决冲突后宣称完整同步，
+那会让后续 Git 将未接收的上游变化视为已经集成。
+
 ## 分支职责
 
 | 分支 | 用途 | 更新规则 |
@@ -32,7 +72,7 @@ Apple 应用操作规范仍以 `CLAUDE.md`、`apps/apple/CLAUDE.md` 为准，保
    `codex/<功能名>` 分支及独立 worktree。
 2. **独立分支实现与验证（Codex）**：基于 Issue 或用户直接给出的明确实现指令，
    拉取并快进个人 `main`，创建 `codex/<功能名>` 分支与独立 worktree，按下节完成实现、
-   测试及适用门禁；UI 改动完成受影响平台的无头截图 QA。向 `TianchunGu/lorvex:main`
+   测试及适用门禁；平台范围按本文件的个人使用与验证规则，UI 默认完成受影响 Mac 页面的无头截图 QA。向 `TianchunGu/lorvex:main`
    创建关联 Issue 的 Draft PR（如有 Issue，正文写 `Closes #编号`），附验证证据与待人工验收项。
    不在日常 `main` 工作区直接开发，也不因形式要求为明确的直接指令另建 Issue。
 3. **Review 与合入**：检查方案、最终差异和验证证据，完成必要人工验收；获得用户确认后，
@@ -41,8 +81,8 @@ Apple 应用操作规范仍以 `CLAUDE.md`、`apps/apple/CLAUDE.md` 为准，保
 
 开始前先核对工作区；若其他 Agent 留有未提交改动，保留现场，不 reset、stash 或提交他人的文件，
 也不切走其分支。独立实现工作可从最新 `origin/main` 创建 worktree；日常 `main` 的快进等现场
-干净后再做，不用清理并发改动来满足“干净”的形式要求。验证按改动类型选取：Swift 改动运行
-`apps/apple/script/verify_swift.sh`（核心改动另加 `--core`）；推送前运行
+干净后再做，不用清理并发改动来满足“干净”的形式要求。验证按本文件的平台范围和改动类型选取：Swift 改动运行
+`apps/apple/script/verify_mac.sh`（核心改动另加 `--core`）；推送前运行
 `apps/apple/script/verify_static_gates.sh`；纯文档改动核对内容与静态门禁，不启动应用或截图流程。
 
 ## 个人修改
@@ -50,7 +90,7 @@ Apple 应用操作规范仍以 `CLAUDE.md`、`apps/apple/CLAUDE.md` 为准，保
 1. 拉取 `origin`，让本地 `main` 快进至 `origin/main`。
 2. 从最新个人 `main` 创建 `codex/<功能名>` 分支及独立工作区。
 3. 完成修改、自审及适用检查。Swift 修改执行
-   `apps/apple/script/verify_swift.sh`，核心修改另加 `--core`；推送前执行
+   `apps/apple/script/verify_mac.sh`，核心修改另加 `--core`；推送前执行
    `apps/apple/script/verify_static_gates.sh`。提交只包含本任务内容，使用中文语义提交
    和 GitHub noreply 提交身份，遵循仓库的公开安全要求。
 4. 将功能分支推送到 `origin`，显式指定目标仓库与基分支创建 Draft PR：
@@ -156,5 +196,6 @@ git merge --no-ff upstream-sync
 向上游贡献是独立决定，不随 fork 内部合并自动发生。获得明确指示后，
 从最新 `upstream-sync` 创建只包含目标功能的贡献分支，排除 fork 专属的
 `docs/development/FORK_WORKFLOW.md`、根目录 `AGENTS.md` 与整个 `.agents/` 目录，
-以及其他个人修改，验证后再向 `boyugou/lorvex:main` 创建 Draft PR。
+以及个人 Mac 验证脚本、配套测试、`Package.swift` 中的可选 Mac 验证配置等其他个人修改，
+按上游贡献的明确范围验证后再向 `boyugou/lorvex:main` 创建 Draft PR。
 现有上游 PR #16 继续保留原有关系。

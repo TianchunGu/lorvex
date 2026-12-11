@@ -1,6 +1,5 @@
 import Foundation
 import LorvexCore
-import LorvexMobile
 import Testing
 
 extension StubCoreService {
