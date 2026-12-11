@@ -2,6 +2,7 @@ import LorvexCore
 import SwiftUI
 
 struct TaskWorkSessionSection: View {
+  @Environment(\.undoManager) private var undoManager
   @Bindable var store: AppStore
   let task: LorvexTask
   @State private var adding = false
@@ -72,10 +73,10 @@ struct TaskWorkSessionSection: View {
     }
     .task(id: "\(task.id):\(store.taskDataGeneration)") { await load() }
     .sheet(isPresented: $adding) {
-      WorkSessionCreateSheet(store: store, task: task) { Task { await load() } }
+      WorkSessionCreateSheet(store: store, task: task, undoManager: undoManager) { Task { await load() } }
     }
     .sheet(item: $editing) { session in
-      WorkSessionEditSheet(store: store, session: session) { Task { await load() } }
+      WorkSessionEditSheet(store: store, session: session, undoManager: undoManager) { Task { await load() } }
     }
   }
 

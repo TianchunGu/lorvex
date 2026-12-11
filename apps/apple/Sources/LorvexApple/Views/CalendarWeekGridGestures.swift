@@ -1,3 +1,4 @@
+import AppKit
 import LorvexCore
 import SwiftUI
 
@@ -11,11 +12,23 @@ extension CalendarWeekGridView {
     DragGesture(minimumDistance: Self.dragMinimumDistance)
       .onChanged { value in
         guard magnificationAnchor == nil else { return }
-        createDraft = CreateDraft(dayIndex: dayIndex,
-          startY: value.startLocation.y, currentY: value.location.y)
+        if workCreateDraft != nil || (createDraft == nil && NSEvent.modifierFlags.contains(.option)
+          && workDay(day.date) < Date()) {
+          workCreateDraft = CreateDraft(dayIndex: dayIndex,
+            startY: value.startLocation.y, currentY: value.location.y)
+        } else {
+          createDraft = CreateDraft(dayIndex: dayIndex,
+            startY: value.startLocation.y, currentY: value.location.y)
+        }
       }
       .onEnded { value in
-        defer { createDraft = nil }
+        defer { createDraft = nil; workCreateDraft = nil }
+        if let draft = workCreateDraft, magnificationAnchor == nil {
+          if let interval = workSelection(draft, day: day.date) {
+            showWorkCreate(CalendarWorkSessionDraft(interval: interval))
+          }
+          return
+        }
         guard createDraft != nil, magnificationAnchor == nil else { return }
         let range = timelineScale.creation(from: value.startLocation.y, to: value.location.y)
         createAt(day.date, range.lowerBound, range.count)

@@ -53,7 +53,7 @@ struct CalendarWeekGridView: View {
   var hourHeight: CGFloat { timelineScale.hourHeight }
   var snapMinutes: Int { timelineScale.snapMinutes }
   var hasActiveDrag: Bool {
-    createDraft != nil || rescheduleDraft != nil || timeDropTarget != nil || dropTargetedDay != nil
+    workDragActive || workCreateDraft != nil || actualDropTarget != nil || createDraft != nil || rescheduleDraft != nil || timeDropTarget != nil || dropTargetedDay != nil
   }
   /// The one width the header, the all-day strip and the hour gutter keep for
   /// their leading column, so every day column starts at the same place in all
@@ -78,8 +78,13 @@ struct CalendarWeekGridView: View {
   /// grid will actually draw it at (which would desync the end-edge handle).
   static let minimumBlockMinutes = CalendarGridModel.minBlockMinutes
 
-  @State private var workSessions: [LorvexWorkSession] = []
+  @State var workSessions: [LorvexWorkSession] = []
 
+  @State var workDragActive = false
+  @State var workCreateDraft: CreateDraft?
+  @State var workCreateSheet: CalendarWorkSessionDraft?
+  @State var pendingWorkCreates: [CalendarWorkSessionDraft] = []
+  @State var actualDropTarget: TimeDropTarget?
   @State var rescheduleDraft: RescheduleDraft? = nil
   @State var createDraft: CreateDraft? = nil
   /// Where a task dragged over the time grid would start if it were dropped
@@ -190,6 +195,7 @@ struct CalendarWeekGridView: View {
         Divider()
       }
       timelineZoomMenu
+      if visibleDayCount == 1, let day = columns.first, showsWorkLane(day) { workLaneLegend }
       CalendarTimelineScrollView(controller: timelineScroll, tracker: timeAxis,
         scale: timelineScale, anchorHour: anchorHour, signature: scrollSignature) {
         HStack(alignment: .top, spacing: 0) {
@@ -219,6 +225,9 @@ struct CalendarWeekGridView: View {
         // translucent draft rectangle on the new week. Clear both drafts.
         endTimelineMagnification()
         createDraft = nil
+        workCreateDraft = nil
+        workDragActive = false
+        actualDropTarget = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
         timeDropTarget = nil
@@ -226,6 +235,9 @@ struct CalendarWeekGridView: View {
       .onDisappear {
         endTimelineMagnification()
         createDraft = nil
+        workCreateDraft = nil
+        workDragActive = false
+        actualDropTarget = nil
         rescheduleDraft = nil
         dropTargetedDay = nil
         timeDropTarget = nil
@@ -243,6 +255,12 @@ struct CalendarWeekGridView: View {
         }
       }
     }
+    .sheet(item: $workCreateSheet, onDismiss: {
+      if !pendingWorkCreates.isEmpty { workCreateSheet = pendingWorkCreates.removeFirst() }
+    }) { draft in
+      WorkSessionCreateSheet(store: store, day: draft.day, selectedTaskID: draft.taskID,
+        initialInterval: draft.interval, undoManager: undoManager) {}
+    }
     .task(id: store.taskDataGeneration) {
       do {
         let loaded = try await store.core.loadWorkSessions(taskID: nil)
@@ -257,7 +275,7 @@ struct CalendarWeekGridView: View {
 
   private func isEmptyWeek(_ columns: [CalendarGridDay]) -> Bool {
     columns.allSatisfy { day in
-      day.isEmpty && WorkSessionCalendarLayout.blocks(on: day.date, calendar: calendar,
+      day.isEmpty && WorkSessionCalendarLayout.blocks(on: workDay(day.date), calendar: workCalendar,
         sessions: workSessions, now: Date()).isEmpty
     }
   }
@@ -268,8 +286,7 @@ struct CalendarWeekGridView: View {
     _ day: CalendarGridDay, dayIndex: Int, totalDays: Int
   ) -> some View {
     GeometryReader { geo in
-      let hasWork = !WorkSessionCalendarLayout.blocks(on: day.date, calendar: calendar,
-        sessions: workSessions, now: Date()).isEmpty
+      let hasWork = showsWorkLane(day)
       let width = hasWork ? geo.size.width * 0.58 : geo.size.width
       ZStack(alignment: .topLeading) {
         // A task dragged over this column tints it, and the indicator below
@@ -308,6 +325,21 @@ struct CalendarWeekGridView: View {
             createAt(day.date, start, 60)
           }
           .gesture(createGesture(for: day, dayIndex: dayIndex))
+          .contextMenu {
+            if workDay(day.date) < Date() {
+              Button(WorkSessionCopy.add) {
+                showWorkCreate(CalendarWorkSessionDraft(interval: nil,
+                  day: WorkSessionIntervalMath.dayKey(workDay(day.date), timeZone: store.logicalTimeZone)))
+              }
+            }
+          }
+        if let draft = workCreateDraft, draft.dayIndex == dayIndex,
+          let interval = workSelection(draft, day: day.date) {
+          CalendarWorkSessionPreview(interval: interval, timeZone: store.logicalTimeZone)
+            .frame(height: max(18, CGFloat(interval.duration) / 3600 * hourHeight))
+            .offset(y: CGFloat(productMinute(interval.start)) / 60 * hourHeight)
+            .allowsHitTesting(false)
+        }
 
         // Drag-to-create preview block (only visible while dragging in this
         // column). Non-hit-testable so it never blocks gestures. Shows the
@@ -354,7 +386,17 @@ struct CalendarWeekGridView: View {
 
         if hasWork {
           CalendarWorkSessionLayer(store: store, day: day.date, calendar: calendar,
-            sessions: workSessions, hourHeight: hourHeight)
+            sessions: workSessions, hourHeight: hourHeight, snapMinutes: snapMinutes,
+            gesturesBlocked: magnificationAnchor != nil, isDragging: $workDragActive,
+            dropPreview: actualDropTarget?.dayIndex == dayIndex
+              ? actualDropRange(day: day.date, minute: actualDropTarget?.startMinute ?? 0) : nil,
+            create: { showWorkCreate(CalendarWorkSessionDraft(interval: $0,
+              day: WorkSessionIntervalMath.dayKey(workDay(day.date), timeZone: store.logicalTimeZone))) },
+            committed: { updated in
+              if let index = workSessions.firstIndex(where: { $0.id == updated.id }) {
+                workSessions[index] = updated
+              }
+            })
             .frame(width: geo.size.width - width)
             .offset(x: width)
             .zIndex(2)
@@ -362,6 +404,7 @@ struct CalendarWeekGridView: View {
 
         if let target = timeDropTarget, target.dayIndex == dayIndex {
           Self.timeDropPreview(target, hourHeight: hourHeight)
+            .frame(width: width, alignment: .leading)
         }
 
         overflowBadge(for: day)
@@ -400,6 +443,15 @@ struct CalendarWeekGridView: View {
               await store.planTasks(
                 ids: taskIDs, on: day.date, time: .start(startMinute), undoManager: undoManager)
             }
+          },
+          workLaneStart: hasWork ? width : nil,
+          acceptsActual: { minute in actualDropRange(day: day.date, minute: minute) != nil },
+          actualHover: { minute in
+            if minute == nil, actualDropTarget?.dayIndex != dayIndex { return }
+            actualDropTarget = minute.map { TimeDropTarget(dayIndex: dayIndex, startMinute: $0) }
+          },
+          actualDrop: { minute, ids in
+            Task { await dropRecordedWork(ids: ids, day: day.date, minute: minute) }
           }))
     }
     .frame(maxWidth: .infinity)

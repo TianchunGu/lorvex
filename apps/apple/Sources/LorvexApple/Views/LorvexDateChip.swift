@@ -27,6 +27,7 @@ struct LorvexDateChip: View {
   var includesTime = false
   /// Earliest selectable instant (reminders refuse the past).
   var minDate: Date? = nil
+  var maxDate: Date? = nil
   /// A journal offers past periods relative to its logical today.
   var history: ReviewDateHistory? = nil
   /// What the date is ("Start date"), when the chip sits beside another chip
@@ -86,6 +87,7 @@ struct LorvexDateChip: View {
         date: date,
         includesTime: includesTime,
         minDate: minDate,
+        maxDate: maxDate,
         history: history,
         onClear: onClear.map { clear in
           {
@@ -152,6 +154,7 @@ private struct LorvexDateChipPopover: View {
   let date: Date?
   let includesTime: Bool
   let minDate: Date?
+  let maxDate: Date?
   let history: ReviewDateHistory?
   let onClear: (() -> Void)?
   let onSet: (Date) -> Void
@@ -182,9 +185,11 @@ private struct LorvexDateChipPopover: View {
       LorvexMiniMonth(
         selectedDay: date ?? defaultSelection,
         minDate: minDate,
+        maxDate: maxDate,
         history: history
       ) { day in
-        onSet(combine(day: day))
+        let value = combine(day: day)
+        if maxDate.map({ calendar.startOfDay(for: value) > calendar.startOfDay(for: $0) }) != true { onSet(value) }
       }
 
       if includesTime {
@@ -230,6 +235,8 @@ private struct LorvexDateChipPopover: View {
     }
   }
 
+  private var calendar: Calendar { LorvexDateFormatters.gregorianCalendar(timeZone: timeZone) }
+
   private var defaultSelection: Date {
     if let minDate, minDate > Date() { return minDate }
     return Date()
@@ -253,10 +260,15 @@ private struct LorvexDateChipPopover: View {
       let calendar = LorvexDateFormatters.gregorianCalendar(timeZone: timeZone)
       let day = calendar.date(
         byAdding: .day, value: dayOffset, to: calendar.startOfDay(for: Date())) ?? Date()
-      onSet(combine(day: day))
+      let value = combine(day: day)
+        if maxDate.map({ calendar.startOfDay(for: value) > calendar.startOfDay(for: $0) }) != true { onSet(value) }
     }
     .buttonStyle(.bordered)
     .controlSize(.small)
+    .disabled(maxDate.map {
+      let day = calendar.date(byAdding: .day, value: dayOffset, to: calendar.startOfDay(for: Date())) ?? Date()
+      return calendar.startOfDay(for: day) > calendar.startOfDay(for: $0)
+    } ?? false)
   }
 }
 
@@ -272,6 +284,7 @@ private struct LorvexMiniMonth: View {
 
   let selectedDay: Date
   let minDate: Date?
+  let maxDate: Date?
   let history: ReviewDateHistory?
   private var historyThrough: Date? { history?.through }
   private let rangeStart: Date?
@@ -287,9 +300,10 @@ private struct LorvexMiniMonth: View {
     let savedDayWithContent: String?
   }
 
-  init(selectedDay: Date, minDate: Date?, history: ReviewDateHistory?, onPick: @escaping (Date) -> Void) {
+  init(selectedDay: Date, minDate: Date?, maxDate: Date?, history: ReviewDateHistory?, onPick: @escaping (Date) -> Void) {
     self.selectedDay = selectedDay
     self.minDate = minDate
+    self.maxDate = maxDate
     self.history = history
     rangeStart = history?.weekStart(endingOn: selectedDay)
     self.onPick = onPick
@@ -380,7 +394,7 @@ private struct LorvexMiniMonth: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .disabled(delta == 1 && historyThrough.map {
+    .disabled(delta == 1 && (maxDate ?? historyThrough).map {
       calendar.compare(visibleMonth, to: $0, toGranularity: .month) != .orderedAscending
     } == true)
     .help(label)
@@ -423,7 +437,7 @@ private struct LorvexMiniMonth: View {
     let hasEntry = recordedDays.contains(day)
     let isToday = calendar.isDate(day, inSameDayAs: historyThrough ?? Date())
     let disabled = minDate.map { calendar.compare(day, to: $0, toGranularity: .day) == .orderedAscending } == true
-      || historyThrough.map { calendar.compare(day, to: $0, toGranularity: .day) == .orderedDescending } == true
+      || (maxDate ?? historyThrough).map { calendar.compare(day, to: $0, toGranularity: .day) == .orderedDescending } == true
     Button {
       onPick(calendar.startOfDay(for: day))
     } label: {

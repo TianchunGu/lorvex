@@ -25,6 +25,7 @@ struct LorvexTimeChip: View {
   /// ``date``; a bound on an earlier or later day clips to that day's edge.
   /// nil allows every time.
   var allowedRange: ClosedRange<Date>?
+  var minuteAdjustment = false
   let onSet: (Date) -> Void
 
   @State private var isPresented = false
@@ -57,7 +58,7 @@ struct LorvexTimeChip: View {
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier(accessibilityIdentifier)
     .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-      LorvexTimeChipPopover(date: date, allowedRange: allowedRange, onSet: onSet)
+      LorvexTimeChipPopover(date: date, allowedRange: allowedRange, minuteAdjustment: minuteAdjustment, onSet: onSet)
         .environment(\.timeZone, timeZone)
     }
   }
@@ -68,6 +69,7 @@ struct LorvexTimeChipPopover: View {
 
   let date: Date
   var allowedRange: ClosedRange<Date>?
+  var minuteAdjustment = false
   let onSet: (Date) -> Void
 
   private static let cellSize: CGFloat = 34
@@ -117,10 +119,25 @@ struct LorvexTimeChipPopover: View {
       Divider()
 
       minuteGrid
+      if minuteAdjustment {
+        HStack {
+          minuteButton(-1, title: WorkSessionEditorCopy.minusMinute)
+          Spacer()
+          minuteButton(1, title: WorkSessionEditorCopy.plusMinute)
+        }
+      }
     }
     .padding(LorvexDesign.Spacing.m)
     .frame(width: 280)
     .accessibilityIdentifier("lorvex.timeChip.popover")
+  }
+
+  private func minuteButton(_ delta: Int, title: String) -> some View {
+    let value = date.addingTimeInterval(Double(delta) * 60)
+    return Button(title) { onSet(value) }
+      .buttonStyle(.bordered).controlSize(.small)
+      .disabled(allowedRange.map { !$0.contains(value) } ?? false)
+      .accessibilityIdentifier(delta < 0 ? "lorvex.timeChip.minusMinute" : "lorvex.timeChip.plusMinute")
   }
 
   // MARK: Hours

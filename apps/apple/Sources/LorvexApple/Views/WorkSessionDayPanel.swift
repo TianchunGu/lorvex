@@ -2,6 +2,7 @@ import LorvexCore
 import SwiftUI
 
 struct WorkSessionDayPanel: View {
+  @Environment(\.undoManager) private var undoManager
   @Bindable var store: AppStore
   let date: String
   @State private var summary: WorkSessionDaySummary?
@@ -76,10 +77,10 @@ struct WorkSessionDayPanel: View {
       }
     }
     .sheet(isPresented: $adding) {
-      WorkSessionCreateSheet(store: store, day: date) { Task { await load() } }
+      WorkSessionCreateSheet(store: store, day: date, undoManager: undoManager) { Task { await load() } }
     }
     .sheet(item: $editing) { session in
-      WorkSessionEditSheet(store: store, session: session) { Task { await load() } }
+      WorkSessionEditSheet(store: store, session: session, undoManager: undoManager) { Task { await load() } }
     }
   }
 

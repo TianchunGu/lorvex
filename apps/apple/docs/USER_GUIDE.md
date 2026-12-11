@@ -3944,9 +3944,31 @@ views show actual blocks beside planned blocks, including work on unscheduled
 tasks. Calendar dates and daily totals use Lorvex's configured time zone.
 
 On Mac, choose **Log past work** in task details or Daily Review to add a finished interval.
-A past review opens at 09:00 on that day. Search includes completed, cancelled and archived tasks.
-If times overlap, check the listed intervals before choosing **Save for review**. Both intervals
-stay out of totals until their overlap is resolved.
+Search includes completed, cancelled and archived tasks. New entries prefer a free interval
+before now; a past day starts after its last interval, or at the configured workday start
+(09:00 by default). Drag the horizontal track to select or move an interval, or drag either
+handle to resize. Other recorded work appears behind the selection; overlap segments turn
+orange. The track scrolls horizontally and follows a drag near its edges. It snaps to five
+minutes and nearby interval boundaries; hold Option for minute precision. The time chips
+also offer one-minute adjustments, disabling changes below one minute or beyond now.
+Clock edits stay on the displayed date; use the track or explicit end date to cross midnight.
+Duration presets keep the end fixed when it is near now
+or an extension would reach the future. Dates use the product time zone, with a separate
+end date when an interval crosses midnight.
+
+Today and Calendar day view keep an Actual lane beside Planned for today and past days.
+Drag empty space in Actual to prefill **Log past work**, then search for a task and press
+Return to save. Drag a finished block to move it, or its top/bottom edge to resize it.
+Running blocks open the correction sheet without drag adjustment. In Calendar week view,
+only days with recorded work split into two lanes; on an unsplit past day, Option-drag
+empty space or choose **Log past work** from its context menu.
+
+Drop a task into Actual to record its estimated duration (30 minutes without an estimate),
+ending no later than now. A free interval saves immediately; a conflicting interval opens
+the sheet for adjustment or explicit confirmation. Dropping into Planned retains the
+planning action. Command-Z undoes a created or adjusted finished interval; Shift-Command-Z
+redoes it. If times overlap, check the listed intervals before choosing **Save for review**.
+Both intervals stay out of totals until their overlap is resolved.
 
 Daily Review groups recorded time by the list captured when work was recorded, with
 a total and each list's share. Unfinished tasks count too. Midnight intervals
