@@ -43,4 +43,7 @@ Swift 改动运行 `apps/apple/script/verify_swift.sh`，核心改动另加 `--c
 推送前运行 `apps/apple/script/verify_static_gates.sh`；UI 改动完成受影响平台的无头截图 QA。
 纯文档改动执行静态门禁与内容核对，不启动应用或无关的构建／截图流程。
 
+任务收尾与工作区闲置时，遵守 fork 流程中的
+[构建产物与增量缓存管理](docs/development/FORK_WORKFLOW.md#构建产物与增量缓存管理)。
+
 本入口和 `.agents/` 为个人 fork 专属，后续向上游贡献时一并排除，详见 fork 流程。
