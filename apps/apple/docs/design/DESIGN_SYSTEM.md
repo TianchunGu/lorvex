@@ -511,13 +511,24 @@ that hides two items behind an extra hover.
   tracking separator after the window-owned search item, leaving the inspector's
   toolbar empty. The separator follows live divider resizing, including wider
   inspectors; never reserve a fixed inspector width. Calendar and Review mode
-  controls belong to the stable window toolbar (`WorkspaceModeToolbar`), using
-  the live workspace's own bindings and geometry. They retain the native centered
-  group and apply a measured, pixel-aligned
-  correction to its hosted content, reserving room so clicks and focus follow
-  the corrected control. Search expansion
-  reserves the mode control and adjacent actions first. Date navigation shares
-  the remaining leading budget; Review's date chip becomes a calendar button
+  controls and Calendar's trailing actions belong to the stable window toolbar
+  (`WorkspaceModeToolbar`), using the live workspace's own bindings and geometry.
+  A selected workspace claims its principal slot before its asynchronous content
+  owner publishes bindings, keeping late registration out of toolbar ordering. They retain the native centered
+  group. Calendar separates navigation from its trailing rail/create/search
+  group with a flexible toolbar spacer. Mode controls use measured, pixel-aligned
+  leading/trailing layout insets inside the native item, never a drawing offset.
+  Their centers are clamped to the gap between navigation and trailing controls,
+  with the standard small spacing on both sides; nonnegative insets keep clicks,
+  focus, accessibility and anchors inside the real item even during reflow.
+  Width budgets reserve the whole native mode item, including its symmetric
+  interaction insets. With the sidebar hidden this can truncate navigation early
+  despite visible gaps; reclaiming that space requires a separate native-item
+  layout change, rather than budgeting only the visible control. Neighbor
+  classification currently assumes left-to-right ordering. An invalid safe gap
+  resets the correction to zero; exact right-to-left centering remains unverified.
+  Search expansion reserves the mode control and adjacent actions first. Date
+  navigation shares the remaining leading budget; Review's date chip becomes a calendar button
   before its native label allocation would collide, retaining the date in help
   and accessibility. A current-period jump similarly uses an icon when its name
   cannot fit. The native

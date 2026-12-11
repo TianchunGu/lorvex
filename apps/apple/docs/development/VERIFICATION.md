@@ -250,9 +250,16 @@ The toolbar geometry check hosts the production `ContentView` in an isolated
 `LORVEX_TEST_WORKSPACE_TOOLBAR=1 script/verify_swift.sh --filter WorkspaceToolbarGeometryTests`.
 Run it separately from other AppKit interaction suites. It covers the inspector
 at 300/520 pt, a 1320 pt window, a hidden sidebar, a non-current calendar period,
-and collapsed/focused search; it also clicks the visually corrected mode control
-after hiding the sidebar. It rejects boundary crossings and overlapping controls
-and requires mode centering within half a point. It uses sample data
+and collapsed/focused search (including Find's bounded editing width and exit),
+repeated task selection/inspector transitions,
+calendar plan-rail changes, and entry from other workspaces with either sidebar
+state. It clicks the mode control at its actual layout position. It rejects both
+left and right boundary crossings, checks every visible workspace item for
+pairwise overlap, verifies navigation/mode/trailing-action/search order, and
+limits the trailing inset to 24 pt. Native adjacent action hit rectangles may
+touch, but cannot intersect. Mode centering must be within half a point whenever
+the geometric center fits between its neighbors; narrow layouts must stay in
+the safe gap. It uses sample data
 and never opens the managed store. Real IME composition and the smoothness of
 live divider dragging still need hands-on verification.
 

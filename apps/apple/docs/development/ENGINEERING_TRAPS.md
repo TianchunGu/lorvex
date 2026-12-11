@@ -247,13 +247,22 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   store when it changes, such as where Today places its schedule, is
   overwritten by the other window; write it again when the window becomes key
   (`TodayView`).
-- **Keep the main window's search and principal toolbar owners outside the
+- **Keep the main window's search, principal and identified action owners outside the
   changing workspace branches.** AppKit can keep outgoing toolbar items alive
   during navigation. Updating geometry shared with a retiring workspace can
   register its native identifier twice. `WorkspaceModeToolbar` owns the mode
-  items once at the window root, while `WorkspaceToolbarOwner` publishes live
+  items and Calendar's rail/create actions once at the window root, while
+  `WorkspaceToolbarOwner` publishes live
   workspace bindings and retires old geometry models. Toolbar bookkeeping is
   coalesced on the main queue; never force a nested window layout from it.
+  After inserting or rebinding the inspector separator, measure on a later
+  queue turn. The item viewer is not the moving container: observe the whole
+  toolbar ancestry up to (excluding) the window frame. A platter several levels
+  above the host can move without laying out the host. Center mode controls
+  through bounded, nonnegative layout insets, not `.offset`; clamp against the
+  actual neighboring frames and the item's own interaction bounds. Search focus
+  can change without moving a toolbar view: gate window-update notifications on
+  an editing-state change so idle updates do not enqueue toolbar work.
 - **An `NSViewRepresentable` that needs its window must wait for
   `viewDidMoveToWindow`.** SwiftUI can build the view before the window holds
   it, so `view.window` read once after `makeNSView` is sometimes nil, and

@@ -9,6 +9,8 @@ import SwiftUI
 final class WorkspaceToolbarLayout {
   let workspace: SidebarSelection
   var calendarMode: Binding<CalendarPresentationMode>?
+  var calendarPlanRail: Binding<Bool>?
+  var calendarCreateEvent: (@MainActor () -> Void)?
   var reviewMode: Binding<ReviewMode>?
   @ObservationIgnored var isRetired = false
   var centerOffset: CGFloat = 0
@@ -23,6 +25,8 @@ final class WorkspaceToolbarLayout {
     isRetired = true
     ownerWindow = nil
     calendarMode = nil
+    calendarPlanRail = nil
+    calendarCreateEvent = nil
     reviewMode = nil
     contentDidLayout = nil
   }

@@ -41,6 +41,7 @@ struct CalendarWorkspaceToolbar: ToolbarContent {
   let createEvent: () -> Void
   var toolbarLayout: WorkspaceToolbarLayout? = nil
   var showsModePicker = true
+  var showsActions = true
 
   var body: some ToolbarContent {
     ToolbarItemGroup(placement: .navigation) {
@@ -89,23 +90,8 @@ struct CalendarWorkspaceToolbar: ToolbarContent {
       }
     }
 
-    ToolbarItem(id: "calendar.planRail.toggle", placement: .primaryAction) {
-      Toggle(isOn: $showsPlanRail) {
-        Label(CalendarPlanRailCopy.title, systemImage: "sidebar.trailing")
-      }
-      .toggleStyle(.button)
-      .help(CalendarViewCommands.planRailTitle(isShown: showsPlanRail))
-      .accessibilityIdentifier("calendar.planRail.toggle")
-    }
-
-    ToolbarItem(id: "calendar.create", placement: .primaryAction) {
-      Button(action: createEvent) {
-        Label(
-          String(localized: "calendar.create_event", defaultValue: "Create Event", table: "Localizable", bundle: LorvexL10n.bundle),
-          systemImage: "plus")
-      }
-      .help(String(localized: "calendar.create_event", defaultValue: "Create Event", table: "Localizable", bundle: LorvexL10n.bundle))
-      .accessibilityIdentifier("calendar.create")
+    if showsActions {
+      CalendarWorkspaceActions(showsPlanRail: $showsPlanRail, createEvent: createEvent)
     }
   }
 
@@ -141,6 +127,37 @@ struct CalendarWorkspaceToolbar: ToolbarContent {
     }
   }
 
+}
+
+/// The main window owns this group; detached calendars own their own copy.
+struct CalendarWorkspaceActions: ToolbarContent {
+  @Binding var showsPlanRail: Bool
+  let createEvent: () -> Void
+
+  var body: some ToolbarContent {
+    if #available(macOS 26, *) {
+      ToolbarSpacer(.flexible, placement: .primaryAction)
+    }
+
+    ToolbarItem(id: "calendar.planRail.toggle", placement: .primaryAction) {
+      Toggle(isOn: $showsPlanRail) {
+        Label(CalendarPlanRailCopy.title, systemImage: "sidebar.trailing")
+      }
+      .toggleStyle(.button)
+      .help(CalendarViewCommands.planRailTitle(isShown: showsPlanRail))
+      .accessibilityIdentifier("calendar.planRail.toggle")
+    }
+
+    ToolbarItem(id: "calendar.create", placement: .primaryAction) {
+      Button(action: createEvent) {
+        Label(
+          String(localized: "calendar.create_event", defaultValue: "Create Event", table: "Localizable", bundle: LorvexL10n.bundle),
+          systemImage: "plus")
+      }
+      .help(String(localized: "calendar.create_event", defaultValue: "Create Event", table: "Localizable", bundle: LorvexL10n.bundle))
+      .accessibilityIdentifier("calendar.create")
+    }
+  }
 }
 
 /// Day/Week/Month view-mode toggle.
