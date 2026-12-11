@@ -30,7 +30,8 @@ struct DailyReviewFormBindingTests {
     let store = AppStore(core: try makeInMemoryCore(), defaults: defaults)
     await store.refresh()
     let formsDay = store.selectedReviewDate
-    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: formsDay))
+    let host = NSHostingView(rootView: DailyReviewForm(store: store, date: formsDay)
+      .environment(store.mainReviewTask))
     let window = NSWindow(
       contentRect: NSRect(x: -20000, y: -20000, width: 1000, height: 780),
       styleMask: [.borderless], backing: .buffered, defer: false)
