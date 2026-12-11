@@ -38,6 +38,7 @@ Behavioral contracts and product philosophy for the Apple app.
 
 ## Implementation plans
 
+- [Mac UI issue comparisons: upstream #76 and #77](images/upstream-ui-issues-20261211/README.md) — sample-data before/after screenshots and capture provenance.
 - [Mac 时间轴缩放与精确选时](plans/2026-12-10-calendar-timeline-zoom.md) — 今天及日历日／周视图的交互、验证与人工验收。
 
 ## Shared artifacts

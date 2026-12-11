@@ -1,0 +1,98 @@
+[
+  {
+    "file": "issue76-selected-card-before-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "03b7c9632777a7bc80096a8660e57392fdbccafb9736c1cbf6073a614601be67"
+  },
+  {
+    "file": "issue76-selected-card-after-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "ea2108367c042824a0f6b342a21ba48f22502c300d35339ef0d86d809cce0b2c"
+  },
+  {
+    "file": "issue76-selected-card-before-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "149859530ee51849672946c5b36b423ff13f3d916caaa5dffc4cbec9d84a1153"
+  },
+  {
+    "file": "issue76-selected-card-after-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "966c9cb8b5aa748ff38859193c3236b02e8291b714d3a96d6fcdeb829b3540dd"
+  },
+  {
+    "file": "issue77-inspector-closed-before-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "a537d50839939eec608c4a8e7c6ae3b9e4f36dac5b46716f1c764fbb2f282f2f"
+  },
+  {
+    "file": "issue77-inspector-closed-after-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "e61814d7e1c064a4e0c418055a3f823e7a9ff5abf4366f3e3558716442fde9d4"
+  },
+  {
+    "file": "issue77-inspector-closed-before-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "48e1b8db546ead4a94170b1b42260c3b2a93f81b8387443c40a0819d8f96a2b4"
+  },
+  {
+    "file": "issue77-inspector-closed-after-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "13fed11b9b3531e2cb8c81c8831a8b4b5654ebaae4f0291eecfee42bfd90d4ba"
+  },
+  {
+    "file": "issue77-inspector-open-before-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "1b4c3d7c2a58618b2c57d3265f6a12bf207b769239a41ef0dbc16deedb4efd1f"
+  },
+  {
+    "file": "issue77-inspector-open-after-light.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "ff4483e32ff6991e99cc6397822ae5d94850b53688dbdf52c039c089f568f408"
+  },
+  {
+    "file": "issue77-inspector-open-before-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "db43a8e90d8ba51d8700fe1476610d88ba3835ca66922c215623769b5a1dd448"
+  },
+  {
+    "file": "issue77-inspector-open-after-dark.png",
+    "pixels": [
+      2640,
+      1642
+    ],
+    "sha256": "a1c5e3934fb0fe6d453aeb43ba9ab7b386a82cec074705af04e137252cffc879"
+  }
+]
