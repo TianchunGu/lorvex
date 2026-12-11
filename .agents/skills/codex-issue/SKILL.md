@@ -9,6 +9,9 @@ description: 将已对齐的 Lorvex 需求整理为供 Codex 执行的结构化 
 不修改工作区代码，不创建实现分支或 PR。角色边界见 [AGENTS.md](../../../AGENTS.md)，
 分支与交付规则以 [FORK_WORKFLOW.md](../../../docs/development/FORK_WORKFLOW.md) 为准。
 下文命令从仓库根目录执行，正文中的源码路径均使用仓库相对路径。
+默认验收范围为 Mac，统一引用
+[个人使用与验证范围](../../../docs/development/FORK_WORKFLOW.md#个人使用与验证范围)；
+不要将上游全平台测试／发布要求原样加入个人 Issue，其他端仅按用户明确指令纳入。
 
 ## 只读前置检查
 
@@ -62,9 +65,10 @@ apps/apple/docs/development/ENGINEERING_TRAPS.md，以及与本任务相关的�
 ## 验收标准
 
 - 给出可验证的行为、边界与适用的定向测试命令。
-- Swift 改动运行 apps/apple/script/verify_swift.sh；核心改动另加 --core。
+- Swift 改动默认运行 apps/apple/script/verify_mac.sh；核心改动另加 --core。
 - 推送前运行 apps/apple/script/verify_static_gates.sh；纯文档改动做静态门禁与内容核对。
-- UI 改动按 apps/apple/CLAUDE.md 在受影响平台完成无头截图审查，记录视觉结论。
+- UI 改动按 apps/apple/CLAUDE.md 检查受影响 Mac 页面的无头截图，记录视觉结论。
+- 平台范围按 docs/development/FORK_WORKFLOW.md；其他端问题只有影响 Mac 或数据安全时才作为默认阻塞项。
 - 列出必须人工验收的交互、设备条件及自动验证的局限；未实测的项目保持待验收。
 ```
 

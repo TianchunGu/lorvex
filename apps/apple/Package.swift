@@ -1,6 +1,7 @@
 // swift-tools-version: 6.0
 
 import PackageDescription
+import Foundation
 
 /// This package's root directory, for linker flags that take a file path.
 let manifestPath: String = #filePath
@@ -246,3 +247,52 @@ let package = Package(
         )
     ]
 )
+
+// Fork-only verification profile; normal builds keep the upstream package graph.
+if ProcessInfo.processInfo.environment["LORVEX_VERIFY_MAC_ONLY"] == "1" {
+    let targetsByName = Dictionary(uniqueKeysWithValues: package.targets.map { ($0.name, $0) })
+    func localDependency(_ dependency: Target.Dependency) -> String? {
+        switch dependency {
+        case .targetItem(let name, _), .byNameItem(let name, _):
+            return targetsByName[name] == nil ? nil : name
+        default:
+            return nil
+        }
+    }
+    var retained: Set<String> = []
+    func retain(_ name: String) {
+        guard retained.insert(name).inserted, let target = targetsByName[name] else { return }
+        for dependency in target.dependencies.compactMap(localDependency) { retain(dependency) }
+    }
+    for root in ["LorvexApple", "LorvexMCPHost", "LorvexWidgetBundle"] { retain(root) }
+    let testTargets: Set<String> = ["LorvexAppleTests", "LorvexCoreServiceTests"]
+    let omitted = Set(targetsByName.keys).subtracting(retained).subtracting(testTargets)
+    package.products.removeAll { product in
+        let targets = (product as? Product.Library)?.targets
+            ?? (product as? Product.Executable)?.targets ?? []
+        return targets.isEmpty || !Set(targets).isSubset(of: retained)
+    }
+    package.targets.removeAll { omitted.contains($0.name) }
+    for target in package.targets where testTargets.contains(target.name) {
+        target.dependencies.removeAll { dependency in
+            localDependency(dependency).map { omitted.contains($0) } ?? false
+        }
+    }
+    if let tests = targetsByName["LorvexAppleTests"] {
+        let directory = "\(packageRoot)/Tests/LorvexAppleTests"
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory)
+        tests.exclude += try names.filter { name in
+            guard name.hasSuffix(".swift") else { return false }
+            let clientTest = name.hasSuffix("Tests.swift") && (
+                name.contains("Mobile") || name.hasPrefix("Watch")
+                || name.hasPrefix("LorvexWatch") || name.hasPrefix("PhoneWatch"))
+            let source = try String(contentsOfFile: "\(directory)/\(name)", encoding: .utf8)
+            let importsClient = omitted.contains { module in
+                let pattern = #"(?m)^\s*(?:@\w+\s+)*import\s+"#
+                    + NSRegularExpression.escapedPattern(for: module) + #"\b"#
+                return source.range(of: pattern, options: .regularExpression) != nil
+            }
+            return clientTest || importsClient
+        }.sorted()
+    }
+}

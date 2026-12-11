@@ -12,6 +12,10 @@
    独立 worktree、Draft PR 与 Squash／Merge 规则。
 3. [apps/apple/CLAUDE.md](apps/apple/CLAUDE.md)：Apple 应用开发、设计令牌、验证与无头截图 QA。
 
+本个人 fork 默认仅维护和验收 Mac。平台范围、共享核心门禁及上游尽力同步策略统一见
+[个人使用与验证范围](docs/development/FORK_WORKFLOW.md#个人使用与验证范围)，
+该范围优先于上游手册的全平台验证／发布要求，其他硬规则继续适用。
+
 涉及 SwiftUI 视图、手势、状态、同步或架构的方案／改动前，还须阅读
 [ENGINEERING_TRAPS.md](apps/apple/docs/development/ENGINEERING_TRAPS.md)。
 
@@ -39,8 +43,9 @@
 
 起草或创建供 Codex 执行的 Issue 时，使用项目级
 [codex-issue Skill](.agents/skills/codex-issue/SKILL.md)。按改动类型执行验证：
-Swift 改动运行 `apps/apple/script/verify_swift.sh`，核心改动另加 `--core`；
-推送前运行 `apps/apple/script/verify_static_gates.sh`；UI 改动完成受影响平台的无头截图 QA。
+Swift 改动默认运行 `apps/apple/script/verify_mac.sh`，核心改动另加 `--core`；
+推送前运行 `apps/apple/script/verify_static_gates.sh`；UI 默认检查受影响 Mac 页面的无头截图。
+其他端的维护、验证与发布仅按用户明确指令扩大范围，不作为个人 Mac 更新的默认验收项。
 纯文档改动执行静态门禁与内容核对，不启动应用或无关的构建／截图流程。
 
 任务收尾与工作区闲置时，遵守 fork 流程中的

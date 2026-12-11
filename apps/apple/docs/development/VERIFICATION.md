@@ -8,6 +8,56 @@ directory outside the repository.
 
 ## Builds and tests
 
+### Personal fork: Mac verification
+
+For `TianchunGu/lorvex`, the maintained platform and upstream-integration policy
+is [the fork workflow](../../../../docs/development/FORK_WORKFLOW.md#个人使用与验证范围).
+Use `script/verify_mac.sh` by default; the upstream full-tree commands below
+remain available for an explicitly wider scope.
+
+```sh
+script/verify_mac.sh
+script/verify_mac.sh --core
+script/verify_mac.sh --filter 'WorkSession.*Tests'
+script/verify_mac.sh --system-locale --filter MainWindowLayoutTests
+script/verify_mac.sh --print-scope
+```
+
+The entry point opts into the manifest's `LORVEX_VERIFY_MAC_ONLY=1` profile for
+its child processes. It retains the actual local dependency closure of
+`LorvexApple`, `LorvexMCPHost` and the Mac `LorvexWidgetBundle`, plus the app
+and core-service test targets. Other client targets and their products are
+removed before `--build-tests`. The app test target excludes Mobile/Watch
+client test files and any file importing a removed client module, including
+mixed desktop/mobile files. Such mixed files' Mac cases are also omitted:
+required Mac regressions belong in client-independent files. The printed
+scope contains the exact exclusions. Shared core-service tests stay intact.
+Manifest caching is disabled for the scoped commands because exclusions read
+test source contents and must be recomputed after a test file changes.
+
+The script builds, checks compiled catalogs, runs XCTest, and runs both Swift
+Testing bundles through the selected Xcode toolchain's helper. Swift Testing
+uses process-only `en_US`/English arguments for the fixed-English fixtures;
+`--system-locale` keeps the device locale for a deliberate localization check.
+Neither changes system preferences. `--filter` applies to both test systems;
+it narrows execution inside the Mac profile and does not make a full-suite claim.
+`--core` adds the standalone shared core suite after app tests succeed.
+Real test failures stop the script and return their status. In filtered mode,
+an individual component may have no matches: XCTest emits a warning with status
+0, while Swift Testing returns 69. Both are allowed so a filter can belong to
+only one bundle; if every component has no matches, the entry returns 69
+rather than reporting success with no tests.
+
+The normal manifest is unchanged unless the profile is explicitly enabled.
+The entry uses the worktree's usual `.build` so Mac capture scripts can reuse
+the resulting binary. Do not run competing profiles in one worktree at once;
+keep separate worktrees' caches independent. No simulator build, app launch,
+packaging, or upload is part of this check. UI edits still need the affected
+Mac screenshots and interactions. Validate changes to the runner with
+`python3 -m unittest discover -s script -p test_verify_mac.py`.
+
+### Upstream full-tree verification
+
 - The **LorvexMobileUITests** scheme in the generated Xcode project checks the
   spoken result of a quick capture. In Xcode 27 or later, choose a fresh iOS 27
   iPhone simulator and run the scheme's tests (⌘U). The test creates an undated
