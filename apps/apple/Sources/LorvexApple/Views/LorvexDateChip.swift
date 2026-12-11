@@ -35,6 +35,7 @@ struct LorvexDateChip: View {
   var accessibilityName: String? = nil
   /// Nil hides the Clear action (the field is required once set).
   var onClear: (() -> Void)? = nil
+  var beforeOpening: (@MainActor (@escaping () -> Void) -> Void)?
   let onSet: (Date) -> Void
 
   @State private var isPresented = false
@@ -52,14 +53,14 @@ struct LorvexDateChip: View {
       case .chip:
         chipButton.buttonStyle(.plain)
       case .toolbarCompact:
-        Button { isPresented = true } label: {
+        Button { openPicker() } label: {
           Image(systemName: "calendar")
         }
         .buttonStyle(CalendarToolbarButtonStyle())
         .help(chipTitle)
       case .toolbarRange:
         Button {
-          isPresented = true
+          openPicker()
         } label: {
           HStack(spacing: LorvexDesign.Spacing.xs) {
             Text(chipTitle)
@@ -107,7 +108,7 @@ struct LorvexDateChip: View {
 
   private var chipButton: some View {
     Button {
-      isPresented = true
+      openPicker()
     } label: {
       HStack(spacing: LorvexDesign.Spacing.xs) {
         Image(systemName: includesTime ? "bell" : "calendar")
@@ -124,6 +125,10 @@ struct LorvexDateChip: View {
       .background(chipFill, in: Capsule())
       .contentShape(Capsule())
     }
+  }
+
+  private func openPicker() {
+    if let beforeOpening { beforeOpening { isPresented = true } } else { isPresented = true }
   }
 
   private var chipFill: AnyShapeStyle {

@@ -98,6 +98,7 @@ struct ReviewDateHistory: Equatable {
 /// `state`, which the owning view derives on each render.
 struct ReviewsWorkspaceToolbar: ToolbarContent {
   let store: AppStore
+  let taskPresentation: ReviewTaskPresentation
   let state: ReviewsNavigationState
   @Binding var mode: ReviewMode
   /// ⌘ with the arrow key that matches each chevron steps the period,
@@ -111,7 +112,7 @@ struct ReviewsWorkspaceToolbar: ToolbarContent {
   var body: some ToolbarContent {
     ToolbarItemGroup(placement: .navigation) {
       Button {
-        Task { await step(-1) }
+        taskPresentation.close { Task { await step(-1) } }
       } label: {
         Label(previousLabel, systemImage: "chevron.backward")
       }
@@ -125,6 +126,7 @@ struct ReviewsWorkspaceToolbar: ToolbarContent {
         displayTextOverride: mode == .weekly ? state.weekRangeTitle : nil,
         style: dateChipStyle,
         history: state.history,
+        beforeOpening: { open in taskPresentation.close(then: open) },
         onSet: { picked in
           let day = LorvexDateFormatters.ymdUTC.string(from: picked)
           Task {
@@ -141,7 +143,7 @@ struct ReviewsWorkspaceToolbar: ToolbarContent {
       .frame(maxWidth: toolbarLayout?.dateChipWidth(showsCurrentJump: !state.isViewingCurrent))
 
       Button {
-        Task { await step(1) }
+        taskPresentation.close { Task { await step(1) } }
       } label: {
         Label(nextLabel, systemImage: "chevron.forward")
       }
@@ -154,7 +156,7 @@ struct ReviewsWorkspaceToolbar: ToolbarContent {
       .disabled(state.isViewingCurrent)
 
       if !state.isViewingCurrent {
-        Button { Task { await jumpToCurrent() } } label: {
+        Button { taskPresentation.close { Task { await jumpToCurrent() } } } label: {
           WorkspaceToolbarCurrentJumpLabel(title: mode.currentPeriodLabel)
         }
         .frame(maxWidth: toolbarLayout?.currentJumpWidth)

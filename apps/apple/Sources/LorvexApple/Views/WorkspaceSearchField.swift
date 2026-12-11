@@ -9,7 +9,7 @@ extension View {
       if let prompt = store.workspaceSearchPrompt(for: selection) {
         Color.clear
           .frame(width: 0, height: 0)
-          .modifier(WorkspaceSearchField(store: store, prompt: prompt))
+          .modifier(WorkspaceSearchField(store: store, prompt: prompt, isReview: selection == .reviews))
       }
     }
   }
@@ -50,12 +50,27 @@ extension AppStore {
 private struct WorkspaceSearchField: ViewModifier {
   @Bindable var store: AppStore
   let prompt: String
+  let isReview: Bool
+  @State private var searchDraft = ReviewSearchDraft()
   @FocusState private var isFocused: Bool
 
   func body(content: Content) -> some View {
+    let query = isReview ? searchDraft.binding(to: $store.searchText, presentation: store.mainReviewTask) : $store.searchText
     content
-      .searchable(text: $store.searchText, placement: .toolbar, prompt: Text(prompt))
+      .searchable(text: query, placement: .toolbar, prompt: Text(prompt))
       .searchFocused($isFocused)
+      .onChange(of: isReview) { _, reviewing in
+        if !reviewing { searchDraft.clear() }
+      }
+      .onDisappear { searchDraft.clear() }
+      .onChange(of: store.mainReviewTask.selection?.presentationID) { _, current in
+        if current == nil && isReview && store.selection == .reviews {
+          searchDraft.commit(to: $store.searchText)
+        }
+      }
+      .onChange(of: isFocused) { _, focused in
+        if focused && isReview { store.mainReviewTask.close() }
+      }
       .onChange(of: store.isSearchFocusRequested, initial: true) { _, requested in
         guard requested else { return }
         store.isSearchFocusRequested = false

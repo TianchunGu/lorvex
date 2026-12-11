@@ -334,7 +334,6 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Stores/AppStoreTaskWorkspaceActions.swift'), 'if scopeID != taskWorkspaceStorage.listScopeID {\n      // Picking another list shows that list, not the previous scope\'s search.\n      searchText = ""\n      clearTaskWorkspaceBuckets()'),
     ('contains', ('file', 'Sources/LorvexApple/App/LorvexAppCommands.swift'), 'CommandGroup(replacing: .textEditing)'),
     ('contains', ('file', 'Sources/LorvexApple/App/LorvexAppCommands.swift'), 'store.beginSearch()'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceSearchField.swift'), '.searchable(text: $store.searchText, placement: .toolbar, prompt: Text(prompt))'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceSearchField.swift'), '.searchFocused($isFocused)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), '.lorvexWorkspaceSearchField(store: store, selection: store.selection)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexWorkspaceWindowView.swift'), '.lorvexWorkspaceSearchField(store: store, selection: .tasks)'),

@@ -40,7 +40,7 @@ struct ReviewAutosaveCompositionTests {
     let store = AppStore(core: core)
     await store.refresh()
     store.selection = .reviews
-    let host = NSHostingView(rootView: ReviewsWorkspaceView(store: store, mode: .constant(.daily)))
+    let host = NSHostingView(rootView: ReviewsWorkspaceView(store: store, taskPresentation: store.mainReviewTask, mode: .constant(.daily)))
     let window = NSWindow(
       contentRect: NSRect(x: -20000, y: -20000, width: 1000, height: 780),
       styleMask: [.borderless], backing: .buffered, defer: false)

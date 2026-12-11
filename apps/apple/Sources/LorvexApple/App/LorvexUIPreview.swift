@@ -109,6 +109,11 @@
         window.orderFrontRegardless()
         try? await Task.sleep(for: .seconds(3))
         emit("LORVEX_UI_PREVIEW_WINDOW=\(window.windowNumber)")
+        if CommandLine.arguments.contains("-uiPreviewReviewTask") {
+          await captureReviewTask(store: store, window: window)
+          emit("LORVEX_UI_PREVIEW_TOUR_DONE")
+          return
+        }
         if CommandLine.arguments.contains("-uiPreviewPastWork") {
           await capturePastWork(store: store, beside: window)
           emit("LORVEX_UI_PREVIEW_TOUR_DONE")

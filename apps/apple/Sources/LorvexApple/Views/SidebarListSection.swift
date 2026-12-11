@@ -91,7 +91,7 @@ extension SidebarView {
     /// clicking it opens the create sheet without moving the selection.
     private var newListRow: some View {
         Button {
-            isShowingCreateList = true
+            store.mainReviewTask.close { isShowingCreateList = true }
         } label: {
             SidebarListRow {
                 Image(systemName: "plus")
