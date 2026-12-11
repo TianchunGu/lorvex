@@ -12,7 +12,8 @@ extension TasksView {
   }
 
   func auditExpansion(_ priority: LorvexTask.Priority?) -> Binding<Bool> {
-    switch priority {
+    if store.hasActiveSearch { return searchExpansion(key: "audit.\(priority?.rawValue ?? "closed")") }
+    return switch priority {
     case .p1: $auditHigh
     case .p2: $auditNormal
     case .p3: $auditLow
@@ -21,16 +22,26 @@ extension TasksView {
   }
 
   func queueExpansion(_ priority: LorvexTask.Priority) -> Binding<Bool> {
-    switch priority {
+    if store.hasActiveSearch { return searchExpansion(key: "queue.\(priority.rawValue)") }
+    return switch priority {
     case .p1: $queueHigh
     case .p2: $queueNormal
     case .p3: $queueLow
     }
   }
 
+  private func searchExpansion(key: String) -> Binding<Bool> {
+    Binding(
+      get: { !collapsedSearchGroups.contains(key) },
+      set: { expanded in
+        if expanded { collapsedSearchGroups.remove(key) }
+        else { collapsedSearchGroups.insert(key) }
+      })
+  }
+
   func visibleOrderedTaskIDs(in groups: [TaskPriorityGroup]) -> [LorvexTask.ID] {
-    TaskPriorityGroup.visibleIDs(in: groups, later: !isTableMode && showLater ? visibleLaterTasks : [],
-      history: !isTableMode && showHistory ? visibleHistoryTaskPool : []) { group in
+    TaskPriorityGroup.visibleIDs(in: groups, later: !isTableMode && laterExpansion.wrappedValue ? visibleLaterTasks : [],
+      history: !isTableMode && historyExpansion.wrappedValue ? visibleHistoryTaskPool : []) { group in
       if isTableMode { return auditExpansion(group.priority).wrappedValue }
       return group.priority.map { queueExpansion($0).wrappedValue } == true
     }

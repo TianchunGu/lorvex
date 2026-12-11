@@ -63,6 +63,8 @@ Rules that follow from the table:
   Audit groups all unresolved work by priority, then puts completed and
   cancelled work in Closed. Each column sorts within groups. Its folds are
   independent of Queue; only Closed starts collapsed.
+  Search starts with matching priority groups, Later, and History expanded.
+  Search folds are temporary; clearing the query restores browsing preferences.
 - A list's own color stays on its icon. On a task row the list's name is
   secondary text beside the tinted icon, so the only colored words on a row
   are the ones that state a date's condition, and the hand-off marker of a

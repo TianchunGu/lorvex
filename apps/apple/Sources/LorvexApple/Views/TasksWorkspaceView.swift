@@ -21,6 +21,11 @@ struct TasksView: View {
   @AppStorage("tasks.audit.expandLow") var auditLow = true
   @AppStorage("tasks.audit.expandClosed") var auditClosed = false
   @State var targetedPriority: LorvexTask.Priority?
+  /// Search starts with matching groups visible. Folding them while searching
+  /// does not change the user's browsing preferences.
+  @State private var showSearchLater = true
+  @State private var showSearchHistory = true
+  @State var collapsedSearchGroups: Set<String> = []
   @State var tableSortOrder: [KeyPathComparator<LorvexTask>] = [
     KeyPathComparator(\.priority),
     KeyPathComparator(\.dueDate, comparator: OptionalDateComparator()),
@@ -28,6 +33,9 @@ struct TasksView: View {
     // (priority + due date alone leave equal rows in arbitrary order).
     KeyPathComparator(\.id),
   ]
+
+  var laterExpansion: Binding<Bool> { store.hasActiveSearch ? $showSearchLater : $showLater }
+  var historyExpansion: Binding<Bool> { store.hasActiveSearch ? $showSearchHistory : $showHistory }
 
   /// The inline quick-add both view modes lead with, so ⌘N always has a field
   /// to focus. With an active list scope this surface IS the list (the sidebar
@@ -100,14 +108,14 @@ struct TasksView: View {
               }
             }
             TaskFoldSection(
-              isExpanded: $showLater,
+              isExpanded: laterExpansion,
               title: String(localized: "tasks.section.later", defaultValue: "Later", table: "Localizable", bundle: LorvexL10n.bundle),
               tasks: visibleLaterTasks,
               pagedSections: [.deferred, .scheduled, .someday],
               store: store,
               accessibilityIdentifier: "tasks.later.disclosure")
             TaskFoldSection(
-              isExpanded: $showHistory,
+              isExpanded: historyExpansion,
               title: String(localized: "tasks.section.history", defaultValue: "History", table: "Localizable", bundle: LorvexL10n.bundle),
               tasks: visibleHistoryTaskPool,
               pagedSections: [.completed, .cancelled],
@@ -136,6 +144,13 @@ struct TasksView: View {
     .onChange(of: isTableMode, initial: true) { _, tableMode in
       store.setTaskWorkspaceTableMode(tableMode)
     }
+    .onChange(of: store.hasActiveSearch) { _, hasQuery in
+      if !hasQuery {
+        collapsedSearchGroups.removeAll()
+        showSearchLater = true
+        showSearchHistory = true
+      }
+    }
     .onAppear {
       store.setTaskWorkspaceVisibleOrderedTaskIDs(visibleIDs)
     }
@@ -149,7 +164,10 @@ struct TasksView: View {
         if store.taskWorkspaceSelectionCount > 1 {
           TasksSelectionActionMenu(store: store)
         }
-        TasksReviewOptionsMenu(isTableMode: $isTableMode, priorityFilter: $store.taskWorkspacePriorityFilter)
+        TasksReviewOptionsMenu(
+          isTableMode: $isTableMode, priorityFilter: $store.taskWorkspacePriorityFilter,
+          sortOrder: $tableSortOrder, listNames: store.taskListNamesByID,
+          isListScoped: store.taskWorkspaceListScopeID != nil)
       }
     }
     .lorvexOpenDestinationActivity(selection: .tasks, isActive: store.selection == .tasks)
