@@ -521,9 +521,14 @@ that hides two items behind an extra hover.
   Their centers are clamped to the gap between navigation and trailing controls,
   with the standard small spacing on both sides; nonnegative insets keep clicks,
   focus, accessibility and anchors inside the real item even during reflow.
-  Search expansion
-  reserves the mode control and adjacent actions first. Date navigation shares
-  the remaining leading budget; Review's date chip becomes a calendar button
+  Width budgets reserve the whole native mode item, including its symmetric
+  interaction insets. With the sidebar hidden this can truncate navigation early
+  despite visible gaps; reclaiming that space requires a separate native-item
+  layout change, rather than budgeting only the visible control. Neighbor
+  classification currently assumes left-to-right ordering. An invalid safe gap
+  resets the correction to zero; exact right-to-left centering remains unverified.
+  Search expansion reserves the mode control and adjacent actions first. Date
+  navigation shares the remaining leading budget; Review's date chip becomes a calendar button
   before its native label allocation would collide, retaining the date in help
   and accessibility. A current-period jump similarly uses an icon when its name
   cannot fit. The native

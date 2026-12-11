@@ -13,8 +13,8 @@ struct WorkspaceCenteredToolbarContent<Content: View>: View {
     content
       .fixedSize()
       .background(WorkspaceToolbarControlMarker(layout: layout))
-      .padding(.leading, (layout?.interactionPadding ?? 0) + correction)
-      .padding(.trailing, (layout?.interactionPadding ?? 0) - correction)
+      .padding(.leading, max(0, (layout?.interactionPadding ?? 0) + correction))
+      .padding(.trailing, max(0, (layout?.interactionPadding ?? 0) - correction))
   }
 }
 
