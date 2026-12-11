@@ -93,6 +93,9 @@ struct ReviewsWorkspaceView: View {
       if toolbarLayout.isRetired { toolbarLayout = WorkspaceToolbarLayout(workspace: .reviews) }
       toolbarLayout.reviewMode = Binding(get: { mode }, set: chooseMode)
     }
+    .onChange(of: mode) {
+      toolbarLayout.reviewMode = Binding(get: { mode }, set: chooseMode)
+    }
     .navigationTitle(String(localized: "sidebar.item.reviews", defaultValue: "Review", table: "Localizable", bundle: LorvexL10n.bundle))
     .toolbar {
       if query.isEmpty {

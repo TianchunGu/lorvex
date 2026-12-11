@@ -251,7 +251,7 @@ The toolbar geometry check hosts the production `ContentView` in an isolated
 Run it separately from other AppKit interaction suites. It covers the inspector
 at 300/520 pt, a 1320 pt window, a hidden sidebar, a non-current calendar period,
 and collapsed/focused search (including Find's bounded editing width and exit),
-repeated task selection/inspector transitions,
+repeated task/event selection and inspector transitions, programmatic Review mode changes,
 calendar plan-rail changes, and entry from other workspaces with either sidebar
 state. It clicks the mode control at its actual layout position. It rejects both
 left and right boundary crossings, checks every visible workspace item for
