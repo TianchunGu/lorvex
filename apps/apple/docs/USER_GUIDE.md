@@ -3950,7 +3950,9 @@ before now; a past day starts after its last interval, or at the configured work
 handle to resize. Other recorded work appears behind the selection; overlap segments turn
 orange. The track scrolls horizontally and follows a drag near its edges. It snaps to five
 minutes and nearby interval boundaries; hold Option for minute precision. The time chips
-also offer one-minute adjustments. Duration presets keep the end fixed when it is near now
+also offer one-minute adjustments, disabling changes below one minute or beyond now.
+Clock edits stay on the displayed date; use the track or explicit end date to cross midnight.
+Duration presets keep the end fixed when it is near now
 or an extension would reach the future. Dates use the product time zone, with a separate
 end date when an interval crosses midnight.
 

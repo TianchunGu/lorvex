@@ -54,7 +54,7 @@ struct WorkSessionTimelineScrubber: View {
             Rectangle().fill(LorvexDesign.Palette.neutral.opacity(0.25))
               .frame(width: max(0, right - left), height: 20).offset(x: left, y: 46)
               .help(row.taskTitle + " · " + WorkSessionCopy.range(row, timeZone: timeZone))
-              .allowsHitTesting(false)
+              .contentShape(Rectangle()).gesture(gesture(.create))
           }
           future
           selection
@@ -78,7 +78,7 @@ struct WorkSessionTimelineScrubber: View {
       .task(id: drag != nil) {
         while let value = drag, !Task.isCancelled {
           let direction: CGFloat = value.pointer < 28 ? -1 : value.pointer > viewport - 28 ? 1 : 0
-          if direction != 0 {
+          if viewport > 56, direction != 0 {
             let next = min(max(0, width + handleWidth * 2 - viewport), max(0, offset + direction * 6))
             offset = next
             position.scrollTo(x: next)
@@ -132,19 +132,20 @@ struct WorkSessionTimelineScrubber: View {
           .frame(width: max(0, x(min(end, row.end ?? Date())) - x(max(start, row.start))), height: 38)
           .offset(x: x(max(start, row.start)) - x(start)).allowsHitTesting(false)
       }
-      grip(.start, label: WorkSessionCopy.start).offset(x: -handleWidth)
-      grip(.end, label: WorkSessionCopy.end).offset(x: length)
+      grip(.start, label: WorkSessionCopy.start, color: color).offset(x: -handleWidth)
+      grip(.end, label: WorkSessionCopy.end, color: color).offset(x: length)
     }
     .frame(width: length, height: 38).offset(x: x(start), y: 32)
     .accessibilityElement(children: .contain)
   }
 
-  private func grip(_ edit: WorkSessionIntervalMath.Edit, label: String) -> some View {
+  private func grip(_ edit: WorkSessionIntervalMath.Edit, label: String, color: Color) -> some View {
     RoundedRectangle(cornerRadius: LorvexDesign.Radius.s)
-      .fill(LorvexDesign.Palette.accent).frame(width: handleWidth, height: 38)
+      .fill(color).frame(width: 6, height: 38)
       .overlay { Capsule().fill(.background).frame(width: 2, height: 18) }
+      .frame(width: handleWidth, alignment: edit == .start ? .trailing : .leading)
       .contentShape(Rectangle()).gesture(gesture(edit))
-      .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+      .pointerStyle(.columnResize)
       .accessibilityLabel(label).accessibilityValue(LorvexDateFormatters.clockTime(edit == .start ? start : end, timeZone: timeZone))
       .accessibilityAdjustableAction { direction in
         let baseline = DateInterval(start: start, end: max(start, end))
@@ -160,7 +161,7 @@ struct WorkSessionTimelineScrubber: View {
       .onChanged { value in
         if drag == nil {
           let anchor = value.startLocation.x + offset
-          let at = WorkSessionIntervalMath.snapped(date(anchor - handleWidth), origin: origin, step: 5, edges: [], tolerance: 0)
+          let at = WorkSessionIntervalMath.snapped(date(anchor - handleWidth), origin: origin, step: snapStep, edges: snapEdges, tolerance: snapTolerance)
           drag = IntervalDrag(edit: edit,
             baseline: edit == .create ? DateInterval(start: at, duration: 0)
               : DateInterval(start: start, end: max(start, end)),
@@ -173,13 +174,15 @@ struct WorkSessionTimelineScrubber: View {
   }
 
   private func update(_ value: IntervalDrag) {
-    let edges = visibleSessions.flatMap { [$0.start, $0.end ?? Date()] }
     apply(WorkSessionIntervalMath.adjusted(value.baseline, edit: value.edit,
       seconds: (value.pointer + offset - value.anchorX) / pointsPerHour * 3600, origin: origin,
       bounds: origin...max(origin, min(trackEnd, Date())),
-      step: NSEvent.modifierFlags.contains(.option) ? 1 : 5, edges: edges,
-      tolerance: 5 / pointsPerHour * 3600))
+      step: snapStep, edges: snapEdges, tolerance: snapTolerance))
   }
+
+  private var snapStep: Int { NSEvent.modifierFlags.contains(.option) ? 1 : 5 }
+  private var snapEdges: [Date] { visibleSessions.flatMap { [$0.start, $0.end ?? Date()] } }
+  private var snapTolerance: TimeInterval { 5 / pointsPerHour * 3600 }
 
   private func apply(_ value: DateInterval) { start = value.start; end = value.end }
   private func center() {

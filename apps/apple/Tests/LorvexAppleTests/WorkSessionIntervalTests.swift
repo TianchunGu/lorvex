@@ -89,6 +89,72 @@ struct WorkSessionIntervalTests {
       step: 5, edges: [edge], tolerance: 120) != edge)
   }
 
+  @Test("Clock decrements cannot turn a one-minute interval into a day")
+  func endpointMinimum() {
+    let start = instant("2025-03-12T09:00:00Z")
+    let interval = DateInterval(start: start, duration: 60)
+    let now = instant("2025-03-13T12:00:00Z")
+    let range = WorkSessionIntervalMath.endRange(interval, now: now)
+    #expect(range?.contains(interval.end.addingTimeInterval(-60)) == false)
+    #expect(WorkSessionIntervalMath.settingEndpoint(start, edit: .end, interval: interval, now: now) == interval)
+    #expect(WorkSessionIntervalMath.startRange(interval, now: now).contains(start.addingTimeInterval(60)) == false)
+    #expect(WorkSessionIntervalMath.settingEndpoint(start.addingTimeInterval(60), edit: .start,
+      interval: interval, now: now) == interval)
+    let hour = DateInterval(start: start.addingTimeInterval(3600), duration: 3600)
+    #expect(WorkSessionIntervalMath.settingEndpoint(start.addingTimeInterval(1800), edit: .end,
+      interval: hour, now: now) == hour)
+  }
+
+  @MainActor
+  @Test("Clock ranges disable future hours and leave valid minute adjustments available")
+  func endpointClockRanges() throws {
+    let now = instant("2025-03-12T12:34:30Z")
+    let interval = DateInterval(start: instant("2025-03-12T09:00:00Z"), duration: 60)
+    let range = try #require(WorkSessionIntervalMath.endRange(interval, now: now))
+    let calendar = LorvexDateFormatters.gregorianCalendar(timeZone: .gmt)
+    let minutes = try #require(LorvexTimeChipPopover.allowedMinutes(for: range, on: interval.end, calendar: calendar))
+    #expect(minutes == 541...754)
+    #expect(!minutes.contains(755))
+    #expect(!range.contains(interval.end.addingTimeInterval(-60)))
+    #expect(range.contains(interval.end.addingTimeInterval(60)))
+    #expect(WorkSessionIntervalMath.settingEndpoint(now.addingTimeInterval(60), edit: .end,
+      interval: interval, now: now) == interval)
+    let valid = WorkSessionIntervalMath.settingEndpoint(interval.end.addingTimeInterval(60), edit: .end,
+      interval: interval, now: now)
+    #expect(valid.duration == 120)
+    let zero = DateInterval(start: now, duration: 0)
+    #expect(WorkSessionIntervalMath.endRange(zero, now: now) == nil)
+    #expect(WorkSessionIntervalMath.settingEndpoint(now, edit: .end, interval: zero, now: now) == zero)
+  }
+
+  @Test("Explicit cross-midnight endpoint edits retain their date")
+  func endpointAcrossMidnight() {
+    let interval = DateInterval(start: instant("2025-03-12T23:40:00Z"), end: instant("2025-03-13T00:20:00Z"))
+    let end = instant("2025-03-13T00:19:00Z")
+    let result = WorkSessionIntervalMath.settingEndpoint(end, edit: .end, interval: interval,
+      now: instant("2025-03-13T12:00:00Z"))
+    #expect(result.end == end)
+    #expect(result.duration == 39 * 60)
+    #expect(result.start == interval.start)
+  }
+
+  @Test("Creation anchors use the same edge magnet and minute step as the cursor")
+  func creationAnchorSnapping() {
+    let origin = instant("2025-03-12T00:00:00Z")
+    let edge = origin.addingTimeInterval(14 * 3600 + 23 * 60)
+    let at = edge.addingTimeInterval(60)
+    for step in [1, 5] {
+      let anchor = WorkSessionIntervalMath.snapped(at, origin: origin, step: step, edges: [edge], tolerance: 250)
+      let result = WorkSessionIntervalMath.adjusted(DateInterval(start: anchor, duration: 0), edit: .create,
+        seconds: 600, origin: origin, bounds: origin...origin.addingTimeInterval(86400),
+        step: step, edges: [edge], tolerance: 250)
+      #expect(result.start == edge)
+    }
+    #expect(WorkSessionIntervalMath.snapped(at, origin: origin, step: 1, edges: [], tolerance: 0) == at)
+    #expect(WorkSessionIntervalMath.snapped(at, origin: origin, step: 5, edges: [], tolerance: 0)
+      == origin.addingTimeInterval(14 * 3600 + 25 * 60))
+  }
+
   @Test("Move keeps duration, resize stays positive, creation clamps now and midnight")
   func adjustment() throws {
     let origin = instant("2025-03-12T00:00:00Z")

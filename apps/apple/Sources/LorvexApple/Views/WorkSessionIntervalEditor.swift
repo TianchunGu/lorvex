@@ -14,31 +14,51 @@ struct WorkSessionIntervalEditor: View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
       HStack(spacing: LorvexDesign.Spacing.s) {
         Button(WorkSessionEditorCopy.today) { changeDay(Date()) }
+          .buttonStyle(.bordered).controlSize(.small)
+          .tint(calendar.isDateInToday(start) ? LorvexDesign.Palette.accent : LorvexDesign.Palette.neutral)
+          .overlay {
+            if calendar.isDateInToday(start) {
+              RoundedRectangle(cornerRadius: LorvexDesign.Radius.s)
+                .strokeBorder(LorvexDesign.Palette.accent, lineWidth: 1).allowsHitTesting(false)
+            }
+          }
+          .accessibilityAddTraits(calendar.isDateInToday(start) ? .isSelected : [])
           .accessibilityIdentifier("work.interval.today")
         Button(WorkSessionEditorCopy.yesterday) {
           changeDay(calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date())
-        }.accessibilityIdentifier("work.interval.yesterday")
+        }
+        .buttonStyle(.bordered).controlSize(.small)
+        .tint(calendar.isDateInYesterday(start) ? LorvexDesign.Palette.accent : LorvexDesign.Palette.neutral)
+        .overlay {
+          if calendar.isDateInYesterday(start) {
+            RoundedRectangle(cornerRadius: LorvexDesign.Radius.s)
+              .strokeBorder(LorvexDesign.Palette.accent, lineWidth: 1).allowsHitTesting(false)
+          }
+        }
+        .accessibilityAddTraits(calendar.isDateInYesterday(start) ? .isSelected : [])
+        .accessibilityIdentifier("work.interval.yesterday")
         LorvexDateChip(date: start, placeholder: WorkSessionCopy.start,
           maxDate: Date(), onSet: changeDay)
           .accessibilityIdentifier("work.interval.day")
-      }.buttonStyle(.borderless)
+      }
       HStack(spacing: LorvexDesign.Spacing.s) {
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
           Text(WorkSessionCopy.start).foregroundStyle(.secondary)
           LorvexTimeChip(date: start, accessibilityIdentifier: "work.interval.start",
-            accessibilityName: WorkSessionCopy.start, allowedRange: nil, minuteAdjustment: true) {
-              start = min($0, min(end.addingTimeInterval(-60), Date().addingTimeInterval(-60)))
+            accessibilityName: WorkSessionCopy.start,
+            allowedRange: WorkSessionIntervalMath.startRange(interval, now: Date()), minuteAdjustment: true) {
+              start = WorkSessionIntervalMath.settingEndpoint($0, edit: .start, interval: interval, now: Date()).start
             }
         }
         Text("–").foregroundStyle(.secondary)
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
           Text(WorkSessionCopy.end).foregroundStyle(.secondary)
           LorvexTimeChip(date: end, accessibilityIdentifier: "work.interval.end",
-            accessibilityName: WorkSessionCopy.end, allowedRange: nil, minuteAdjustment: true) {
-              var value = $0
-              if value <= start { value = calendar.date(byAdding: .day, value: 1, to: value) ?? value }
-              end = min(Date(), max(start, value))
+            accessibilityName: WorkSessionCopy.end,
+            allowedRange: WorkSessionIntervalMath.endRange(interval, now: Date()), minuteAdjustment: true) {
+              end = WorkSessionIntervalMath.settingEndpoint($0, edit: .end, interval: interval, now: Date()).end
             }
+            .disabled(WorkSessionIntervalMath.endRange(interval, now: Date()) == nil)
         }
         Spacer(minLength: 0)
         Text(LorvexDurationFormat.seconds(max(0, end.timeIntervalSince(start))))
@@ -54,7 +74,7 @@ struct WorkSessionIntervalEditor: View {
               let parts = calendar.dateComponents([.hour, .minute], from: end)
               let value = calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0,
                 second: 0, of: day) ?? day
-              end = min(Date(), max(start, value))
+              end = WorkSessionIntervalMath.settingEndpoint(value, edit: .end, interval: interval, now: Date()).end
             }.accessibilityIdentifier("work.interval.endDay")
         }
       }

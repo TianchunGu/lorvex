@@ -85,7 +85,10 @@
         await capture(WorkSessionCreateSheet(store: store, task: task,
           initialInterval: DateInterval(start: startOfDay.addingTimeInterval(-1200), duration: 2400)) {},
           name: "work-cross-midnight")
-        await capture(LorvexTimeChipPopover(date: recent.start, minuteAdjustment: true, onSet: { _ in })
+        let oneMinute = DateInterval(start: seedNow.addingTimeInterval(-60), end: seedNow)
+        await capture(LorvexTimeChipPopover(date: oneMinute.end,
+          allowedRange: WorkSessionIntervalMath.endRange(oneMinute, now: seedNow),
+          minuteAdjustment: true, onSet: { _ in })
           .environment(\.timeZone, store.logicalTimeZone), name: "work-minute-precision")
       } catch {
         emit("Past work preview failed: \(error)")

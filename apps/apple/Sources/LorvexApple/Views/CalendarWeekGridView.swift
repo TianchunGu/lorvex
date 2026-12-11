@@ -390,7 +390,13 @@ struct CalendarWeekGridView: View {
             gesturesBlocked: magnificationAnchor != nil, isDragging: $workDragActive,
             dropPreview: actualDropTarget?.dayIndex == dayIndex
               ? actualDropRange(day: day.date, minute: actualDropTarget?.startMinute ?? 0) : nil,
-            create: { showWorkCreate(CalendarWorkSessionDraft(interval: $0)) })
+            create: { showWorkCreate(CalendarWorkSessionDraft(interval: $0,
+              day: WorkSessionIntervalMath.dayKey(workDay(day.date), timeZone: store.logicalTimeZone))) },
+            committed: { updated in
+              if let index = workSessions.firstIndex(where: { $0.id == updated.id }) {
+                workSessions[index] = updated
+              }
+            })
             .frame(width: geo.size.width - width)
             .offset(x: width)
             .zIndex(2)

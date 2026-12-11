@@ -5,6 +5,32 @@ import LorvexCore
 enum WorkSessionIntervalMath {
   enum Edit: Sendable { case move, start, end, create }
 
+  nonisolated static func startRange(_ interval: DateInterval, now: Date) -> ClosedRange<Date> {
+    Date.distantPast...min(interval.end, now).addingTimeInterval(-60)
+  }
+
+  nonisolated static func endRange(_ interval: DateInterval, now: Date) -> ClosedRange<Date>? {
+    let minimum = interval.start.addingTimeInterval(60)
+    return minimum <= now ? minimum...now : nil
+  }
+
+  /// Clock controls edit the displayed date. Crossing midnight requires an
+  /// explicit date or track edit, never an implicit extra day after a decrement.
+  nonisolated static func settingEndpoint(
+    _ value: Date, edit: Edit, interval: DateInterval, now: Date
+  ) -> DateInterval {
+    switch edit {
+    case .start:
+      guard startRange(interval, now: now).contains(value) else { return interval }
+      return DateInterval(start: value, end: interval.end)
+    case .end:
+      guard endRange(interval, now: now)?.contains(value) == true else { return interval }
+      return DateInterval(start: interval.start, end: value)
+    default:
+      return interval
+    }
+  }
+
   nonisolated static func defaultRange(
     day: String?, now: Date, timeZone: TimeZone, sessions: [LorvexWorkSession] = [],
     workStartMinute: Int = 540

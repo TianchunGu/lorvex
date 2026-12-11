@@ -1,4 +1,3 @@
-import AppKit
 import LorvexCore
 import SwiftUI
 
@@ -12,7 +11,8 @@ struct CalendarWorkSessionLayer: View {
   var gesturesBlocked = false
   @Binding var isDragging: Bool
   var dropPreview: DateInterval?
-  let create: (DateInterval) -> Void
+  let create: (DateInterval?) -> Void
+  let committed: (LorvexWorkSession) -> Void
   @Environment(\.undoManager) private var undoManager
   @State private var editing: LorvexWorkSession?
   @State private var draft: DateInterval?
@@ -46,9 +46,7 @@ struct CalendarWorkSessionLayer: View {
           Rectangle().fill(LorvexDesign.Palette.accent.opacity(0.035))
             .contentShape(Rectangle()).gesture(createGesture)
             .contextMenu { Button(WorkSessionCopy.add) {
-              create(WorkSessionIntervalMath.defaultRange(
-                day: WorkSessionIntervalMath.dayKey(productDay, timeZone: store.logicalTimeZone),
-                now: Date(), timeZone: store.logicalTimeZone, sessions: sessions))
+              create(nil)
             } }
           ForEach(blocks) { block in
             intervalBlock(block, width: geometry.size.width / CGFloat(block.laneCount))
@@ -131,8 +129,8 @@ struct CalendarWorkSessionLayer: View {
     .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: CalendarWeekGridMetrics.eventCornerRadius))
     .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
     .frame(width: max(0, width - 1), height: height).clipped()
-    .overlay(alignment: .top) { if row.end != nil { grip(row, edit: .start) } }
-    .overlay(alignment: .bottom) { if row.end != nil { grip(row, edit: .end) } }
+    .overlay(alignment: .top) { if row.end != nil { grip(row, edit: .start, height: height) } }
+    .overlay(alignment: .bottom) { if row.end != nil { grip(row, edit: .end, height: height) } }
     .contentShape(Rectangle())
     .gesture(row.end == nil ? nil : moveGesture(row, edit: .move))
     .onTapGesture { editing = row }
@@ -148,12 +146,13 @@ struct CalendarWorkSessionLayer: View {
     .accessibilityIdentifier("calendar.work.interval")
   }
 
-  private func grip(_ row: LorvexWorkSession, edit: WorkSessionIntervalMath.Edit) -> some View {
+  private func grip(_ row: LorvexWorkSession, edit: WorkSessionIntervalMath.Edit, height: CGFloat) -> some View {
     Capsule().fill(.primary.opacity(hoveredID == row.id || dragID == row.id ? 0.45 : 0))
-      .frame(width: 20, height: 2).frame(maxWidth: .infinity).frame(height: 8)
+      .frame(width: 20, height: 2).frame(maxWidth: .infinity).frame(height: min(8, max(3, height / 4)))
       .contentShape(Rectangle()).highPriorityGesture(moveGesture(row, edit: edit))
-      .onHover { inside in if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() } }
-      .accessibilityLabel(edit == .start ? WorkSessionCopy.start : WorkSessionCopy.end)
+      .simultaneousGesture(TapGesture().onEnded { editing = row })
+      .calendarResizeCursor()
+      .accessibilityHidden(true)
       .accessibilityIdentifier(edit == .start ? "calendar.work.startHandle" : "calendar.work.endHandle")
   }
 
@@ -179,6 +178,9 @@ struct CalendarWorkSessionLayer: View {
           let result = await store.performCanonicalMutation {
             try await store.adjustRecordedWork(id: row.id, interval: interval, undoManager: undoManager)
           }
+          // Publish the canonical row before removing the preview. Reconciliation
+          // can await sync fanout without showing the old snapshot or blocking gestures.
+          if let result, let updated = result { committed(updated) }
           saving = false
           draft = nil
           dragID = nil
