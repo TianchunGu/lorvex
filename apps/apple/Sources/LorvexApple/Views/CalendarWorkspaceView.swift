@@ -66,6 +66,8 @@ struct CalendarWorkspaceView: View {
     .onAppear {
       if toolbarLayout.isRetired { toolbarLayout = WorkspaceToolbarLayout(workspace: .calendar) }
       toolbarLayout.calendarMode = $mode
+      toolbarLayout.calendarPlanRail = planRailVisibility
+      toolbarLayout.calendarCreateEvent = { eventActions.beginCreating(store: store) }
     }
     .onDisappear { toolbarLayout.retire() }
     .environment(\.calendar, calendar)
@@ -197,7 +199,8 @@ struct CalendarWorkspaceView: View {
         jumpToCurrent: jumpToCurrent,
         createEvent: { eventActions.beginCreating(store: store) },
         toolbarLayout: toolbarLayout,
-        showsModePicker: toolbarContext == nil
+        showsModePicker: toolbarContext == nil,
+        showsActions: toolbarContext == nil
       )
     }
     .lorvexOpenDestinationActivity(selection: .calendar, isActive: store.selection == .calendar)

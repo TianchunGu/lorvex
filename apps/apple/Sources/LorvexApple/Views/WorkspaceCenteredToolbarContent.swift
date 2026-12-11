@@ -1,19 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// Keep keyboard/focus semantics on the original control. Offset only its
-/// hosted content and reserve room around it so the corrected control stays
-/// inside the native toolbar item's hit-testing bounds.
+/// Place the control inside its native item using real layout insets, so
+/// clicks, keyboard focus, accessibility and popover anchors share its position.
 struct WorkspaceCenteredToolbarContent<Content: View>: View {
   let layout: WorkspaceToolbarLayout?
+  @Environment(\.layoutDirection) private var layoutDirection
   @ViewBuilder var content: Content
 
   var body: some View {
+    let correction = (layout?.centerOffset ?? 0) * (layoutDirection == .rightToLeft ? -1 : 1)
     content
       .fixedSize()
       .background(WorkspaceToolbarControlMarker(layout: layout))
-      .offset(x: layout?.centerOffset ?? 0)
-      .padding(.horizontal, layout?.interactionPadding ?? 0)
+      .padding(.leading, (layout?.interactionPadding ?? 0) + correction)
+      .padding(.trailing, (layout?.interactionPadding ?? 0) - correction)
   }
 }
 
