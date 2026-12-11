@@ -11,12 +11,14 @@ struct WorkspaceToolbarGeometryTests {
   @Test(.enabled(if: ProcessInfo.processInfo.environment["LORVEX_TEST_WORKSPACE_TOOLBAR"] == "1"))
   func workspaceItemsStayBeforeTheLiveInspectorDivider() async throws {
     let core = try await LorvexPreviewCoreFactory.makeUIPreviewSeeded(todaySchedule: true, plannedDay: true)
-    let store = AppStore(core: core)
-    await store.refresh()
-    let suite = "com.lorvex.tests.toolbarGeometry"
+    let suite = "com.lorvex.tests.toolbarGeometry.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
-    defaults.removePersistentDomain(forName: suite)
     defer { defaults.removePersistentDomain(forName: suite) }
+    let store = AppStore(core: core, defaults: defaults)
+    let calendarEvent = try await core.createCalendarEvent(
+      title: "Design review", startDate: "2020-01-01", endDate: nil, startTime: "09:00",
+      endTime: "10:00", allDay: false, location: nil, notes: nil)
+    await store.refresh()
     let settings = AppSettingsStore(defaults: defaults)
     settings.setupCompleted = true
     let layout = MainWindowLayout()
@@ -41,6 +43,39 @@ struct WorkspaceToolbarGeometryTests {
       if page == .reviews { await store.selectReviewDay("2020-01-01") }
       try await settle(window, store: store)
       try check(window, page: page, inspector: false)
+      if page == .calendar {
+        let week = try #require(LorvexDateFormatters.ymdUTC.date(from: "2019-12-29"))
+        try await store.refreshCalendarTimeline(anchorDate: week, dayCount: 7, ingestingEventKit: false)
+        let event = try #require(store.calendarTimeline?.events.first { $0.eventID == calendarEvent.id })
+        defaults.set(true, forKey: "calendar.workspace.planRail")
+        try await settle(window, store: store)
+        store.selectCalendarEvent(event)
+        try await settle(window, store: store)
+        #expect(store.inspectorCalendarEvent?.id == event.id)
+        try check(window, page: page, inspector: true)
+        window.setContentSize(NSSize(width: 1320, height: 800))
+        try await settle(window, store: store)
+        try check(window, page: page, inspector: true)
+        store.dismissOpenInspector()
+        try await settle(window, store: store)
+        #expect(store.inspectorCalendarEvent == nil)
+        try check(window, page: page, inspector: false)
+        defaults.set(false, forKey: "calendar.workspace.planRail")
+        window.setContentSize(NSSize(width: 1440, height: 800))
+        try await settle(window, store: store)
+      }
+      if page == .reviews {
+        for mode in [ReviewMode.weekly, .daily] {
+          store.mainReviewMode = mode
+          try await settle(window, store: store)
+          let item = try #require(window.toolbar?.items.first {
+            $0.itemIdentifier.rawValue == "reviews.mode"
+          }?.view)
+          let control = try #require(segmentedControl(in: item))
+          #expect(control.selectedSegment == (mode == .daily ? 0 : 1),
+            "The native review mode must follow programmatic navigation")
+        }
+      }
       if [.tasks, .calendar, .today, .habits, .reviews, .memory, .lists].contains(page) {
         if page == .habits {
           store.habits = try await core.loadHabits(date: store.logicalTodayDateString)
@@ -111,10 +146,13 @@ struct WorkspaceToolbarGeometryTests {
       for rail in [false, true] {
         defaults.set(rail, forKey: "calendar.workspace.planRail")
         for selectedEvent in [event, nil] {
+          store.selectedTaskID = inspectorOpen ? task.id : nil
           if let selectedEvent { store.selectCalendarEvent(selectedEvent) }
           else { store.clearSelectedCalendarEvent() }
           try await settle(window, store: store)
-          try check(window, page: .calendar, inspector: inspectorOpen)
+          #expect(store.inspectorCalendarEvent?.id == selectedEvent?.id)
+          if selectedEvent != nil { #expect(store.selectedTaskID == nil) }
+          try check(window, page: .calendar, inspector: inspectorOpen || selectedEvent != nil)
         }
       }
     }
@@ -153,6 +191,11 @@ struct WorkspaceToolbarGeometryTests {
         }
       }
     }
+  }
+
+  private func segmentedControl(in view: NSView) -> NSSegmentedControl? {
+    if let control = view as? NSSegmentedControl { return control }
+    return view.subviews.lazy.compactMap { segmentedControl(in: $0) }.first
   }
 
   private func clickCalendarMode(in window: NSWindow, fraction: CGFloat) throws {

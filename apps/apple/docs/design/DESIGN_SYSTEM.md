@@ -63,6 +63,8 @@ Rules that follow from the table:
   Audit groups all unresolved work by priority, then puts completed and
   cancelled work in Closed. Each column sorts within groups. Its folds are
   independent of Queue; only Closed starts collapsed.
+  Search starts with matching priority groups, Later, and History expanded.
+  Search folds are temporary; clearing the query restores browsing preferences.
 - A list's own color stays on its icon. On a task row the list's name is
   secondary text beside the tinted icon, so the only colored words on a row
   are the ones that state a date's condition, and the hand-off marker of a
@@ -510,7 +512,9 @@ that hides two items behind an extra hover.
   system inspector. `WorkspaceToolbarBoundary` keeps AppKit's native inspector
   tracking separator after the window-owned search item, leaving the inspector's
   toolbar empty. The separator follows live divider resizing, including wider
-  inspectors; never reserve a fixed inspector width. Calendar and Review mode
+  inspectors; never reserve a fixed inspector width. Main-window Calendar events
+  use that same inspector; the Unplanned Tasks rail keeps its search and scroll
+  position while an event is open. Calendar and Review mode
   controls and Calendar's trailing actions belong to the stable window toolbar
   (`WorkspaceModeToolbar`), using the live workspace's own bindings and geometry.
   A selected workspace claims its principal slot before its asynchronous content
