@@ -114,7 +114,7 @@ struct CommandPaletteView: View {
       flat.enumerated().map { (offset, result) in (result.id, offset) },
       uniquingKeysWith: { first, _ in first })
     return ScrollViewReader { proxy in
-      ScrollView {
+      LorvexScrollView {
         LazyVStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
           if let searchError {
             errorBanner(searchError)
@@ -216,7 +216,7 @@ struct CommandPaletteView: View {
         Task { await load() }
       }
     case .openList(let id, _, _, _):
-      store.openTaskListScope(id)
+      Task { await store.openTaskListScopeAfterReading(id) }
     case .openHabit(let id, _, _, _, _):
       store.applyRouteNavigation(.habit(id))
     case .openEvent(let event, _):

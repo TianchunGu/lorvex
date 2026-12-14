@@ -338,6 +338,11 @@ Failures and what they mean:
   Connect → Business → Agreements if needed. Allow a few minutes for acceptance
   to propagate, then retry API access and only the package validation and
   upload steps; the signed packages do not need rebuilding.
+- `422 ENTITY_UNPROCESSABLE.ANOTHER_BUILD_IN_REVIEW` when submitting a build
+  for Beta App Review: another build of the same version and platform is
+  still waiting for or in that review, and only one may be. Submit the new
+  build once the earlier one is approved or rejected; it keeps its notes and
+  groups meanwhile.
 - `NSURLError -1005` (a lost connection) or an HTTP 504: a transient network
   failure. The script retries the step once; a second failure means re-running
   the step alone (`script/archive_mas.sh --upload`, for example).
@@ -485,11 +490,12 @@ for every build would bury the ones people choose between.
 
 Check these at the start of a maintenance session. Dates are absolute.
 
-- **TestFlight builds expire 90 days after upload.** Apple lists March 12,
-  2027 as the expiration date for both platforms for
-  [build 225](../../../docs/releases/1.0.5-225.md). Allow two weeks for
-  distribution and Beta App Review by uploading a fresh build by February 26
-  if testers still use TestFlight.
+- **TestFlight builds expire 90 days after upload.** Apple lists March 13,
+  2027 as the expiration date for the iOS
+  [build 228](../../../docs/releases/1.0.6-228.md) and the Mac
+  [build 229](../../../docs/releases/1.0.6-229.md). Allow two weeks
+  for distribution and Beta App Review by uploading a fresh build by
+  February 26 if testers still use TestFlight.
 - **Signing material.** The Apple Distribution and Mac installer certificates,
   and every iOS and Mac App Store profile that embeds them, expire on
   2027-07-23. The current Developer ID Application certificate expires on

@@ -255,7 +255,10 @@ func mobileStoreTracksMutatingTaskIDsDuringTaskActions() async throws {
 @Test
 func mobileStoreAllowsDifferentTaskMutationsWhileRejectingSameTaskReentry() async throws {
   let core = StubCoreService(preview: try await makeSeededInMemoryCore())
-  core.completeTaskDelayNanoseconds = 150_000_000
+  // Both completions wait at the gate until the test has looked, however
+  // slowly the run goes.
+  let gate = ReviewGate()
+  core.completeTaskGate = { await gate.hold() }
   let store = MobileStore(
     core: core,
     todayString: { "2026-05-23" }
@@ -266,13 +269,11 @@ func mobileStoreAllowsDifferentTaskMutationsWhileRejectingSameTaskReentry() asyn
   let second = try #require(store.snapshot.today.tasks.first { $0.id != first.id })
 
   let firstMutation = Task { await store.completeTask(first.id) }
-  for _ in 0..<30 where !store.taskIsMutating(first.id) {
-    try await Task.sleep(nanoseconds: 10_000_000)
-  }
+  await gate.waitUntilHeld()
 
   let duplicateMutation = Task { await store.completeTask(first.id) }
   let secondMutation = Task { await store.completeTask(second.id) }
-  for _ in 0..<30 where !store.taskIsMutating(second.id) {
+  for _ in 0..<600 where !store.taskIsMutating(second.id) {
     try await Task.sleep(nanoseconds: 10_000_000)
   }
 
@@ -280,6 +281,7 @@ func mobileStoreAllowsDifferentTaskMutationsWhileRejectingSameTaskReentry() asyn
   #expect(store.taskIsMutating(second.id))
   #expect(store.isMutatingTask)
 
+  await gate.release()
   let duplicateResult = await duplicateMutation.value
   let firstResult = await firstMutation.value
   let secondResult = await secondMutation.value
@@ -548,4 +550,33 @@ func archivedListShortcutRefusesCapture() async throws {
   store.openCapture(in: list)
   #expect(!store.isPresentingCapture)
   #expect(store.captureDraft == MobileCaptureDraft())
+}
+
+@MainActor
+@Test("A closed capture sheet keeps showing its draft until it opens again")
+func mobileCaptureKeepsTheClosedDraftForTheSheet() async throws {
+  let core = try await makeSeededInMemoryCore()
+  let reading = try await core.createList(name: "Reading", description: nil)
+  let store = MobileStore(core: core, todayString: { "2026-05-23" })
+  await store.refresh()
+  store.openListRouteOnCurrentStack(reading.id)
+
+  // Cancel on an untouched sheet opened from a list.
+  store.openCaptureFromCurrentScope()
+  store.closeCaptureEmptyingDraft()
+  #expect(!store.isPresentingCapture)
+  #expect(store.captureDraft == MobileCaptureDraft())
+  #expect(store.closingCaptureDraft?.defaultListID == reading.id)
+
+  // Opening again starts from the list in view, with nothing kept.
+  store.openCaptureFromCurrentScope()
+  #expect(store.closingCaptureDraft == nil)
+  #expect(store.captureDraft.defaultListID == reading.id)
+
+  // Add.
+  store.captureDraft.title = "Pick a book"
+  await store.submitCaptureDraft()
+  #expect(store.captureDraft == MobileCaptureDraft())
+  #expect(store.closingCaptureDraft?.title == "Pick a book")
+  #expect(store.closingCaptureDraft?.defaultListID == reading.id)
 }

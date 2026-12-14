@@ -21,6 +21,12 @@ RULES = [
     # the sheet traps. Sheets unwrap through Binding(unwrapping:) (MobileOptionalBinding.swift),
     # which answers late reads and ignores late writes.
     ('absent', ('dir', 'Sources', True), 'Binding($'),
+    # A scroll view of the Mac app or the shared views is a LorvexScrollView,
+    # whose always-shown scroll bar draws no opaque track over the page.
+    ('absent_except', ('dir', 'Sources/LorvexApple', True), ' ScrollView {', []),
+    ('absent_except', ('dir', 'Sources/LorvexApple', True), ' ScrollView(', []),
+    ('absent_except', ('dir', 'Sources/LorvexCore', True), ' ScrollView {', ['Sources/LorvexCore/Support/LorvexScrollView.swift']),
+    ('absent_except', ('dir', 'Sources/LorvexCore', True), ' ScrollView(', ['Sources/LorvexCore/Support/LorvexScrollView.swift']),
     # --- mobileWorkspaceLoadingStatesDoNotReuseEmptyStates ---
     ('contains', ('file', 'Sources/LorvexMobile/MobileStoreTasksHomeView.swift'), 'MobileSkeletonRows'),
     ('contains', ('file', 'Sources/LorvexMobile/MobileStoreHabitsView.swift'), 'MobileSkeletonRows'),
@@ -96,10 +102,12 @@ RULES = [
     # its file. The listed files hold one tap each that needs none: the month cell's
     # task chips sit inside a cell that is itself the focus stop, the week grid's
     # empty-area tap creates an event (New Event is the keyboard path), quick-add
-    # and checklist taps only focus fields that Tab reaches, and the toast and the
-    # milestone card dismiss themselves.
+    # and checklist taps only focus fields that Tab reaches, the toast and the
+    # milestone card dismiss themselves, and the all-day strip's edge resets on a
+    # double-click while VoiceOver moves it as a slider, a row at a time.
     ('paired', ('dir', 'Sources/LorvexApple', True), '.onTapGesture', '.lorvexKeyboardActivation', {
         'Sources/LorvexApple/Views/CalendarMonthGridDayCell.swift': 1,
+        'Sources/LorvexApple/Views/CalendarWeekGridAllDayRows.swift': 1,
         'Sources/LorvexApple/Views/CalendarWeekGridView.swift': 1,
         'Sources/LorvexApple/Views/HabitMilestoneCelebrationView.swift': 1,
         'Sources/LorvexApple/Views/LorvexToast.swift': 1,
@@ -271,7 +279,6 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/SettingsActivitySections.swift'), 'style: .inline'),
     ('count_eq', ('file', 'Sources/LorvexApple/Views/SettingsActivitySections.swift'), 'LorvexEmptyStatePanel(', 2),
     # --- macOSReopenPlaysItsFeedback ---
-    ('contains', ('file', 'Sources/LorvexApple/Stores/AppStoreSelectedTaskActions.swift'), 'updatedToday = try await core.reopenTask(id: task.id)\n        feedbackProvider.playFeedback(.taskReopened)'),
     ('contains', ('file', 'Sources/LorvexApple/Stores/AppStoreSelectedTaskActions.swift'), 'func reopenSelectedTask() async'),
     ('contains', ('file', 'Sources/LorvexApple/Stores/AppStoreSelectedTaskActions.swift'), 'let updatedToday = try await core.reopenTask(id: id)\n      feedbackProvider.playFeedback(.taskReopened)'),
     # --- pastItemsFadeTheirMarksNotTheirWords ---

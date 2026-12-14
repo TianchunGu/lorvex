@@ -130,7 +130,7 @@ them on an otherwise idle Mac; the numbers are from a debug build.
 | `PerformanceBenchmarks.swift` | guardrails with a threshold each: `AppStore.refresh` over a seeded in-memory store, the widget projector, export, MCP dispatch, Spotlight documents | `LORVEX_BENCH=1 script/verify_swift.sh --filter benchmark` |
 | core `LorvexBenchmarks` | the core's reads, writes, search, and sync apply at 1,000 and 10,000 tasks | `cd core && LORVEX_BENCH=1 swift test -j 4 --filter LorvexBenchmarks` |
 | `ResponsivenessTests` (iOS UI tests) | in the simulator, over the sample day with the stress content: launch time to a responsive first frame (XCTest's launch metric), and the late frames and long stretches of main-thread work while flinging each main screen, switching tabs, opening a task, and opening capture | `script/ios_sim_responsiveness.sh --optimized <outdir> [test …]` |
-| Mac frame probe (`--ui-preview`) | on the Mac, in a visible window over the sample day: the late frames and the stretches of main-thread work while switching workspaces, hiding and showing the sidebar, opening and closing the task inspector, completing and reopening a task, and adding one, on Today or another workspace | `script/macos_responsiveness.sh <outdir> [scenario …]` |
+| Mac frame probe (`--ui-preview`) | on the Mac, in a visible window over the sample day: the late frames and the stretches of main-thread work while switching workspaces, hiding and showing the sidebar, opening and closing the task inspector, completing and reopening a task, adding one, and switching between lists, on Today or another workspace | `script/macos_responsiveness.sh <outdir> [scenario …]` |
 
 The app drives each interaction itself and measures it: with the DEBUG
 launch argument `-lorvexFrameProbe <scenario>:<label>`,
@@ -180,11 +180,23 @@ first stretch and builds the workspace in a later one, so there `response_ms`
 is the time to the highlight and `worst_busy_ms` the workspace's own stretch.
 Memory has no row in the list and opens through the store, so its
 `response_ms` is the workspace's stretch.
+The `lists` scenario picks up to four lists in the sidebar's list in turn,
+three rounds, and writes one `LISTPROBE|<step>|shown_ms=…|scrolled_from=…|offset=…`
+line per pick to `shown.txt`: `shown_ms` is the time from the pick until a
+frame with the list's own rows is committed, and in the last round the list on
+screen is first scrolled to its bottom (`scrolled_from`, points below its top),
+so `offset` shows where the next list starts. The sample day has two lists;
+`LORVEX_RESPONSIVENESS_ARGS=-lorvexSeedStressData` gives four, one of them
+long.
 The interval is the one the display link kept
 during the run (`hz`, from the median gap), because the system can offer a
 window fewer frames than its display's fastest rate: a 120 Hz display has
 been seen to give this window 60. The window has to be on screen: a covered
 window draws no frames, and the script fails a run that reports `visible=0`.
+A locked screen covers every window, so a Mac left alone long enough to lock
+cannot be measured. A run on a locked screen does not give usable main-thread
+figures either: with no frames to draw, a sidebar step was reported busy for
+the whole step.
 The numbers are the Mac's own, and they rise when anything else is building
 or testing on the Mac, so compare two builds by running them in turn. A step that awaits the store first
 (`complete`, `capture`) reports a `response_ms` near zero, because the main
@@ -313,13 +325,20 @@ live divider dragging still need hands-on verification.
 `script/ui_tour_macos.sh <light|dark> <outdir>` photographs the DEBUG
 `--ui-preview` window, which never becomes key, at about 57 stops over a seeded
 in-memory core with EventKit and CloudKit off. Toolbar and prominent buttons
-therefore draw in their inactive gray. Image size depends on the display, so
-compare pixels only between tours from the same machine. Launch arguments go in
+therefore draw in their inactive gray. The tour hosts the main window's view
+in a window of its own, not the `Window` scene, and there the trailing
+inspector gets no top safe area: its title sits beside the toolbar items, where
+the app puts it below the toolbar. Judge an inspector's top spacing in the app.
+Image size depends on the display, so compare pixels only between tours from
+the same machine. Launch arguments go in
 `LORVEX_TOUR_EXTRA_ARGS`:
 
 - language: `"-AppleLanguages (de) -AppleLocale de_DE"`; Arabic needs no extra
   right-to-left flag;
 - data: `-lorvexSeedStressData`, `-uiPreviewEmptyStore`;
+- scroll bars: `-AppleShowScrollBars Always` draws the scroll bars a mouse
+  without a scroll ball shows, with `-lorvexSeedStressData` so the pages
+  overflow;
 - clock: `-lorvexPreviewNow HH:mm` (DEBUG only, default 11:20); a tour started
   just before midnight shows two different days;
 - accessibility: `-lorvexDifferentiateWithoutColor`, `-uiPreviewDumpAX`
@@ -337,7 +356,9 @@ AppKit-backed views. `script/widget_gallery_macos.sh <outdir>` renders the Mac
 widgets offscreen in light and dark.
 
 The Today tour also captures `today-featured-selected` (when a featured task
-exists) and `today-row-selected` after the event stop. Use a
+exists), `today-row-selected`, and `today-row-completed` (the first task row
+just completed, held in place before it moves to Done) after the event stop.
+Use a
 `1000x600` window to include the in-column schedule and its event selection.
 
 For actual keyboard focus, run the isolated offscreen-window test with

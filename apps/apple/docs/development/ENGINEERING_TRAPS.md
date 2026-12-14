@@ -229,6 +229,165 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   modifier.** Wrap it in another modifier, such as `.onGeometryChange`, and
   the split view ignores it and gives the column its default width. Measure
   inside it.
+- **The main window's width is read from the window, not from the split view
+  in it.** As the inspector starts to open and as it finishes closing, the
+  split view asks for more width than the window has (the workspace's pane at
+  its full width with the inspector beside it), and for a frame or two SwiftUI
+  lays the `NavigationSplitView` out that wide: 1461 to 1924 points were
+  measured in a 1440 point window whose own frame never changed. A geometry
+  reading of the split view carried those widths into everything computed
+  from the window's width, among them the task inspector's ideal width, which
+  moved between 492 and 500 points during one opening.
+  `WindowMinWidthEnforcer` reports the `NSWindow`'s content width to
+  `MainWindowLayout` instead.
+- **A workspace that is costly to lay out is laid out once for the
+  inspector's slide, not once for each of its frames.** AppKit resizes the
+  workspace's pane on every frame of the slide, and a page whose text wraps
+  or whose rows choose among layouts by width does that work again each time.
+  `MainWindowLayout.inspectorSlideWidths(inspectorOpen:showsTask:)` gives
+  the width the pane has once the slide is over, from the update that opens
+  or closes the inspector; Today lays its column out for that width
+  (`TodayPageFrame`) and has its pane's width again when the layout reports
+  the slide over. The move to that width must not be animated, or the column
+  is laid out on every frame of the animation instead: an animation keyed to
+  a value that changes in the same update reaches the column through its
+  container, and a `.transaction` on the container that clears the animation
+  while the page has a frame keeps it out. Where Today's rail stays beside
+  the inspector, the rail's width follows the pane's on each frame instead,
+  and the `Layout` that places the column and the rail works it out from its
+  own bounds (`TodayPageLayout.railWidth(inRow:share:)`): a width that
+  changes on each frame, passed in as a view's input, builds that view's
+  body again on each frame. The page's body is then built once for the
+  slide; the rail's own content, whose grid reads its width, is laid out
+  again on the frames where its width changes, which are those where the
+  pane is narrower than the full column and the widest rail.
+- **The inspector's width at the end of its slide is read from the split
+  view, not worked out.** The widths come from the AppKit split view that
+  holds the workspace's pane and the inspector (`InspectorSplitObserver`).
+  On macOS 27.2, while the inspector slides in, its column's frame grows
+  frame by frame (0, 83, 228, 284, 320 points in one opening), and the view
+  the column holds, the split view item's view, has its final width from the
+  first of those frames. That is the width to lay a workspace out for, and
+  the frame in which the column has reached it is the end of the slide.
+  Until a frame shows that width, an opening uses an expected one: the ideal
+  width the column is given then, at which six of six measured openings
+  stood, two of them after the divider had been moved and the inspector
+  closed. Changing the column's ideal width while it
+  stands open does not move it; changing its range brings it inside the new
+  range. Closing, the column slides out and the pane fills the split view
+  on the last frame. An opening that gives a workspace no widths reads the
+  view's width in the same way, for its own end alone: the width the
+  column was expected to open at does not hold where the window grows for
+  the inspector.
+  Other versions of macOS are not measured. `MainWindowLayout` therefore
+  takes the view's width only once a frame has shown the view wider than its
+  column. Where a frame shows the view as wide as a column that has only
+  started to slide in, that opening keeps the expected width, and no later
+  opening in the window has widths: a workspace follows its pane through
+  them. Where the split view shows no such view at all, every opening keeps
+  the expected width, and a slide no frame ends is over after
+  `MainWindowLayout.inspectorSlideAllowance`.
+- **Only the inspector moves the pane during a slide with widths.** A
+  sidebar that shows or hides while the inspector slides resizes the pane as
+  well, and the split view is laid out wider than its area until the sidebar
+  is in. `MainWindowLayout` drops the slide's widths when the sidebar's
+  visibility changes, and a workspace follows its pane through the rest of
+  the slide.
+- **The inspector is told to show or hide only while it is at rest.** On
+  macOS 27.2, `.inspector(isPresented:)` told to close while its column
+  still slides in leaves that column on screen, part of the way in and
+  empty, with the binding reading false; told to open while the column
+  slides out, it finishes closing and sets the binding to false. So the
+  binding does not read the selection. It reads
+  `MainWindowLayout.presentsInspector(wanted:)`, which follows the selection
+  while the inspector is at rest and holds where the slide is heading
+  until the slide is over: the column is at its whole width, or closed, in
+  a frame the split view reports or in a reading the layout takes of it, or
+  `MainWindowLayout.inspectorSlideAllowance` has passed. A view that needs
+  to know whether the inspector is on screen reads the same, not
+  `AppStore.isMainInspectorOpen`, which says what the selection asks for.
+- **A slide's end is told on any frame the split view has room for.** Where
+  the inspector takes the sidebar's place the split view is as wide as the
+  window, which is wider than the area right of the sidebar that a
+  workspace's widths are worked out in. Passing those frames over left
+  every opening on such a screen to end by the allowance, and a closing
+  asked for in that second waited for it. `MainWindowLayout` ends a slide
+  on a frame no wider than the room the split view has: the window's
+  width, less the sidebar's while the sidebar shows. With the layout told
+  that its screen is 1147 points wide, an opening ended about 0.3 s after
+  its first frame, and a closing asked for 0.5 s after the opening began
+  started about 0.05 s later.
+- **A frame that changes the inspector's view and leaves the pane alone is
+  not reported.** An event selected while a task inspector slides in brings
+  the column inside the event's range, and the view in it narrows to the
+  column after the pane has stopped. No layout pass of
+  `InspectorSplitObserver` follows and no resize notification, and that
+  opening ended only by the allowance, 1.04 s after it began. While the
+  inspector slides, `MainWindowLayout` reads the split view itself every
+  `MainWindowLayout.inspectorCheckInterval` (`readWorkspaceSplit`) and
+  takes what it reads as a frame; the same opening then ended within
+  0.31 s of its first frame in two runs.
+- **SwiftUI sets the inspector's binding to false when a closing it was
+  told to make comes to its end.** By then the selection may ask for the
+  inspector again, and clearing it there loses that. The binding
+  (`MainWindowLayout.inspectorPresentation(wanted:dismiss:)`) takes a
+  dismissal only while `MainWindowLayout.inspectorStandsOpen`.
+- **The split view drops a request to hide the inspector that comes just as
+  the column reaches its width.** On macOS 27.2 a request made in the update
+  after the frame that shows the column all the way in was dropped in all
+  twelve tries, and one made 40 ms or more later was taken. Nothing the
+  split view publishes changes in between: not its collapse flags, its
+  frames, its constraints, or its resize notifications. SwiftUI passes the
+  binding's value on again whenever the view that presents the inspector is
+  updated. So `MainWindowLayout` does not wait for a moment it cannot see:
+  at each `inspectorCheckInterval` of a slide it reads the split view, and
+  while the split view has not begun to follow it counts
+  `inspectorAskCount` up. Making the binding reads the count, which updates
+  `ContentView`. A closing has begun once the split view counts the
+  inspector as hidden or shows its column narrower than it was. One more
+  request was enough each time.
+- **An inspector with no view in it loses its column widths.**
+  `.inspectorColumnWidth` reaches the split view through a view. With the
+  selection cleared the inspector's content was empty, the column took the
+  split view's own minimum of 270 points, and every closing began with the
+  column snapping to that width. `ContentView` keeps a clear view in the
+  inspector while it has nothing to show, and
+  `MainWindowLayout.inspectorShowsTask(selected:)` keeps the widths of what
+  the inspector last showed until it has closed.
+- **A closing begins with the column at the ideal width it is given.** On
+  macOS 27.2 the split view brings the inspector's column to its ideal
+  width in the first frame of a closing, whatever width it stood at: a
+  task shown in a column 320 points wide, because an event was selected
+  first, widened to its ideal 441 points and slid out from there, and a
+  column that an event had narrowed to 380 points dropped to 320. While the
+  split view does not show the inspector,
+  `MainWindowLayout.inspectorColumnIdealWidth(presented:showsTask:)` is
+  the width the column last stood open at, so a closing begins where the
+  column stands: at 320 and 380 points in those two cases, and at 380 and
+  500 points after the divider was moved there. The next opening has its
+  subject's ideal width again.
+- **Today's schedule moves between the column and the rail only while the
+  inspector is at rest.** A window that grew for the inspector fits the rail
+  once the inspector closes. The page keeps its placement through the
+  closing slide, where it is laid out once without animation, and takes the
+  new one when the slide is over, as an animated change of its own. The
+  placement it keeps is recorded, as the page is laid out, in a reference
+  the view holds in `@State`. A `@State` value written from `onChange` takes
+  effect in a later update: a layout in the same main-actor turn, such as an
+  opening right after the window narrowed, still reads the value before it.
+- **The split view's width is one point less than the width right of the
+  sidebar, and between its pane and an open inspector stands a one point
+  divider.** Take both from the split view. Its width is valid on any frame
+  that fits the area right of the sidebar, at rest or not, so a width kept
+  from before a slide goes stale when the window is resized during it.
+- **A window too narrow for the inspector grows a frame or two after the
+  inspector starts to open.** `WindowMinWidthEnforcer` widens it one turn of
+  the run loop later, and until then the sidebar is squeezed to its narrowest
+  and the split view is laid out wider than the area it has (1275 points in
+  an area of 1140 in one opening). The pane's widths during such an opening
+  follow no single slide, so `MainWindowLayout` gives none for it, as it
+  gives none on a screen where the inspector takes the sidebar's place, and
+  a workspace follows its pane. A window grows once and stays that wide.
 - **A scroll asked for while a window opens is dropped.** macOS sizes a scroll
   view more than once as its window opens (a first pass can report a container
   a few dozen points tall), and `ScrollPosition.scrollTo` or
@@ -238,6 +397,14 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   size reported while the window opens may not be the one that holds, so ask
   again when the size changes under a view the person has not scrolled
   (`CalendarTimeAxisTracker`).
+- **A scroll asked for from `onChange` can land after the frame it is for.**
+  `ScrollViewReader.scrollTo` called from the `onChange` of the value whose
+  update replaced a list's rows sometimes takes effect a frame after those
+  rows are drawn, so the new rows appear at the old offset and then jump. A
+  list whose rows must start at the top when they are replaced gets a new
+  identity with them, which gives it a new scroll view at the top in the same
+  frame (`TasksView` per list scope); the probe's `lists` scenario checks the
+  offset after each switch.
 - **A workspace can be open in two windows that share one store.** The main
   window and a workspace's own window (⌥⌘1–⌥⌘5) draw from the same
   `AppStore`. A value a window derives from its own size and writes to the
@@ -296,8 +463,11 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   nothing for that long. The sidebar's rows go through `SidebarPick`: it
   shows the row as selected at once and calls the store's navigation in the
   run loop turn after that frame is committed
-  (`MainRunLoop.afterNextCommit`). The repeats of a held key wait instead
-  until they stop, so the rows an arrow key passes are not built. Do not
+  (`MainRunLoop.afterNextCommit`). A list opens once its first rows are
+  read (`openTaskListScopeAfterReading`, at most 150 ms), so its header and
+  rows appear in one frame instead of the header over a loading row; the
+  row stays shown as selected meanwhile. The repeats of a held key wait
+  instead until they stop, so the rows an arrow key passes are not built. Do not
   move the delay to the other side, with the store navigating at once and
   the content following a frame later: navigating also clears the search
   text and the inspector's selection, and for some destinations the list
@@ -310,6 +480,18 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   it, so `view.window` read once after `makeNSView` is sometimes nil, and
   `updateNSView` does not run again while the inputs stay the same
   (`WindowMinWidthEnforcer`).
+- **A scroll bar the system shows at all times paints an opaque track.** With
+  "Show scroll bars: Always", or a mouse without a scroll ball, AppKit draws
+  the legacy scroller: a near-white track the full height of the scroll view,
+  over whatever tint the page has. SwiftUI's `ScrollView` offers no style for
+  it. Skipping the track alone is not enough: AppKit's knob is blended for the
+  track and turns dark gray on the page. `LorvexScroller` draws no track and its
+  own knob in `tertiaryLabelColor`; use `LorvexScrollView` for every scroll
+  view the Mac shows, and `LorvexScrollerAnchor` behind a `List` row. Check with
+  `LORVEX_TOUR_EXTRA_ARGS="-AppleShowScrollBars Always -lorvexSeedStressData"`,
+  since a scroll bar shows only when the content overflows. In a test,
+  `cacheDisplay` records nothing of a stock `NSScroller`, which AppKit draws in
+  layers; only a subclass that overrides a drawing method draws into it.
 
 ## Lists, sheets, and dialogs
 
@@ -331,6 +513,10 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   their role; `mobileNeutralSwipeStyle()` (`.tint(nil)`) gives gray.
 - A `.sheet` attached to a `Section` can need two taps; attach tap-driven
   presentations to the tapped view.
+- **A sheet keeps drawing from live state while it slides away.** Emptying
+  the state it shows in the same turn that closes it changes its fields on
+  the way out (a list label turns into Inbox). Keep what it showed until
+  `onDismiss`, as the capture sheet does with `closingCaptureDraft`.
 - A root `.tint` reaches only views inside it. Put `.tint(.accentColor)` last
   in the root body, or sheets draw a black Cancel.
 - iPad sheets are floating cards sized by their detents, and
@@ -390,12 +576,18 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   `.focusEffectDisabled(false)` cannot override an outer `true`; restore
   `.environment(\.isFocusEffectEnabled, true)` on independent child controls.
 - Every animation goes through `Sources/LorvexCore/Support/LorvexReduceMotion.swift`
-  (`lorvexAnimated`, `.reduceMotionAnimation`, `.reduceMotionBounce`,
-  `.reduceMotionPop`); SwiftUI does not gate `withAnimation` or `.animation` on
-  Reduce Motion. Its timing is a `LorvexDesign.Motion` token, chosen by the
-  table in `docs/design/DESIGN_SYSTEM.md` section 9 (`verify_design_tokens.py`
+  (`lorvexAnimated`, `.reduceMotionAnimation`, `.reduceMotionFade`,
+  `.reduceMotionBounce`, `.reduceMotionPop`); SwiftUI does not gate
+  `withAnimation` or `.animation` on Reduce Motion. Its timing is a
+  `LorvexDesign.Motion` token, chosen by the table in
+  `docs/design/DESIGN_SYSTEM.md` section 9 (`verify_design_tokens.py`
   rejects a literal curve). A pop-and-return scale must be skipped under
-  Reduce Motion, not only un-animated. Any new fold header applies
+  Reduce Motion, not only un-animated. `.reduceMotionAnimation(_:value:)`
+  on a view also animates where its container puts it and how large, when
+  those change in the same update as the value; a view that is to fade
+  where it is put uses `.reduceMotionFade(opacity:)`, whose animation is for
+  the opacity alone and leaves the view's place to whatever else animates
+  that update. Any new fold header applies
   `.lorvexFoldState(isExpanded:)` so VoiceOver reads whether it is open.
 - Mac window shortcuts are Option-Command 1 to 5; Shift-Command 3, 4, and 5
   belong to the system screenshot tools. Check the menus for a conflict before

@@ -98,7 +98,17 @@ day, works through Today's list, and drives keyboard-first workflows.
   headers: started first, then the canonical order, a timed task with its
   time leading the metadata. Then the quick-add field, then Done, which folds
   on request. A row reveals its Start (or Pause) button and its Defer button
-  on hover. Arrow keys follow the column's rows in that on-screen order. ✅
+  on hover. Arrow keys follow the column's rows in that on-screen order.
+  A task completed on Today, by its circle, the Complete command or a batch,
+  shows done at once and keeps its place, in the list, at the top, or on the
+  schedule. Today's column stays as it stood at the click, its count of what
+  is left included, until 1.5 s after the latest completion; the finished rows
+  then move to Done together. A run of completions therefore moves no row
+  under the pointer, though a change from elsewhere to another task, such as
+  an assistant's edit or another device's, shows as it arrives. The hold is
+  Today's alone: the menu bar and the widgets show the task done as soon as
+  the write returns. Clicking a finished row's circle again, or ⌘Z, shows it
+  open where it stands. ✅
 - The rail (`TodayDayRail`) is the Calendar's day grid for today: calendar
   events and timed tasks drawn to scale under a "Schedule" label, a red line
   where the clock sits, and free time as the room between blocks. It opens
@@ -110,9 +120,12 @@ day, works through Today's list, and drives keyboard-first workflows.
   once the column has its 720 pt of text and its insets, between 320 and
   460 pt (`TodayPageLayout`). An all-day strip stands above the grid on a day
   with an all-day event. While the inspector is open it takes the rail's place
-  unless the window fits all three panes, so the column keeps its rows; the
-  rail returns scrolled to where the person left it when the inspector
-  closes. ✅
+  unless the pane beside it, at the inspector's own width (up to 500 pt for a
+  task), holds the column's full width and the narrowest rail, so the column
+  keeps its rows; the rail returns scrolled to where the person left it when
+  the inspector closes. Where the rail stays, it narrows as the inspector
+  slides in and widens as it slides out, and the column keeps its full width.
+  ✅
 - In a window too narrow for a 480 pt column beside the rail, the schedule
   stands in the column instead, under a "Schedule" label above the tasks
   without a time: events and timed tasks as rows in time order, a red line

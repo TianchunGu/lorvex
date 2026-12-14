@@ -104,7 +104,7 @@ struct ListsWorkspaceView: View {
   }
 
   private var listOverview: some View {
-    ScrollView {
+    LorvexScrollView {
       WorkspaceDashboardLane {
         LazyVStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
           ForEach(Array(filteredCatalogLists.enumerated()), id: \.element.id) { index, list in
@@ -172,7 +172,7 @@ struct ListsWorkspaceView: View {
   }
 
   private func openListScope(_ id: LorvexList.ID) {
-    store.openTaskListScope(id)
+    Task { await store.openTaskListScopeAfterReading(id) }
   }
 
   /// The line under the Lists title: the scope filter, or no line when the

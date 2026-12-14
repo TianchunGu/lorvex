@@ -205,12 +205,33 @@ person living with the app, and then a decision.
   tests with an injected key state and has not been driven with a real
   keyboard.
 
+  A list picked in the sidebar, the Lists catalog or the command palette
+  opens once its first rows are read, at most 150 ms, so its header and
+  rows are drawn in one frame; before, the header was drawn over a loading
+  row that the rows replaced in a later frame. Each switch still builds the
+  list's views anew, about 70 to 90 ms of main-thread work, nearly all of it
+  SwiftUI's update and layout of the list. Holding the list's content
+  constant in a probe build halves that; keeping the list's view across
+  lists saves only about 10 ms, and its scroll position could not be reset
+  in the same frame, so each list still gets a view of its own. Picked in
+  turn in the sidebar, medians of 15 switches on the sample day and 11 with
+  the stress data:
+
+  | Data | Build | Until the list's rows are drawn (ms) | Main thread busy (ms) | Longest stretch (ms) |
+  | --- | --- | ---: | ---: | ---: |
+  | Sample day, 2 lists | Before | 79 | 84 | 29 |
+  | Sample day, 2 lists | After | 78 | 81 | 50 |
+  | Stress data, 4 lists | Before | 89 | 92 | 34 |
+  | Stress data, 4 lists | After | 92 | 93 | 57 |
+
+  The work that was split across the loading frame and the rows' frame now
+  falls in one stretch, during which the sidebar's highlight is already
+  drawn and nothing moves.
+
   The other steps, medians of three or four repeats:
 
   | Step | Main thread busy in the step (ms) | Longest stretch (ms) | Longest gap between frames (ms) |
   | --- | ---: | ---: | ---: |
-  | Open the task inspector, Today | 698 | 346 | 176 |
-  | Close it, Today | 454 | 250 | 132 |
   | Open the task inspector, All Tasks | 445 | 156 | 102 |
   | Close it, All Tasks | 246 | 71 | 78 |
   | Reopen, Today | 379 | 131 | 54 |
@@ -223,6 +244,115 @@ person living with the app, and then a decision.
   | Hide the sidebar, Today | 184 | 41 | 42 |
   | Show the sidebar, All Tasks | 176 | 29 | 44 |
   | Hide the sidebar, All Tasks | 172 | 30 | 25 |
+
+  Today is laid out once for the inspector's slide, for the width its
+  column has when the slide is over, instead of once for each frame
+  (`apps/apple/docs/development/ENGINEERING_TRAPS.md`, Layout). On the same
+  Mac at 120 Hz, a 1440 point window, the build before the change and the
+  build with it run in turn, medians of 16 repeats each (2026-12-12):
+
+  | Step | Main thread busy in the step (ms) | Longest stretch (ms) | Late frames | Longest gap between frames (ms) |
+  | --- | ---: | ---: | ---: | ---: |
+  | Open the task inspector, Today | 469 → 393 | 134 → 132 | 8 → 4 | 96 → 86 |
+  | Close it, Today | 473 → 364 | 158 → 70 | 7 → 4 | 124 → 73 |
+
+  The first stretch of an opening, about 130 ms, builds the inspector's
+  content and is the same in both builds. On All Tasks, one run of four
+  repeats of each build gave 422 and 436 ms for an opening and 263 and
+  264 ms for a closing. A recording of the window, read frame by frame,
+  shows the difference in motion: before, the column kept its width for
+  about 220 ms after an opening began and then narrowed in steps, and in a
+  closing it was squeezed to 725 points for about 100 ms beside the
+  returning rail and then widened in steps, wrapping the briefing again
+  each time; after, the column has its final width in the first frame of
+  each slide and the rail fades in place. The window stood behind another
+  app's window during the timed runs, which the probe counts as visible.
+
+  The inspector is told to show or hide only while it is at rest, and its
+  column slides out from the width it stands at
+  (`apps/apple/docs/development/ENGINEERING_TRAPS.md`, Layout). Before
+  that, every closing began with the column snapping to 270 points. Run in
+  turn with the build before it, medians of 12 repeats each (2026-12-13): a
+  closing on Today 373 → 322 ms of main thread and 4 → 2 late frames, a
+  closing on All Tasks 284 → 293 ms with the longest gap between frames
+  70 → 56 ms, and openings unchanged (403 → 401 ms on Today, 429 → 435 ms
+  on All Tasks). A screen too narrow for all three columns was stood in
+  for by telling the layout that its screen is 1147 points wide; a real
+  screen that narrow, and macOS 15 and 26, are not measured. There the
+  layout takes a slide's end from the same readings of the split view, and
+  a slide whose end it cannot tell is over after one second.
+
+  Today decides whether its rail stays beside the open inspector by the
+  pane's width beside the inspector at the inspector's own width, which for
+  a task is up to 500 points, and where the rail stays it narrows as the
+  inspector slides in and widens as it slides out, so the column keeps its
+  full width (`TodayPageLayout`). Before, the rule took every inspector to
+  be 320 points wide: in a window about 1680 to 1860 points wide (with a
+  232 point sidebar) a task's inspector kept the rail on screen and
+  squeezed the column below its full width, and where the rail stayed, the
+  column was squeezed in the first frames of each closing. Run in turn with
+  the build before it on the same Mac, with a 180 point sidebar, medians of
+  12 repeats each (2026-12-13): in a 1760 point window, where a task's
+  inspector now takes the rail's place, an opening on Today 336 → 304 ms
+  of main thread and 9 → 2 late frames, a closing 321 → 276 ms and 8 → 1;
+  in a 1843 point window, the widest this display allows, where the rail
+  stays and narrows, an opening 344 → 334 ms and 7 → 8 late frames, a
+  closing 299 → 281 ms and 6 → 6.
+
+  Not measured for this change: macOS 15 and 26, whose split view the
+  inspector's final width is read from (measured on macOS 27.2 only, with a
+  check at run time that turns the single layout off where the reading
+  does not hold); a screen too narrow for all three columns and a window
+  that grows for the inspector, where Today follows its pane as before; an
+  inspector edge dragged with the mouse (after the probe moved the divider,
+  the inspector reopened at its ideal width both times); and an update that changes
+  Today's rows as it closes the inspector, such as deleting the open task,
+  where the column's own animation still animates its width.
+
+  A click on a task row, a task block on Today's rail, a task in the
+  Calendar's plan rail, a habit card or an event opens its inspector, or
+  closes it when that subject is open. The second click of a double-click
+  does nothing (`InspectorClickGate`), so a double-click leaves the
+  inspector as its first click left it; before, it opened the inspector
+  and closed it again, two whole slides of about 0.6 s together. Return
+  and Space on a focused row are never taken for a second click. The gate
+  uses the system's double-click interval, which a person can lengthen in
+  Accessibility settings. With a longer interval, a click meant to close a
+  subject soon after the click that opened it is taken for the second
+  click of a double-click and does nothing, as it would be anywhere else
+  on that Mac.
+
+  Found while measuring and open: a closing removes the inspector's
+  content in its first frame, because the selection it draws is already
+  gone, and an empty panel slides out. The task inspector is the live
+  editor of the selection, and its draft is cleared with the selection, so
+  showing it through the slide needs either a read-only copy of the editor
+  built from values or a picture of the panel taken before SwiftUI
+  replaces its content; neither has been built.
+
+  A task completed on Today shows done in its row at once, before the
+  write returns, and Today's column stays as it stood at the click until
+  1.5 s after the latest completion; the finished rows then move to Done
+  together (`TodayCompletionHold`). Before, the row left the list in the
+  frame its status changed, so its check and bounce were never seen, Done
+  grew in a second change a moment later, and the next task could jump to
+  the top. Three completions 0.8 s apart and then the held rows leaving,
+  run three times on each build in turn, medians of the nine completions
+  (2026-12-13, M4 Pro at 120 Hz, a 1440 point window): a completion 324 →
+  510 ms of main thread, 79 → 51 ms longest stretch and 11 → 7 late frames;
+  the three rows leaving together 332 ms, a 92 ms longest stretch and 6
+  late frames. Over the three completions and the leave, the main thread
+  works about 1.9 s against 1.0 s, with 27 late frames against 33. The
+  check is committed after 18 to 37 ms of main-thread work from the click,
+  where before the first change waited for the write. In an earlier version
+  of the change, one run without the check and bounce measured about 400
+  ms a completion, so about 125 ms of the added work is that feedback,
+  which now plays; the rest is a second update of the page at the click.
+  The bounce alone was measured on 2026-12-13 by building without it: it
+  keeps the window updating on every frame for about 0.4 s after the row
+  has settled, about 100 ms of main thread in all, but at 3 to 6 ms a
+  frame it stays inside the frame and drops none, and the first 0.3 s and
+  the late frames were the same without it. It is kept.
 
   What is left, by cause. Time Profiler recordings cut at the probe's steps
   put about a tenth of the main-thread time, or less, in the app's own
@@ -260,12 +390,24 @@ person living with the app, and then a decision.
     and the pane and the toolbar go on showing the workspace before
     (`apps/apple/docs/development/ENGINEERING_TRAPS.md`, Layout). Any way of
     keeping a workspace alive has to pass that sequence first.
-  - While the inspector or the sidebar slides, each frame lays the workspace
-    out again at the new width: text is measured again (102 ms of an
-    inspector opening on Today), the day rail's blocks are placed again
-    although the rail is hidden, and AppKit rebuilds the window's drag region
-    through every hosted AppKit view (27 ms of a sidebar slide). Opening the
-    inspector on Today costs most because the page also changes shape.
+  - While the sidebar slides, and while the inspector slides beside a
+    workspace other than Today, each frame lays the workspace out again at
+    the new width: text is measured again, and AppKit rebuilds the window's
+    drag region through every hosted AppKit view. Today is laid out once
+    for the inspector's slide. What an opening still costs there, about 390
+    ms, is close to what it costs on All Tasks: the inspector's own content
+    and the split view's frames. A sidebar slide on Today (2026-12-13, 120
+    Hz, a 1440 point window) holds the main thread for a longest stretch of
+    24 to 33 ms (medians; worst 41) with 3 to 5 late frames (worst 15), and 18 to 28 ms
+    (worst 32) with 2 on All Tasks. Of its 212 ms of main thread, SwiftUI's
+    layout pass is about 107 ms, of which measuring views, the sidebar's and
+    the workspace's together, is about 20 ms; the rest of the pass updates
+    and draws the window on each frame. The drag region takes 27 ms and the
+    split view's own resizing about 15 ms. Laying the workspace out once for
+    the slide, as Today does for the inspector, would save at most those 20
+    ms, so it is not built: the split view's
+    traps listed in `apps/apple/docs/development/ENGINEERING_TRAPS.md`
+    (Layout) make it a large change for a small gain.
   - A task change on Today no longer notifies Today's readers twice. A
     write returns a Today snapshot read before the write advances the change
     sequence, and the full local refresh that follows every commit (the
@@ -284,13 +426,32 @@ person living with the app, and then a decision.
     Time Profiler recordings run in turn: completing 342 to 300 ms,
     reopening 376 to 331 ms. Other builds were running on the Mac
     throughout, so the gaps between frames could not be compared.
-  - What a completion on Today still costs, of about 300 ms: 105 ms in the
-    window's layout pass, where SwiftUI updates its graph and lays out on
-    each frame of the animation; 55 ms committing and drawing layers; 35 to
-    45 ms rebuilding the window's drag region on each of those frames, which
-    SwiftUI answers by walking the window's view responders and hosted
-    AppKit views; 12 ms drawing the menu bar item when its count changes;
-    and 11 ms laying out the toolbar.
+  - A change to Today's rows costs about twice what it costs on All Tasks.
+    Main thread in the 0.7 s after each step, Time Profiler (2026-12-13,
+    120 Hz, a 1440 point window, all runs with the window on screen):
+    completing 298 ms on Today against 172 on All Tasks, reopening 306
+    against 171, adding 263 against 130. Today's extra is in SwiftUI's
+    layout pass (126, 129 and 97 ms against 51, 54 and 36) and, where rows
+    move, in the window's drag region (43 and 50 ms against 13 and 14). In
+    the frame probe the median longest stretch on Today was 74 ms completing
+    (worst 111), 92 reopening (worst 179) and 73 adding (worst 92), against
+    19 to 27 ms on All Tasks (worst 85). Each candidate was measured: the
+    views' own bodies take 6 to 8 ms a step (370 to 410 bodies, counted on a
+    build without the completion bounce); parsing dates 2 to 6 ms; the rail
+    beside the column 16 to 54 ms (a window too narrow for it); the Defer
+    menu each of Today's rows carries, built only on hover, nothing. Most of
+    the rest is per frame: while rows move, the window is updated, laid
+    out, committed and its drag region rebuilt on each frame, which kept the
+    main thread busy for 108 ms of a 120 ms span in one reopening, so the
+    frames of the row's animation run late one after another. The cost
+    grows with how much Today shows, the lead, the
+    schedule, the habits and Done included, and no single view accounts for
+    most of it.
+  - Parsing a `yyyy-MM-dd` or `HH:mm` string with `DateFormatter` loads
+    ICU's date symbols on each call, and an update of Today parses several (`lorvexClockTimeLabel(_:)`,
+    `CalendarAgendaClock.init(day:events:)`, made by the work cue, the
+    agenda sort and the timeline in turn). Parsing the fixed formats by hand
+    would save those 2 to 6 ms a step; not done, for the size of the gain.
   - The refresh after each write still runs its reads and adopts them. It
     takes about 1.5 ms of the main thread; its reads run off it.
   - The review, task detail, calendar draft, memory and sync report storage

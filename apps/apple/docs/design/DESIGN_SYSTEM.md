@@ -658,6 +658,15 @@ that hides two items behind an extra hover.
   Sidebar is a `List` with `.sidebar` style.
   Content lists draw rows on the window background with `selectionFill` for
   the selected row and `hoverFill` on hover.
+  A scroll bar that the system shows at all times (the General setting, or a
+  mouse without a scroll ball) draws no track and a quiet knob, so a tinted
+  page reads as one surface to the window's edge. Every `ScrollView` of the
+  Mac app and of the shared views is a `LorvexScrollView`, and the lists of
+  the main and Settings sidebars and of the time zone picker carry the same
+  scroll bar (`LorvexScrollerAnchor`); `verify_source_hygiene.py` rejects a
+  bare `ScrollView` in `Sources/LorvexApple` and `Sources/LorvexCore`.
+  Settings' grouped forms, the Tasks table and the plain-text editors keep
+  AppKit's scroll bar.
 - **iPhone and iPad.** Tab bar: Today, Calendar, Tasks, Review, and a round +
   that opens capture from every tab (iPadOS draws the bar floating at the top
   of the window). Settings is a toolbar gear on Today; Memory and Habits live
@@ -1255,6 +1264,15 @@ the same speed on every surface, so the app has one feel instead of a dozen.
 A tap's own feedback is `quick` or `pop`; what the tap changes elsewhere on the
 screen is `standard`. Apart from the settle of `celebrate`, nothing a person
 waits on runs longer than `page`.
+
+One change waits on purpose. A task completed on the Mac's Today shows done in
+its row at once, and Today's column stays as it stood at the click until 1.5 s
+after the latest completion (`TodayCompletionHold.standardDuration`); the
+finished rows then move to Done together with `standard`. A run of
+completions therefore moves no row under the pointer, and the move is one
+change. With Reduce Motion on, the rows wait the same time and move without
+animating.
+
 `script/verify_design_tokens.py` rejects a literal curve (`.snappy`,
 `.spring(`, `.easeOut(`, …) passed to an animation helper or built with
 `Animation.`, so a new animation picks one of these tokens or adds a token

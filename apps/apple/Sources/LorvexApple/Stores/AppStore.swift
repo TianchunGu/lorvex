@@ -38,6 +38,7 @@ final class AppStore {
 
   var selection: SidebarSelection = .today {
     didSet {
+      taskWorkspaceStorage.navigationCount &+= 1
       defaults.set(selection.rawValue, forKey: Key.selection)
       // Clear `selectedTaskID` when leaving Tasks-style workspaces — the
       // detail pane is meaningless on Habits / Memory, and a stale ID survives
@@ -113,6 +114,13 @@ final class AppStore {
     selectedTaskID != nil || selectedHabitID != nil || inspectorCalendarEvent != nil
   }
 
+  /// What the selection asks the main window's inspector for: a task (true),
+  /// a habit or an event (false), or nothing (nil).
+  var mainInspectorShowsTask: Bool? {
+    if selectedTaskID != nil { return true }
+    return isMainInspectorOpen ? false : nil
+  }
+
   /// Collapse whichever right-hand inspector is open, the same effect as its
   /// ✕ or re-clicking the open row. Returns
   /// whether anything was dismissed so an Escape handler can let the key fall
@@ -153,6 +161,10 @@ final class AppStore {
   /// modifier mounted at every task-bearing scene root, so the destructive
   /// confirmation appears regardless of which window raised it.
   var pendingPermanentDeleteTask: LorvexTask?
+
+  /// Drops the second click of a double-click on a row that opens or closes
+  /// an inspector (`AppStoreInspectorClicks`).
+  @ObservationIgnored var inspectorClickGate = InspectorClickGate()
 
   // MARK: - Task capture
 
