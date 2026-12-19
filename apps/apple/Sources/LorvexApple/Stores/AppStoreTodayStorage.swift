@@ -16,6 +16,11 @@ final class AppStoreTodayStorage {
   /// and not on every change to the day's tasks.
   private(set) var logicalDay: String?
   private(set) var timezone: String?
+  /// Other workspaces only need these parts of Today. Reading the whole
+  /// snapshot from every task row makes a new briefing redraw the list.
+  private(set) var blockedTaskIDs = Set<LorvexTask.ID>()
+  private(set) var hasSuggestions = false
+
   /// Suggested times the user is reviewing, until they accept or dismiss them.
   var proposedDayTimes: DayTimesProposal?
   var selectedTaskIDs = Set<LorvexTask.ID>()
@@ -61,6 +66,8 @@ final class AppStoreTodayStorage {
     var held = today
     held.localChangeSequence = snapshot.localChangeSequence
     guard held != snapshot else { return }
+    if blockedTaskIDs != snapshot.blockedTaskIDs { blockedTaskIDs = snapshot.blockedTaskIDs }
+    hasSuggestions = !snapshot.suggestions.isEmpty
     today = snapshot
     if logicalDay != snapshot.logicalDay {
       logicalDay = snapshot.logicalDay

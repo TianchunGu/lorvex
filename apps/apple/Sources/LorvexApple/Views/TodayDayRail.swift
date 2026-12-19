@@ -35,7 +35,7 @@ struct TodayDayRail: View {
         store: store,
         weekStart: today,
         visibleDayCount: 1,
-        selectEvent: { store.toggleTodayEventSelection($0) },
+        selectEvent: { store.toggleEventInspector($0) },
         editEvent: { event in
           guard let eventActions else { return }
           // The inspector shows one subject, so an open task closes first.
@@ -50,9 +50,8 @@ struct TodayDayRail: View {
           // The event sheet belongs to the main window, the only place the
           // rail is drawn; without it there is nothing to open.
           guard let eventActions else { return }
-          store.prepareCalendarCreateDraft(
+          eventActions.activeSheet = store.newCalendarEventDraft(
             date: date, minutes: minutes, durationMinutes: duration, dayCalendar: calendar)
-          eventActions.activeSheet = .create
         },
         showsDayHeader: false,
         hidesEmptyAllDayStrip: true,

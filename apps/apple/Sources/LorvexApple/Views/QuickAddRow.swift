@@ -32,8 +32,9 @@ struct QuickAddRow: View {
   var edge: VerticalEdge = .top
   var focusToken: Int? = nil
   var claimFocus: ((Int, InlineCaptureDraft) -> Bool)? = nil
-  let preview: (String) -> LorvexCapturePreview
-  let submit: @MainActor (String, Bool) async -> Bool
+  let openTask: (LorvexTask) -> Void
+  let store: AppStore
+  let submit: @MainActor (InlineCaptureDraft.Line) async -> Bool
 
   @Environment(MainWindowLayout.self) private var mainLayout: MainWindowLayout?
   @FocusState private var isFocused: Bool
@@ -54,39 +55,29 @@ struct QuickAddRow: View {
   }
 
   var body: some View {
-    let current = preview(draft.title)
+    let current = store.captureReading(draft.title, corrections: draft.corrections)
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       // Details always grow toward the list, keeping the field under
       // the pointer as a date, list, or duration is recognized.
       if edge == .top { field }
-      if !current.words.isEmpty || draft.keepsOriginalTitle {
+      if current.hasDetails || draft.keepsOriginalTitle {
         QuickAddCaptureOptions(
-          preview: current, keepsOriginalTitle: $draft.keepsOriginalTitle,
+          reading: current, corrections: $draft.corrections, keepsOriginalTitle: $draft.keepsOriginalTitle,
           previewLimit: QuickAddRowMetrics.previewLimit)
           .padding(.leading, QuickAddRowMetrics.previewLeading)
           .transition(.opacity)
       }
       if !draft.unsent.isEmpty {
-        Menu {
-          ForEach(draft.unsent) { line in
-            Button {
-              draft.resume(line)
-              focusAtEnd()
-            } label: {
-              Text(verbatim: line.text)
-            }
-          }
-        } label: {
-          Label(String(localized: "capture.unsent_drafts", defaultValue: "Unsent drafts",
-            table: "Localizable", bundle: LorvexL10n.bundle), systemImage: "tray")
+        CaptureDraftMenu(lines: draft.unsent) { line in
+          draft.resume(line)
+          focusAtEnd()
         }
-        .fixedSize()
         .padding(.leading, QuickAddRowMetrics.previewLeading)
         .accessibilityIdentifier("workspace.quickAdd.unsent")
       }
       if edge == .bottom { field }
     }
-    .reduceMotionAnimation(LorvexDesign.Motion.quick, value: current.words.isEmpty)
+    .reduceMotionAnimation(LorvexDesign.Motion.quick, value: current.hasDetails)
     // The panel's horizontal inset equals a task row's inner padding, so in a
     // lane of task rows the plus sits in their marker column and the typed
     // text starts on their title column.
@@ -106,23 +97,26 @@ struct QuickAddRow: View {
       awaitingCaret = false
     }
     .onChange(of: draft.title) { _, title in
+      draft.corrections.retainMatches(in: current.original)
       if case .selection(let range)? = selection?.indices, range.upperBound > title.endIndex {
         selection = TextSelection(insertionPoint: title.endIndex)
       }
     }
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("workspace.quickAdd")
   }
 
   private var field: some View {
     HStack(spacing: WorkspaceTaskColumns.markerSpacing) {
-      Image(systemName: "plus")
+      Image(systemName: "plus.circle.fill")
+        .imageScale(.large)
         .font(LorvexDesign.Typography.primaryText.weight(.semibold))
         .foregroundStyle(LorvexDesign.Palette.accent)
         .frame(width: WorkspaceTaskColumns.markerWidth)
         .accessibilityHidden(true)
 
       TextField(placeholder, text: $draft.title, selection: $selection,
-        prompt: Text(verbatim: placeholder).foregroundColor(.secondary))
+        prompt: Text(verbatim: placeholder).foregroundColor(LorvexDesign.Palette.taskMetadata))
         .textFieldStyle(.plain)
         .font(LorvexDesign.Typography.primaryText)
         .focused($isFocused)
@@ -131,14 +125,10 @@ struct QuickAddRow: View {
         .accessibilityIdentifier("workspace.quickAdd.field")
 
       if canAdd {
-        Button(action: submitTitle) {
-          Label(String(localized: "capture.add", defaultValue: "Add", table: "Localizable",
-            bundle: LorvexL10n.bundle), systemImage: "return")
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .fixedSize()
-        .accessibilityIdentifier("workspace.quickAdd.submit")
+        CaptureSubmitButton(action: submitTitle)
+          .accessibilityIdentifier("workspace.quickAdd.submit")
+      } else if let receipt = draft.receipt {
+        confirmation(receipt)
       } else {
         Text(verbatim: "⌘N")
           .font(LorvexDesign.Typography.secondaryText)
@@ -149,7 +139,47 @@ struct QuickAddRow: View {
           .accessibilityHidden(true)
       }
     }
-    .frame(minHeight: 28)
+    .frame(minHeight: 30)
+  }
+
+  private func confirmation(_ receipt: InlineCaptureDraft.Receipt) -> some View {
+    let open = String(localized: "calendar.task.open", defaultValue: "Open Task",
+      table: "Localizable", bundle: LorvexL10n.bundle)
+    let message = receipt.listName.map { AppStore.captureToastMessage(count: 1, listName: $0) }
+      ?? receipt.task.title
+    return Button {
+      draft.dismissReceipt()
+      openTask(receipt.task)
+    } label: {
+      HStack(spacing: LorvexDesign.Spacing.xs) {
+        Image(systemName: "checkmark.circle.fill")
+          .foregroundStyle(LorvexDesign.Palette.done)
+        ViewThatFits(in: .horizontal) {
+          if let list = receipt.listName {
+            HStack(spacing: LorvexDesign.Spacing.xs) {
+              Text(verbatim: receipt.task.title)
+                .fontWeight(.semibold)
+              Text(verbatim: "·")
+              Text(verbatim: list)
+            }
+            .fixedSize()
+          }
+          Text(verbatim: receipt.listName ?? receipt.task.title)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        .lineLimit(1)
+        Image(systemName: "chevron.forward")
+          .imageScale(.small)
+      }
+      .font(LorvexDesign.Typography.secondaryText)
+    }
+    .buttonStyle(WorkspaceToolbarButtonStyle())
+    .help(Text(verbatim: "\(open) · \(receipt.task.title)\n\(message)"))
+    .accessibilityLabel(Text(verbatim: "\(open) · \(receipt.task.title) · \(message)"))
+    .accessibilityIdentifier("workspace.quickAdd.receipt")
+    .id(receipt.task.id)
+    .onAppear { AccessibilityNotification.Announcement(message).post() }
   }
 
   /// Clears the field and keeps it focused before handing the line to the

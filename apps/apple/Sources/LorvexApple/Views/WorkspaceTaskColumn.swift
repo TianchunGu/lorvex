@@ -241,6 +241,51 @@ struct WorkspaceTaskColumn<Content: View>: View {
   }
 }
 
+extension EnvironmentValues {
+  @Entry var taskListHover: TaskListHover?
+}
+
+/// Only the row's backdrop and action strip observe this flag.
+@MainActor @Observable
+final class TaskRowHover {
+  var visible = false
+}
+
+/// A stationary pointer can cross many rows during a flick. Remember
+/// where it lands without repainting each row along the way. Keep this
+/// per scroll view and avoid publishing scroll phases to all its rows.
+@MainActor
+final class TaskListHover {
+  private weak var current: TaskRowHover?
+  private var moving = false
+
+  func update(_ row: TaskRowHover, inside: Bool) {
+    if inside {
+      guard current !== row else { return }
+      if !moving { current?.visible = false }
+      current = row
+      if !moving { row.visible = true }
+    } else if current === row {
+      current = nil
+      if !moving { row.visible = false }
+    }
+  }
+
+  func scrollPhaseChanged(_ phase: ScrollPhase) {
+    // Resting fingers alone shouldn't hide the row's actions.
+    let value = phase == .interacting || phase == .decelerating || phase == .animating
+    guard moving != value else { return }
+    moving = value
+    current?.visible = !value
+  }
+
+  func reset() {
+    current?.visible = false
+    current = nil
+    moving = false
+  }
+}
+
 /// Shared scroll/list skeleton for task-review result surfaces.
 ///
 /// Today, Tasks, Calendar's list mode, and list details
@@ -256,17 +301,57 @@ struct WorkspaceTaskColumn<Content: View>: View {
 struct WorkspaceReviewList<Content: View>: View {
   var bottomPadding: CGFloat = LorvexDesign.Spacing.l
   var taskNavigation: WorkspaceTaskArrowKeyNavigation? = nil
+  /// The All Tasks preview has at most ten open tasks and three fold
+  /// headers while folded. Measure them together so the scroll thumb is
+  /// stable. Expanded groups supply their own lazy stacks below it.
+  var previewIDs: [LorvexTask.ID]? = nil
+  /// Only a single selection in the main Tasks pane opens a task we
+  /// should follow. A batch can have a selection anchor far off screen.
+  var revealInspectorSelection = false
+  var searchContext: TaskSearchPosition.Context? = nil
+  @Environment(MainWindowLayout.self) private var mainLayout: MainWindowLayout?
+  @State private var interruptedReveal = false
+  @State private var hover = TaskListHover()
+  @State private var readingPosition = ScrollPosition()
   @ViewBuilder let content: () -> Content
 
   var body: some View {
     ScrollViewReader { proxy in
       LorvexScrollView {
         WorkspaceTaskColumn {
-          LazyVStack(alignment: .leading, spacing: 0) {
-            content()
+          Group {
+            if let previewIDs {
+              VStack(alignment: .leading, spacing: 0) { content() }
+                .modifier(PreviewReadingPosition(ids: previewIDs, position: $readingPosition))
+                .transition(.identity)
+            } else {
+              LazyVStack(alignment: .leading, spacing: 0) { content() }
+                .transition(.identity)
+            }
           }
           .padding(.bottom, bottomPadding)
         }
+      }
+      .environment(\.taskListHover, hover)
+      .scrollPosition($readingPosition)
+      .modifier(TaskSearchPosition(search: searchContext, proxy: proxy, position: $readingPosition))
+      .onScrollPhaseChange { _, phase in
+        hover.scrollPhaseChanged(phase)
+        if phase == .interacting || phase == .tracking, mainLayout?.inspectorIsOpening == true {
+          interruptedReveal = true
+        }
+      }
+      .onDisappear { hover.reset() }
+      // Earlier titles can wrap as the inspector takes its column. Reveal
+      // the selected row once at the settled width. A nil anchor leaves
+      // an already visible row in place and moves a clipped one just enough.
+      .onChange(of: mainLayout?.inspectorStandsOpen) { _, opened in
+        guard opened == true else { return }
+        defer { interruptedReveal = false }
+        guard revealInspectorSelection, !interruptedReveal, let taskNavigation,
+          let id = taskNavigation.selectedTaskID, taskNavigation.orderedTaskIDs.contains(id)
+        else { return }
+        proxy.scrollTo(id, anchor: nil)
       }
       .modifier(WorkspaceTaskArrowKeyNavigationModifier(navigation: taskNavigation, proxy: proxy))
     }
@@ -356,17 +441,26 @@ private extension EnvironmentValues {
 private struct WorkspaceTaskRowFocusTarget: ViewModifier {
   let id: LorvexTask.ID
   @Environment(\.workspaceTaskRowFocus) private var focus
-  @State private var isVisible = false
 
   @ViewBuilder
   func body(content: Content) -> some View {
     if let focus {
+      let requested = focus.pendingRowID == id
       content
         .focused(focus.row, equals: id)
-        .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }
-        .onChange(of: isVisible && focus.pendingRowID == id) { _, shouldFocus in
-          // A distant destination can be created midway through the scroll.
-          if shouldFocus { focus.row.wrappedValue = id }
+        // A distant destination can be created midway through a keyboard
+        // jump. Only that row needs to track the moving viewport.
+        .background {
+          if requested {
+            Color.clear
+              .allowsHitTesting(false)
+              .onGeometryChange(for: Bool.self) { proxy in
+                guard let viewport = proxy.bounds(of: .scrollView) else { return false }
+                return CGRect(origin: .zero, size: proxy.size).intersects(viewport)
+              } action: { visible in
+                if visible { focus.row.wrappedValue = id }
+              }
+          }
         }
     } else {
       content

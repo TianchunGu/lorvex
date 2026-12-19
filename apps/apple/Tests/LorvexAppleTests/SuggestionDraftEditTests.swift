@@ -47,6 +47,78 @@ struct SuggestionDraftEditTests {
     #expect(try await app.loadTask(id: saved.id).checklistItems.map(\.text) == ["Print", "Share"])
   }
 
+  @Test func movingTimeSurvivesARevisionWithoutFreezingOtherFields() async throws {
+    let core = try SwiftLorvexCoreService.inMemory()
+    let token = try await core.proposeTaskForMcp(
+      draft: .init(title: "Outline", plannedDate: wed, plannedTime: 840..<865),
+      reason: "Workshop", reference: "outline")
+    let first = try #require(try await core.loadToday().suggestions.first)
+    let original = try #require(first.proposal)
+    var edit = SuggestionDraftEdit(version: first.id, original: original, value: original)
+    let block = try #require(original.draft.plannedTime)
+    edit.value.draft.plannedTime = LorvexTaskFieldChoices.time(block, movingStartTo: 900)
+    let receipt: String = try #require(token)
+    _ = try await core.proposeTaskForMcp(
+      draft: .init(title: "Final outline", dueDate: fri, plannedDate: fri, plannedTime: 600..<625),
+      checklist: ["Proofread"], reminders: ["2038-01-08T13:50:00Z"],
+      reason: "Rescheduled", reference: "outline", replacing: receipt)
+    let latest = try #require(try await core.loadToday().suggestions.first)
+    let merged = try #require(edit.recovery(for: latest))
+    #expect(try await core.loadSearchIndexTasks().isEmpty)
+    #expect(merged.value.draft.plannedTime == 900..<925 && merged.value.draft.plannedDate == fri)
+    #expect(merged.value.draft.title == "Final outline" && merged.value.draft.dueDate == fri)
+    #expect(merged.value.checklist == ["Proofread"] && merged.value.reminders.count == 1)
+    _ = try await core.resolveTaskSuggestion(id: latest.id, decision: .edited(merged.value))
+    let task = try #require(try await core.loadAgendaTasks(on: "2038-01-08").first)
+    #expect(task.plannedTime == 900..<925 && task.plannedDate == fri)
+  }
+
+  @Test func remindersNeedDistinctFutureTimesWhileReviewStaysOpen() throws {
+    let now = try #require(wed)
+    let next = now.addingTimeInterval(60)
+    let second = next.addingTimeInterval(600)
+    let first = SuggestionReminderReview([now, next, next, second], now: now)
+    #expect(first.problems == [0: .expired, 2: .duplicate])
+    #expect(first.nextExpiry == next)
+    let corrected = SuggestionReminderReview([next, second], now: now)
+    #expect(corrected.problems.isEmpty)
+    let later = SuggestionReminderReview([next, second], now: next)
+    #expect(later.problems == [0: .expired] && later.nextExpiry == second)
+    let merged = SuggestionReminderReview((1...51).map { now.addingTimeInterval(Double($0) * 60) }, now: now)
+    #expect(merged.problems == [50: .limit])
+  }
+
+  @Test func rescheduledReminderSurvivesAssistantRevisionAndSavesOnce() async throws {
+    let core = try SwiftLorvexCoreService.inMemory()
+    let old = "2038-01-06T13:45:00Z"
+    let extra = "2038-01-06T10:30:00Z"
+    let mine = try #require(TaskReminderDateTime.instant(from: "2038-01-06T14:45:00Z"))
+    let token = try await core.proposeTaskForMcp(
+      draft: .init(title: "Prepare notes", plannedDate: wed, plannedTime: 840..<865),
+      reminders: [old], reason: "Studio", reference: "notes")
+    let card = try #require(try await core.loadToday().suggestions.first)
+    let initial = try #require(card.proposal)
+    var edit = SuggestionDraftEdit(version: card.id, original: initial, value: initial)
+    edit.value.draft.plannedTime = 900..<925
+    #expect(edit.value.reminders == initial.reminders)
+    edit.value.reminders[0] = mine
+    _ = try await core.proposeTaskForMcp(
+      draft: .init(title: "Prepare studio notes", plannedDate: wed, plannedTime: 840..<865),
+      reminders: [old, extra], reason: "Studio", reference: "notes", replacing: token)
+    let update = try #require(try await core.loadToday().suggestions.first)
+    let recovered = try #require(edit.recovery(for: update))
+    let earlier = try #require(TaskReminderDateTime.instant(from: extra))
+    #expect(recovered.value.reminders == [earlier, mine])
+    var agreed = try #require(update.proposal)
+    agreed.reminders = [mine]
+    #expect(edit.applyingChanges(to: agreed).reminders == [mine])
+    #expect(try await core.loadSearchIndexTasks().isEmpty)
+    let saved = try #require(try await core.resolveTaskSuggestion(id: update.id, decision: .edited(recovered.value)))
+    let task = try await core.loadTask(id: saved.id)
+    #expect(task.title == "Prepare studio notes" && task.plannedTime == 900..<925)
+    #expect(task.reminders.compactMap { TaskReminderDateTime.instant(from: $0.reminderAt) }.sorted() == [earlier, mine])
+  }
+
   @Test func revisionsKeepTheReviewButInvalidateEveryOldButton() async throws {
     let app = try SwiftLorvexCoreService.inMemory()
     let token = try await app.proposeTaskForMcp(

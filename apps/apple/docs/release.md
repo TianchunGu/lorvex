@@ -279,6 +279,14 @@ it never silently falls back to another account. Legacy `APPLE_ID` plus
 `APPLE_PASSWORD` (or an exported `APPLE_APP_PASSWORD`) remains supported, with
 the password passed through an environment reference rather than command args.
 
+Before another batch on a busy release day, count the last 24 hours of
+Beta App Review submissions by platform. Use each submission's
+`submittedDate`. Upload times and skipped build numbers give the wrong
+window. If the [submission limit](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)
+is full, group routine changes for the next opening. For urgent fixes or
+a requested internal rollout, keep the external retry separate from the
+upload. See [build 241](../../../docs/releases/1.0.7-241.md).
+
 1. Verify the tree: `script/verify_swift.sh` (build, catalog compile, and the
    full suite; add `--core` when `core/` changed) and
    `script/verify_static_gates.sh`. App Store Connect checks nothing beyond the
@@ -328,6 +336,15 @@ the password passed through an environment reference rather than command args.
    source commit, package checksums and the final App Store Connect status
    alongside the ignored local release logs. Update the standing maintenance
    record below and push that release record to GitHub.
+   When copying groups from a previous build, add only missing external
+   groups through the build’s betaGroups relationship. Including an
+   automatic internal group in the same request can reject the whole
+   batch with HTTP 422. For an [automatic internal group](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/),
+   verify both membership and the internal state after processing. The
+   external group can be available first. If the internal group has
+   `hasAccessToAllBuilds`, recheck membership with a delayed read. Avoid
+   retrying the group write or uploading another build for this delay.
+   [Build 234](../../../docs/releases/1.0.7-234.md) took about 13 minutes.
 7. Delete the superseded packages in `dist/`.
 
 Failures and what they mean:
@@ -338,6 +355,14 @@ Failures and what they mean:
   Connect → Business → Agreements if needed. Allow a few minutes for acceptance
   to propagate, then retry API access and only the package validation and
   upload steps; the signed packages do not need rebuilding.
+- `422 ENTITY_UNPROCESSABLE.SUBMISSION_LIMIT_REACHED` during Beta App
+  Review means the [six submissions in 24 hours](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)
+  limit was reached. When shipping multiple batches, check recent beta
+  submission times before promising external availability. Combine small
+  changes into a later build if testing can wait. For an existing upload,
+  keep the previous build available. Once a slot opens, confirm the target
+  is still current and ready, then retry only its beta submission. Check
+  the external state separately from group membership.
 - `422 ENTITY_UNPROCESSABLE.ANOTHER_BUILD_IN_REVIEW` when submitting a build
   for Beta App Review: another build of the same version and platform is
   still waiting for or in that review, and only one may be. Submit the new
@@ -490,11 +515,11 @@ for every build would bury the ones people choose between.
 
 Check these at the start of a maintenance session. Dates are absolute.
 
-- **TestFlight builds expire 90 days after upload.** Apple lists March 14,
+- **TestFlight builds expire 90 days after upload.** Apple lists March 16,
   2027 as the expiration date for the iOS and Mac
-  [build 230](../../../docs/releases/1.0.7-230.md). Allow two weeks
+  [build 245](../../../docs/releases/1.0.7-245.md). Allow two weeks
   for distribution and Beta App Review by uploading a fresh build by
-  February 27 if testers still use TestFlight.
+  March 2 if testers still use TestFlight.
 - **Signing material.** The Apple Distribution and Mac installer certificates,
   and every iOS and Mac App Store profile that embeds them, expire on
   2027-07-23. The current Developer ID Application certificate expires on

@@ -6,7 +6,6 @@ import SwiftUI
 /// native Cancel / Capture bar actions rather than occupying a primary tab.
 struct MobileStoreCaptureSheet: View {
   @Bindable var store: MobileStore
-  @State private var confirmsDiscard = false
   /// True when the presenting window is regular width, where the sheet shows as
   /// a card. The sheet's own size class reads compact there, so the presenter
   /// passes it in.
@@ -29,20 +28,20 @@ struct MobileStoreCaptureSheet: View {
     return $store.captureDraft
   }
 
-  private var listMenu: some View {
+  private func listMenu(line: LorvexCaptureParse?, selection: String?) -> some View {
     let lists = (store.lists?.lists ?? []).filter { !$0.isArchived && !$0.isInbox }
-    let current = lists.first { $0.id == draft.wrappedValue.defaultListID }
+    let current = lists.first { $0.id == selection }
     let inbox = LorvexListNaming.localizedInboxName
     let label = String(
       localized: "task_detail.picker.list", defaultValue: "List",
       table: "Localizable", bundle: MobileL10n.bundle)
     return Menu {
-      Button { draft.wrappedValue.defaultListID = nil } label: {
-        Label(inbox, systemImage: draft.wrappedValue.defaultListID == nil ? "checkmark" : "tray")
+      Button { draft.wrappedValue.chooseList(id: nil, name: inbox, for: line) } label: {
+        Label(inbox, systemImage: current == nil ? "checkmark" : "tray")
       }
       ForEach(lists) { list in
-        Button { draft.wrappedValue.defaultListID = list.id } label: {
-          if list.id == draft.wrappedValue.defaultListID {
+        Button { draft.wrappedValue.chooseList(id: list.id, name: list.displayName, for: line) } label: {
+          if list.id == selection {
             Label { Text(userContent: list.displayName) } icon: { Image(systemName: "checkmark") }
           } else {
             MobileListMenuLabel(list: list)
@@ -67,26 +66,33 @@ struct MobileStoreCaptureSheet: View {
     let lines = draft.wrappedValue.parsedTitles
     let line = lines.count == 1 && !draft.wrappedValue.keepsOriginalTitle
       ? lines.first.map(store.captureParse) : nil
-    let showDay = line?.acceptsCaptureDay ?? true
+    let today = store.logicalTodayString
+    let resolved = line.map { draft.wrappedValue.resolved($0, logicalDay: today) }
+    let showDay = line?.recurrence == nil
+    let day = Binding<Date?>(
+      get: {
+        guard let resolved else { return draft.wrappedValue.defaultPlannedDate }
+        return resolved.resolvedPlannedDayOffset.flatMap {
+          PlannedDayBridge.storageDate(forLogicalDay: today, addingDays: $0)
+        }
+      },
+      set: { draft.wrappedValue.chooseDay($0, for: line, logicalDay: today) })
     NavigationStack {
-      Form {
+      ScrollView {
         MobileCaptureSections(
           draft: draft,
           isCapturing: store.isCapturing,
-          preview: line.map(store.capturePreview) ?? .empty,
-          isBatch: lines.count > 1,
+          preview: resolved.map { LorvexCapturePreview(parse: $0, logicalDay: today) } ?? .empty,
+          lines: lines,
+          previewLine: { store.batchPreview($0, draft: draft.wrappedValue) },
           showsDayPicker: showDay,
           destinations: {
-            if line?.listID == nil || showDay {
-              LorvexFlowLayout(spacing: LorvexDesign.Spacing.m,
-                lineSpacing: LorvexDesign.Spacing.xs, fillsWidth: true) {
-                if line?.listID == nil { listMenu }
-                if showDay {
-                  MobileCaptureDayButton(
-                    selection: draft.defaultPlannedDate,
-                    logicalDay: store.logicalTodayString,
-                    hasTime: line?.startMinutes != nil)
-                }
+            LorvexFlowLayout(spacing: LorvexDesign.Spacing.m,
+              lineSpacing: LorvexDesign.Spacing.xs, fillsWidth: true) {
+              listMenu(line: line, selection: resolved?.listID ?? draft.wrappedValue.defaultListID)
+              if showDay {
+                MobileCaptureDayButton(selection: day, logicalDay: today,
+                  hasTime: line?.startMinutes != nil, replacesDay: line?.plannedDayOffset != nil)
               }
             }
           }
@@ -94,8 +100,11 @@ struct MobileStoreCaptureSheet: View {
           await store.submitCaptureDraft()
         }
       }
-      // Long capture form with multi-line notes: let the user swipe the scroll to
-      // dismiss the keyboard.
+      .onChange(of: lines) {
+        guard !draft.wrappedValue.keepsOriginalTitle, draft.wrappedValue.corrections != .init() else { return }
+        draft.wrappedValue.corrections.retainMatches(in: line)
+      }
+      .scrollBounceBehavior(.basedOnSize)
       .scrollDismissesKeyboard(.interactively)
       .mobileSheetTitle(
         String(
@@ -104,14 +113,9 @@ struct MobileStoreCaptureSheet: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(
-            String(
-              localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-              bundle: MobileL10n.bundle)
-          ) {
-            if draft.wrappedValue.hasContent { confirmsDiscard = true }
-            else { discard() }
-          }
+          MobileDraftCancelButton(
+            requiresConfirmation: { draft.wrappedValue.requiresDiscardConfirmation },
+            discard: discard)
           .disabled(store.isCapturing)
           .accessibilityIdentifier("mobileCapture.cancel")
         }
@@ -142,25 +146,8 @@ struct MobileStoreCaptureSheet: View {
           .accessibilityIdentifier("mobileCapture.confirm")
         }
       }
-      .alert(
-        String(
-          localized: "capture.discard_title", defaultValue: "Discard unsaved changes?",
-          table: "Localizable", bundle: MobileL10n.bundle),
-        isPresented: $confirmsDiscard
-      ) {
-        Button(
-          String(
-            localized: "capture.discard", defaultValue: "Discard",
-            table: "Localizable", bundle: MobileL10n.bundle),
-          role: .destructive, action: discard)
-        Button(role: .cancel) {} label: {
-          Text(String(
-            localized: "common.cancel", defaultValue: "Cancel",
-            table: "Localizable", bundle: MobileL10n.bundle))
-        }
-      }
     }
-    .interactiveDismissDisabled(store.isCapturing || store.captureDraft.hasContent)
+    .interactiveDismissDisabled(store.isCapturing || store.captureDraft.requiresDiscardConfirmation)
     .mobileCompactEditorSheetPresentation(cardHeight: showsAsCard ? Self.cardHeight : nil)
   }
 }

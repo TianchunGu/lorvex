@@ -14,7 +14,12 @@ enum MobileSuggestionOutcome: Equatable {
   #if DEBUG
     case updated, waiting, addedElsewhere, dismissedElsewhere, withdrawn
   #endif
-  case resolved, stale, compare(TaskSuggestionMatch), failed
+  /// Only a successful creation can identify a new task to open.
+  case added(LorvexTask)
+  case resolved, stale, compare(TaskSuggestionMatch)
+  /// The decision did not go through. `message` is the text for its own
+  /// error, which the review shows; nil when there is none to show.
+  case failed(message: String?)
 }
 
 extension MobileStore {
@@ -28,6 +33,9 @@ extension MobileStore {
   func reviewSuggestion(_ card: TaskSuggestion, action: MobileSuggestionAction) async -> MobileSuggestionOutcome {
     #if DEBUG
       if let sharedReview {
+        // Keep the sheet busy while an activation or silent wake owns the
+        // session. Revalidate after waiting so an old tap cannot cross accounts.
+        guard await waitForReview(sharedReview) else { return .stale }
         let command: SharedSuggestionReview.Action
         switch action {
         case .decide(let decision): command = .decide(decision)
@@ -72,7 +80,9 @@ extension MobileStore {
       wake: (@MainActor () -> Bool)? = nil,
       operation: () async throws -> SharedSuggestionReview.Update
     ) async -> MobileSuggestionOutcome {
-      guard !sharedReviewBusy, !DatabaseSuspension.isSuspended, !isDataImportRunning else { return .failed }
+      guard !sharedReviewBusy, !DatabaseSuspension.isSuspended, !isDataImportRunning else {
+        return .failed(message: nil)
+      }
       sharedReviewBusy = true
       defer {
         sharedReviewBusy = false
@@ -88,7 +98,9 @@ extension MobileStore {
         if wake == nil { recoveredSuggestions = update.recovered }
         if suggestionAlertMode != .off {
           await suggestionAlerts.reconcile(update.items, session: session,
-            mode: suggestionAlertMode, background: wake?() ?? background)
+            mode: suggestionAlertMode) {
+              !self.isDataImportRunning && !DatabaseSuspension.isSuspended && (wake?() ?? background)
+            }
           guard self.sharedReview === session else { return .stale }
         }
         if update.addedTask {
@@ -119,7 +131,7 @@ extension MobileStore {
           detachSharedReview()
         }
         if wake == nil { await presentUserFacingError(error) }
-        return .failed
+        return .failed(message: userFacingMessage(for: error))
       }
     }
   #endif
@@ -135,7 +147,7 @@ extension MobileStore {
         replaceKnownTask(task)
         feedbackProvider.playFeedback(.captureSubmitted)
         await refreshAfterTaskCreation()
-        return .resolved
+        return decision == .applyDeadline ? .resolved : .added(task)
       }
       await reconcileAfterCommittedMutation(source: "ios.suggestion.resolve") {
         await self.adoptToday(try await self.core.loadToday())
@@ -145,7 +157,7 @@ extension MobileStore {
       return .compare(match)
     } catch {
       await presentUserFacingError(error)
-      return .failed
+      return .failed(message: userFacingMessage(for: error))
     }
   }
 }
@@ -156,8 +168,9 @@ extension MobileStore {
       let day = LorvexDateFormatters.utcMidnight(ofDayKey: "2038-01-06")
       _ = try? await service.proposeTaskForMcp(
         draft: .init(title: "Prepare the weekly studio brief", estimatedMinutes: 25,
-          dueDate: day, recurrence: .init(freq: .weekly, byDay: ["WE"])),
+          dueDate: day, plannedDate: day, plannedTime: 840..<865, recurrence: .init(freq: .weekly, byDay: ["WE"])),
         checklist: ["Choose three highlights", "Include a link to the prototype"],
+        reminders: ["2038-01-06T13:45:00-08:00"],
         reason: "The studio meets every Thursday. A short brief on Wednesday gives everyone time to read it.",
         reference: "sample-brief")
       _ = try? await service.proposeTaskForMcp(

@@ -3,10 +3,8 @@ import SwiftUI
 
 /// Enforces the main window's dynamic minimum width at the AppKit level.
 ///
-/// The window's content floor depends on which columns are visible
-/// (``MainWindowLayout/minimumContentWidth(inspectorOpen:)``): the workspace,
-/// the sidebar while it shows, and the inspector while a task, habit, or Today
-/// event is selected, capped at the screen's width. SwiftUI's
+/// The floor follows the person's sidebar preference and the available
+/// display, remaining stable through an inspector transition. SwiftUI's
 /// `.windowResizability(.contentMinSize)` captures the content minimum around
 /// window creation and does not re-clamp an already open window when
 /// `.frame(minWidth:)` later changes — the content then refuses to compress
@@ -62,16 +60,26 @@ struct WindowMinWidthEnforcer: NSViewRepresentable {
     init(
       store: AppStore,
       layout: MainWindowLayout,
-      screenWidth: @escaping @MainActor (NSWindow) -> CGFloat? = { $0.screen?.visibleFrame.width }
+      screenWidth: @escaping @MainActor (NSWindow) -> CGFloat? = Coordinator.visibleScreenWidth(of:)
     ) {
       self.store = store
       self.layout = layout
       self.screenWidth = screenWidth
     }
 
+    /// The visible width of `window`'s screen. A DEBUG preview run that
+    /// simulates a narrower display (``LorvexUIPreview/simulatedScreenWidth``)
+    /// reports that width instead.
+    static func visibleScreenWidth(of window: NSWindow) -> CGFloat? {
+      #if DEBUG
+        if let simulated = LorvexUIPreview.simulatedScreenWidth { return simulated }
+      #endif
+      return window.screen?.visibleFrame.width
+    }
+
     /// The content-width floor for the columns on screen.
     var desiredMinWidth: CGFloat {
-      layout.minimumContentWidth(inspectorOpen: presentsInspector)
+      layout.minimumContentWidth
     }
 
     /// Whether the split view shows the inspector
@@ -119,7 +127,19 @@ struct WindowMinWidthEnforcer: NSViewRepresentable {
     private func reportScreen() {
       var width: CGFloat?
       if let window { width = screenWidth(window) }
+      let previous = layout.screenWidth
       layout.screenDidChange(width: width, inspectorOpen: presentsInspector)
+      // Lowering the minimum alone leaves a landscape frame hanging off
+      // the edge after rotation. Fit it once when the available width
+      // changes. Ordinary resizes and intentional spanning stay untouched.
+      guard let window, let width, width > 0, width != previous,
+        !window.styleMask.contains(.fullScreen), window.frame.width > width
+      else { return }
+      enforce()
+      var frame = window.frame
+      frame.size.width = width
+      if let screen = window.screen { frame.origin.x = screen.visibleFrame.minX }
+      window.setFrame(frame, display: true)
     }
 
     /// Tells the layout how wide the window's content is.
@@ -130,8 +150,7 @@ struct WindowMinWidthEnforcer: NSViewRepresentable {
     }
 
     /// One continuous, self-re-arming Observation loop on the floor's inputs
-    /// (whether the inspector is open, whether the sidebar shows, and the
-    /// screen's width). Independent of SwiftUI re-rendering.
+    /// (the sidebar preference and screen width). Independent of SwiftUI.
     private func armFloorObservation() {
       guard !isObservingFloor else { return }
       isObservingFloor = true

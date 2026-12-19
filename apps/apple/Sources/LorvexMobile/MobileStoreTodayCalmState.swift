@@ -86,9 +86,27 @@ extension MobileStore {
 
   func todayWorkCue(for page: LorvexCalmToday, at tick: Date) -> TodayWorkCue? {
     guard let agenda = todayAgenda, !agenda.truncated else { return nil }
-    return TodayWorkCue.resolve(lead: page.lead, blocked: snapshot.blockedTaskIDs,
+    return TodayWorkCue.resolve(page: page, blocked: snapshot.blockedTaskIDs,
       events: agenda.eventsOccurring(on: logicalTodayString), day: logicalTodayString,
       nowMinutes: todayMinutes(at: tick), now: todayInstant(at: tick))
+  }
+
+  func changeTodayStep(_ step: TaskChecklistItem) async -> TaskChecklistItem? {
+    let tick = now()
+    let page = calmToday(at: tick)
+    guard selectedTab == .today, routePath.isEmpty, !taskIsMutating(step.taskID),
+      let cue = todayWorkCue(for: page, at: tick), let task = cue.featuredItem(in: page)?.task,
+      cue.allowsStepChange(step, in: task) else { return nil }
+    return await toggleChecklistItem(step)
+  }
+
+  func openUpcomingTask(_ cue: TodayWorkCue) {
+    let tick = now()
+    guard selectedTab == .today, routePath.isEmpty,
+      case .task(let id) = cue.upcoming?.destination, !taskIsMutating(id),
+      let live = todayWorkCue(for: calmToday(at: tick), at: tick),
+      live.taskID == cue.taskID, live.upcoming?.destination == .task(id) else { return }
+    openTaskRouteOnCurrentStack(id)
   }
 
   func openTodayWork(_ cue: TodayWorkCue) async {
@@ -102,25 +120,20 @@ extension MobileStore {
     openTaskRouteOnCurrentStack(cue.taskID)
   }
 
-  /// Each of today's timed tasks' time range ("9:45 – 10:45 AM"), keyed by
-  /// task id, so a task list outside Today shows when a task happens with the
-  /// same words Today uses. Built from one ``calmToday`` read; a list reads it
-  /// once per render and looks rows up in it.
-  var todayTimeLabels: [LorvexTask.ID: String] {
-    var labels: [LorvexTask.ID: String] = [:]
-    for item in calmToday.items {
-      guard let time = item.time else { continue }
-      labels[item.id] = MobileTodayCalmCopy.timeRange(
-        start: time.lowerBound, end: time.upperBound)
-    }
-    return labels
-  }
-
   /// True once the lists have loaded and none holds an open task: an empty
   /// Today then means an empty app, not a free day with work waiting elsewhere.
   var hasNoOpenTasks: Bool {
     guard let lists = lists?.lists else { return false }
     return lists.allSatisfy { $0.openCount == 0 }
+  }
+
+  enum EmptyDayEntry { case quiet, firstTask, plan }
+
+  /// A free day gets a different entry point from an empty workspace.
+  /// While counts are loading, neither action has enough context.
+  var emptyDayEntry: EmptyDayEntry {
+    guard isSetupCompleted, doneTodayTasks.isEmpty, lists != nil else { return .quiet }
+    return hasNoOpenTasks ? .firstTask : .plan
   }
 
   /// The day strip's segments: timed meetings, and timed tasks (the one whose

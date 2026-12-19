@@ -27,25 +27,23 @@ extension MobileStore {
         case .day(let key): MobileReviewCalmCopy.plannedFact(key, tomorrowKey: tomorrow)
         case .someday: LorvexTask.Status.someday.localizedName
         }
-        offerUndo(message) { [weak self] in
-          guard let self else { return }
-          _ = await self.mutateTaskReturningToday(affectedIDs: changes.map(\.id)) {
-            try await self.core.restoreReviewTasks(changes, undo: true)
-            return await self.loadTodayAfterTaskArrangement()
-          }
-        }
+        offerPlanUndo(changes, message: message)
         feedbackProvider.playFeedback(.taskDeferred)
       }
       onCommitted()
       if let skipped = ReviewTaskChange.unmovedNotice(for: tasks, changes: changes) { errorMessage = skipped }
-      return await loadTodayAfterTaskArrangement()
+      return await todayAfterCommittedMutation(source: "review.plan.today")
     }
   }
 
-  private func loadTodayAfterTaskArrangement() async -> TodaySnapshot? {
-    var updated: TodaySnapshot?
-    await reconcileAfterCommittedMutation(source: "review.plan.today") { updated = try await core.loadToday() }
-    return updated
+  func offerPlanUndo(_ changes: [ReviewTaskChange], message: String, isSchedule: Bool = false) {
+    offerUndo(message, isSchedule: isSchedule) { [weak self] in
+      guard let self else { return }
+      _ = await self.mutateTaskReturningToday(affectedIDs: changes.map(\.id)) {
+        try await self.core.restoreReviewTasks(changes, undo: true)
+        return await self.todayAfterCommittedMutation(source: "review.plan.today")
+      }
+    }
   }
 
   public var selectedReviewDayIsEditable: Bool {
@@ -295,7 +293,14 @@ extension MobileStore {
   /// Someday. The task mutation's review reload then drops it from the
   /// viewed week's pushed list.
   public func parkReviewTaskInSomeday(_ id: LorvexTask.ID) async {
-    await markTaskSomeday(id)
+    let parked = await mutateTaskReturningTask(id: id) {
+      try await core.parkReviewTaskInSomeday(id: id)
+    }
+    if parked {
+      feedbackProvider.playFeedback(.taskDeferred)
+    } else {
+      await reloadReviewEvidenceAfterTaskMutation()
+    }
   }
 
   /// True when the daily-review fields hold no unsaved edit: saving them would

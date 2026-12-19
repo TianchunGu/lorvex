@@ -11,9 +11,9 @@ private enum WorkspaceTaskSectionMetrics {
 enum WorkspaceTaskColumns {
   /// From the lane's edge to the marker column: the row's outer inset plus its
   /// own inner padding.
-  static let markerLeading = LorvexDesign.Spacing.l
+  static let markerLeading = LorvexDesign.Spacing.m + LorvexDesign.Spacing.s
   /// The marker column's width: a task row's completion circle.
-  static let markerWidth: CGFloat = 20
+  static let markerWidth = LorvexTaskRow.completionTarget
   /// From the marker column to the text column.
   static let markerSpacing = LorvexDesign.Spacing.m
 }
@@ -227,12 +227,11 @@ struct WorkspaceTaskContextMenu: View {
     // cannot do rather than graying it out.
     ForEach(LorvexTaskDelegationAction.available(for: task), id: \.self) { action in
       Button {
-        Task { await store.performDelegationAction(action, taskID: task.id) }
+        Task { await store.performDelegationAction(action, reviewing: task) }
       } label: {
         Label(TaskDisplayText.delegationAction(action), systemImage: action.systemImage)
       }
-      .accessibilityIdentifier(
-        action == .handToAssistant ? "task.handToAssistant.\(task.id)" : "task.takeBack.\(task.id)")
+      .accessibilityIdentifier("task.\(action.identifier).\(task.id)")
     }
 
     if task.status == .someday {
@@ -330,6 +329,16 @@ struct WorkspaceTaskContextMenu: View {
       )
     }
     .accessibilityIdentifier("task.share.\(task.id)")
+    if LorvexTaskShareText.hasAssistantContext(task) {
+      ShareLink(item: store.shareText(for: task, includingAssistantContext: true)) {
+        Label(
+          String(
+            localized: "task.share.with_context", defaultValue: "Share with Assistant Context",
+            table: "Localizable", bundle: LorvexL10n.bundle),
+          systemImage: "square.and.arrow.up")
+      }
+      .accessibilityIdentifier("task.shareWithContext.\(task.id)")
+    }
 
     Button(role: .destructive) {
       // Recurring tasks route to the shared occurrence-vs-series scope dialog

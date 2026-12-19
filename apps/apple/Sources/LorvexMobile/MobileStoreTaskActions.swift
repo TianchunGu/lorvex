@@ -75,7 +75,7 @@ extension MobileStore {
   public func permanentlyDeleteTask(_ id: LorvexTask.ID) async -> Bool {
     let didDelete = await mutateTaskReturningToday(id: id) {
       try await core.permanentlyDeleteTask(id: id)
-      return try await core.loadToday()
+      return await todayAfterCommittedMutation(source: "ios.task.permanentDelete.reconcile")
     }
     if didDelete { await refreshTaskForRoute(id) }
     return didDelete
@@ -220,25 +220,29 @@ extension MobileStore {
         guard await self.moveTasks([id], toListID: listID), let afterSuccess else { return }
         await afterSuccess()
       },
-      delegate: { action in
-        guard await self.performDelegationAction(action, taskID: id), let afterSuccess else { return }
+      delegate: { action, reviewed in
+        guard reviewed.id == id, await self.performDelegationAction(action, reviewing: reviewed),
+          let afterSuccess else { return }
         await afterSuccess()
       })
   }
 
-  /// Hands task `id` to the person's assistant, or takes it back. The task's
-  /// own title and notes are what the assistant is asked to do. Every loaded
-  /// copy of the task takes the result; a refused write shows its error and
-  /// leaves them as they were. Returns whether the write committed.
+  func handOffReviewedTask(
+    _ task: LorvexTask, request: String?, onCommitted: @MainActor () -> Void
+  ) async -> Bool {
+    await mutateTaskReturningTask(id: task.id) {
+      let updated = try await core.delegateReviewedTask(task, request: request)
+      onCommitted()
+      return updated
+    }
+  }
+
   @discardableResult
   public func performDelegationAction(
-    _ action: LorvexTaskDelegationAction, taskID id: LorvexTask.ID
+    _ action: LorvexTaskDelegationAction, reviewing task: LorvexTask
   ) async -> Bool {
-    await mutateTaskReturningTask(id: id) {
-      switch action {
-      case .handToAssistant: try await core.delegateTask(id: id, request: nil)
-      case .takeBack: try await core.clearTaskDelegation(id: id)
-      }
+    await mutateTaskReturningTask(id: task.id) {
+      try await core.performDelegationAction(action, reviewing: task)
     }
   }
 

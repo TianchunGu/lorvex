@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](apps/apple)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20·%20iOS%20·%20iPadOS%20·%20watchOS-black?style=flat-square&logo=apple&logoColor=white)](apps/apple)
-[![MCP](https://img.shields.io/badge/MCP-125%20tools-6B57D2?style=flat-square)](apps/apple/docs/setup/ASSISTANT_MCP_SETUP.md)
+[![MCP](https://img.shields.io/badge/MCP-125%20tools-6B57D2?style=flat-square)](https://lorvex.app/mcp/)
 
 [Website](https://lorvex.app) · [Download for Mac](https://github.com/boyugou/lorvex/releases/latest) · [iPhone and iPad on the App Store](https://apps.apple.com/app/id6794125930) · [Getting started](#getting-started) · [MCP setup](#connect-an-ai-assistant) · [Documentation](#documentation) · [Privacy](PRIVACY.md)
 
@@ -108,11 +108,15 @@ Lorvex began as a cross-platform Tauri app. That implementation was removed on
 
 ## Install
 
-**Mac:** download `Lorvex-macOS-arm64.dmg` from the
-[latest release](https://github.com/boyugou/lorvex/releases/latest), open it,
-and drag Lorvex to Applications. The download is notarized by Apple. You can sync Lorvex across
-your devices through your iCloud account. The DMG does not update itself; the newest build
-is always on the same releases page.
+On an Apple silicon Mac running macOS 15 or later, download
+`Lorvex-macOS-arm64.dmg` from the [latest release](https://github.com/boyugou/lorvex/releases/latest).
+Open the disk image and drag Lorvex to Applications. To update, download the latest image.
+
+With Homebrew, install the same notarized app using
+`brew install --cask boyugou/tap/lorvex`.
+Use `brew upgrade --cask boyugou/tap/lorvex` to update it.
+
+Lorvex works offline. Turn on iCloud sync to use the same workspace across your devices.
 
 ## Getting started
 
@@ -132,8 +136,13 @@ and [`apps/apple/docs/release.md`](apps/apple/docs/release.md) for packaging.
 
 ## Connect an AI assistant
 
+[Open the illustrated setup guide](https://lorvex.app/mcp/) for
+[Mac](https://lorvex.app/mcp/#local), [phone control](https://lorvex.app/mcp/#phone),
+[OpenAI Secure MCP Tunnel](https://lorvex.app/mcp/#openai-secure-mcp-tunnel)
+or [SSH over a private network](https://lorvex.app/mcp/#ssh-over-a-private-network).
+
 On Mac, **Settings → Assistant** prepares a full-access connection.
-Copy the setup prompt to your assistant. Manage individual tool approvals
+Copy the setup prompt to a trusted assistant. Manage individual tool approvals
 in that client. [Verify the connection](apps/apple/docs/setup/ASSISTANT_MCP_SETUP.md#verification)
 with a single preference read.
 

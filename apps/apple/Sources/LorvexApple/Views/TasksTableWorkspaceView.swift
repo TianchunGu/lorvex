@@ -54,6 +54,7 @@ struct TasksTableWorkspaceView: View {
   let sortOrder: Binding<[KeyPathComparator<LorvexTask>]>
   let selection: Binding<Set<LorvexTask.ID>>
 
+  @State private var viewport = TaskTableViewport()
   @State private var layout = TaskTableLayout(width: 0)
 
   var body: some View {
@@ -62,6 +63,12 @@ struct TasksTableWorkspaceView: View {
     let listNames = store.taskListNamesByID
     return WorkspaceAuditLane {
       table(sortedTasks: tasks, listNames: listNames)
+        .onChange(of: store.hasActiveSearch) { _, active in
+          if active, store.taskWorkspaceResultQuery == "" { viewport.remember(tasks) }
+        }
+        .onChange(of: store.taskWorkspaceResultQuery) { _, query in
+          viewport.move(toResults: query != "", tasks: tasks)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: TaskTableLayout.self) { proxy in
           TaskTableLayout(width: proxy.size.width)
@@ -99,7 +106,8 @@ struct TasksTableWorkspaceView: View {
   }
 
   private func table(sortedTasks: [LorvexTask], listNames: [String: String]) -> some View {
-    let searchQuery = store.trimmedSearchText
+    let firstID = sortedTasks.first?.id
+    let searchQuery = store.taskWorkspaceResultQuery ?? ""
     let isListScoped = store.taskWorkspaceListScopeID != nil
     return Table(of: LorvexTask.self, selection: selection, sortOrder: headerOrder(isListScoped: isListScoped)) {
       TableColumn(
@@ -110,8 +118,14 @@ struct TasksTableWorkspaceView: View {
           task: task, layout: layout,
           isBlocked: !layout.showsStatus && store.isBlocked(task),
           listName: isListScoped || layout.showsList ? nil : task.listID.flatMap { listNames[$0] },
-          searchMatch: searchQuery.isEmpty
-            ? nil : task.searchMatch(for: searchQuery, visibleTagCount: LorvexTaskRow.visibleTagCount))
+          searchQuery: searchQuery,
+          searchMatch: task.rowSearchMatch(for: searchQuery, tagLimit: LorvexTaskRow.tagLimit))
+          .background {
+            if task.id == firstID {
+              TaskTableViewport.Anchor(viewport: viewport)
+                .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
+            }
+          }
       }
       .width(
         min: layout.showsDue ? TasksTableMetrics.titleColumn.min : 80,
@@ -153,7 +167,12 @@ struct TasksTableWorkspaceView: View {
           String(localized: "tasks.column.status", defaultValue: "Status", table: "Localizable", bundle: LorvexL10n.bundle),
           value: \.status
         ) { task in
-          TaskTableStatusCell(status: task.status, isBlocked: store.isBlocked(task))
+          VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
+            TaskTableStatusCell(status: task.status, isBlocked: store.isBlocked(task))
+            if let handoff = ScheduleHandoff(task: task, label: TaskDisplayText.delegation) {
+              handoff.caption
+            }
+          }
         }
         .width(
           min: TasksTableMetrics.statusColumn.min,
@@ -259,9 +278,10 @@ private struct TaskTableTitleCell: View {
   let layout: TaskTableLayout
   let isBlocked: Bool
   let listName: String?
+  let searchQuery: String
   /// Why the task is in the search results when its title does not show the
   /// searched word, quoted under the title as in list mode
-  /// (``LorvexTask/searchMatch(for:visibleTagCount:)``).
+  /// (``LorvexTask/rowSearchMatch(for:tagLimit:)``).
   var searchMatch: LorvexTaskSearchMatch? = nil
 
   private var isInactive: Bool {
@@ -277,7 +297,7 @@ private struct TaskTableTitleCell: View {
     if layout.showsStatus, let listName { parts.append(listName) }
     if let plan = LorvexTaskRowPlan(task, timeZone: zone) { parts.append(plan.workOnly) }
     if let minutes = task.estimatedMinutes { parts.append(LorvexDurationFormat.minutes(minutes)) }
-    parts.append(contentsOf: task.tags.prefix(3))
+    parts.append(contentsOf: task.metadataTags(limit: LorvexTaskRow.tagLimit, excluding: searchMatch))
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
@@ -291,13 +311,13 @@ private struct TaskTableTitleCell: View {
     if let minutes = task.estimatedMinutes {
       parts.append(LorvexDurationFormat.minutes(minutes, style: .spoken))
     }
-    parts.append(contentsOf: task.tags.prefix(3).map { "#\($0)" })
+    parts.append(contentsOf: task.metadataTags(limit: LorvexTaskRow.tagLimit, excluding: searchMatch).map { "#\($0)" })
     return parts.isEmpty ? nil : parts.joined(separator: ", ")
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-      Text(userContent: task.title)
+      Text(taskTitle: task.title, matching: searchQuery)
         .font(LorvexDesign.Typography.primaryText)
         .foregroundStyle(isDormant ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .strikethrough(isInactive, color: .secondary)
@@ -306,6 +326,9 @@ private struct TaskTableTitleCell: View {
       if let searchMatch { LorvexSearchExcerptLine(match: searchMatch) }
       if !layout.showsStatus {
         compactDetails
+        if let handoff = ScheduleHandoff(task: task, label: TaskDisplayText.delegation) {
+          handoff.caption
+        }
       }
       if let secondaryText {
         Text(userContent: secondaryText)
@@ -316,6 +339,9 @@ private struct TaskTableTitleCell: View {
           .accessibilityLabel(secondarySpokenText ?? secondaryText)
       }
     }
+    // Keep short titles at the same baseline height as a title and
+    // one line of details. Wrapped titles and excerpts can grow.
+    .frame(minHeight: 33)
   }
 
   private var compactDetails: some View {

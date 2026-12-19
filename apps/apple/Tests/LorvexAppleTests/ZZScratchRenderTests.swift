@@ -7,7 +7,8 @@
   @testable import LorvexCore
   @testable import LorvexMobile
 
-  // Throwaway visual QA harness; not committed.
+  // Renders surfaces to PNG files for visual QA; runs only when
+  // LORVEX_SCRATCH_DIR is set (docs/development/VERIFICATION.md).
   @Suite(.enabled(if: ProcessInfo.processInfo.environment["LORVEX_SCRATCH_DIR"] != nil))
   @MainActor
   struct ZZScratchRenderTests {
@@ -15,18 +16,18 @@
       let store = AppStore(core: try await makeSeededInMemoryCore())
       await store.refresh()
 
-      store.beginCreateHabitDraft()
-      store.draftHabitName = "Drink water"
-      store.draftHabitCue = "A glass with every meal"
-      store.draftHabitTargetCountText = "6"
-      await store.createDraftHabit()
+      let waterDraft = HabitDraft()
+      waterDraft.name = "Drink water"
+      waterDraft.cue = "A glass with every meal"
+      waterDraft.targetCountText = "6"
+      await store.createHabit(from: waterDraft)
 
-      store.beginCreateHabitDraft()
-      store.draftHabitName = "Strength training"
-      store.draftHabitCadenceMode = .weekly
-      store.draftHabitWeekdays = [0, 2, 4]
-      store.draftHabitMilestoneTargetText = "12"
-      await store.createDraftHabit()
+      let gymDraft = HabitDraft()
+      gymDraft.name = "Strength training"
+      gymDraft.cadenceMode = .weekly
+      gymDraft.weekdays = [0, 2, 4]
+      gymDraft.milestoneTargetText = "12"
+      await store.createHabit(from: gymDraft)
 
       let habits = store.habits?.habits ?? []
       let water = try #require(habits.first { $0.name == "Drink water" })
@@ -197,28 +198,28 @@
         calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute))
           ?? Date()
       }
-      func sheet(_ mode: CalendarEventSheet.Mode) -> some View {
-        CalendarEventSheet(store: store, mode: mode, dismiss: {}).frame(width: 540, height: 760)
+      func sheet(_ draft: CalendarEventDraft) -> some View {
+        CalendarEventSheet(store: store, draft: draft, dismiss: {}).frame(width: 540, height: 760)
       }
 
-      store.beginCreateCalendarDraft()
-      store.draftCalendarTitle = "Night flight"
-      store.draftCalendarTiming = CalendarEventTiming(start: at(2, 22), end: at(3, 1), allDay: false)
-      try await render(sheet(.create), named: "event-create-overnight")
+      let create = store.newCalendarEventDraft()
+      create.title = "Night flight"
+      create.timing = CalendarEventTiming(start: at(2, 22), end: at(3, 1), allDay: false)
+      try await render(sheet(create), named: "event-create-overnight")
 
-      store.draftCalendarTitle = "Design conference"
-      store.draftCalendarTiming = CalendarEventTiming(start: at(5, 9), end: at(7, 10), allDay: true)
-      try await render(sheet(.create), named: "event-create-days")
+      create.title = "Design conference"
+      create.timing = CalendarEventTiming(start: at(5, 9), end: at(7, 10), allDay: true)
+      try await render(sheet(create), named: "event-create-days")
 
-      store.draftCalendarTitle = "Review"
-      store.draftCalendarTiming = CalendarEventTiming(start: at(5, 14), end: at(4, 15), allDay: false)
-      try await render(sheet(.create), named: "event-create-invalid")
+      create.title = "Review"
+      create.timing = CalendarEventTiming(start: at(5, 14), end: at(4, 15), allDay: false)
+      try await render(sheet(create), named: "event-create-invalid")
 
       let shift = try await store.core.createCalendarEvent(
         title: "Night shift", startDate: "2026-10-02", endDate: "2026-10-03",
         startTime: "22:00", endTime: "06:00", allDay: false, location: "Ward 3", notes: nil)
-      store.prepareCalendarDraft(for: shift)
-      try await render(sheet(.edit(shift)), named: "event-edit-overnight")
+      try await render(
+        sheet(store.calendarEventDraft(editing: shift)), named: "event-edit-overnight")
 
       let trip = try await store.core.createCalendarEvent(
         title: "Design conference", startDate: "2026-10-05", endDate: "2026-10-07",

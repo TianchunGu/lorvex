@@ -30,6 +30,9 @@ extension LorvexDesign {
       public static let accent: Color = .accentColor
     #endif
 
+    /// A match on an already-emphasized title. Keep the title's own ink.
+    public static let searchHighlight = Color.yellow.opacity(0.26)
+
     // MARK: Task time-state
 
     /// Past due — demands attention.
@@ -61,11 +64,11 @@ extension LorvexDesign {
     /// Low priority: the neutral ring, quieter.
     public static let priorityLow: Color = Color.secondary.opacity(0.5)
 
-    /// Footnote-sized task metadata needs more contrast than iOS secondary
-    /// labels provide on grouped backgrounds. Preserve the platform label
-    /// on other systems and the primary text color of the current appearance.
+    /// Small task labels need contrast on white, grouped and selected rows.
     #if os(iOS)
       public static let taskMetadata = Color.primary.opacity(0.68)
+    #elseif os(macOS)
+      public static let taskMetadata = Color.primary.opacity(0.66)
     #else
       public static let taskMetadata = Color.secondary
     #endif
@@ -75,6 +78,8 @@ extension LorvexDesign {
     public static func taskMetadataTint(_ tint: Color) -> Color {
       #if os(iOS)
         tint.mix(with: .primary, by: 0.36)
+      #elseif os(macOS)
+        tint.mix(with: .primary, by: 0.30)
       #else
         tint
       #endif

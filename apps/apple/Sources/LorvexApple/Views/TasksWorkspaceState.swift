@@ -99,6 +99,7 @@ extension TasksView {
   }
 
   var tasksEmptyState: LorvexEmptyStateModel? {
+    if let loaded = store.taskWorkspaceResultQuery, loaded != store.trimmedSearchText { return nil }
     if store.hasActiveSearch {
       return LorvexEmptyStateModel(
         title: String(localized: "tasks.empty.search_title", defaultValue: "No Search Results", table: "Localizable", bundle: LorvexL10n.bundle),
@@ -151,39 +152,32 @@ extension TasksView {
       )
     }
 
-    // The list's name is the page title and the sidebar leaves the list in
-    // one click, so the empty panel names neither: it points at the
-    // quick-add row above it, where a task for this list is typed.
-    if store.taskWorkspaceListScopeID != nil {
-      let tint = Color(lorvexHex: selectedListScope?.color) ?? .accentColor
-      let icon = LorvexSymbol.name(for: selectedListScope?.icon, fallback: "folder")
-      return LorvexEmptyStateModel(
-        title: String(localized: "tasks.empty.list_title", defaultValue: "No Tasks in This List", table: "Localizable", bundle: LorvexL10n.bundle),
-        message: String(
-          localized: "tasks.empty.list_description",
-          defaultValue: "Type a task in the field above to add it to this list.",
-          table: "Localizable",
-          bundle: LorvexL10n.bundle
-        ),
-        systemImage: icon,
-        tint: tint
-      )
-    }
+    return nil
+  }
 
-    guard !store.taskWorkspaceIsLoading else { return nil }
-    // No capture action: the quick-add row above the empty panel is where a
-    // task is typed, and ⌘N focuses it.
-    return LorvexEmptyStateModel(
-      title: String(localized: "tasks.empty.no_tasks_title", defaultValue: "No Tasks", table: "Localizable", bundle: LorvexL10n.bundle),
-      message: String(
-        localized: "tasks.empty.no_tasks_description",
-        defaultValue: "Type a task in the field above — or ask your assistant to add some.",
-        table: "Localizable",
-        bundle: LorvexL10n.bundle
-      ),
-      systemImage: "checklist",
-      tint: .accentColor
-    )
+  var captureDestination: InlineCaptureDestination {
+    store.taskWorkspaceListScopeID.map(InlineCaptureDestination.list) ?? .inbox
+  }
+
+  /// Never replace even a partially typed line. After the first submission
+  /// in this scope, do not flash the example while the new row is loading.
+  var exampleDestination: InlineCaptureDestination? {
+    guard allSectionsEmpty, !store.taskWorkspaceIsLoading, !store.hasActiveSearch,
+      store.taskWorkspaceResultQuery?.isEmpty != false,
+      isTableMode || store.taskWorkspacePriorityFilter == nil
+    else { return nil }
+    let draft = store.inlineDraft(for: captureDestination)
+    return draft.canTryExample ? captureDestination : nil
+  }
+
+  var exampleLine: String {
+    String(localized: "tasks.empty.example", defaultValue: "Read tomorrow 20 min", table: "Localizable", bundle: LorvexL10n.bundle)
+  }
+
+  func tryExample(in destination: InlineCaptureDestination) {
+    guard store.selection == .tasks, exampleDestination == destination else { return }
+    store.inlineDraft(for: destination).title = exampleLine
+    store.requestQuickAddFocus()
   }
 
   var taskSelection: Binding<Set<LorvexTask.ID>> {
@@ -193,40 +187,21 @@ extension TasksView {
     )
   }
 
+  /// Keep the layout and keyboard order of the rows still on screen.
+  /// The field can be several keystrokes ahead of the loaded snapshot.
+  var showsSearchResults: Bool {
+    store.taskWorkspaceResultQuery.map { !$0.isEmpty } ?? store.hasActiveSearch
+  }
+
   var isDefaultTaskReviewHeader: Bool {
     !isTableMode
-      && !store.hasActiveSearch
+      && !showsSearchResults
       && store.taskWorkspacePriorityFilter == nil
       && store.taskWorkspaceListScopeID == nil
   }
 
-  /// One line under the title saying what narrows the rows: the active search
-  /// and priority filter; otherwise the scoped list's description. All Tasks
-  /// itself, and a list without a description, show no line, since the title
-  /// already names the rows. The Queue/Audit mode is not named either (the
-  /// rows show it), and the first load shows its progress where the rows will
-  /// be (`TasksInitialLoadingState`).
+  // Keep a list's description in place while its search field changes.
   var headerSubtitle: String {
-    var parts: [String] = []
-    if store.hasActiveSearch {
-      parts.append(
-        String(
-          format: String(
-            localized: "tasks.header.searching",
-            defaultValue: "Searching “%@”",
-            table: "Localizable",
-            bundle: LorvexL10n.bundle
-          ),
-          store.searchText
-        )
-      )
-    }
-    if let priorityFilter = store.taskWorkspacePriorityFilter {
-      parts.append(priorityFilter.localizedPhrase)
-    }
-    if !parts.isEmpty {
-      return parts.joined(separator: " · ")
-    }
     return selectedListScope?.description.trimmedNilIfEmpty ?? ""
   }
 

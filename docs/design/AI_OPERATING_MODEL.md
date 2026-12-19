@@ -326,6 +326,13 @@ never starts or calls it. The user hands a task over in the app, or says so in
 conversation ("you handle this", "find me a slot"), and the assistant records
 that with `delegate_task`, passing the user's words as `request`.
 
+In task details on Mac, iPhone and iPad, Hand to Assistant opens an
+optional instructions field. A follow-up starts blank and keeps the last
+reply in the assistant's notes. Confirming with no instructions, or
+choosing Hand to Assistant directly from a task row menu, leaves
+`request` empty. The assistant then relies on the task itself. Handing
+over a task records work for the next check. It does not launch a client.
+
 ```
 Reads:
 1. get_overview()                           →  stats.delegated_to_assistant_count: 1
@@ -348,7 +355,10 @@ Writes:
 **Key behaviors:**
 - The assistant never completes a task it was handed unless the task says it
   may. `return_task` leaves the task open; the user reads the result, then
-  completes the task, hands it over again, or takes it back.
+  completes the task, hands it over again, or chooses Mark as Read.
+  That last action ends the handoff and removes the request. The task
+  keeps its status and AI notes. Take Back is available only while the
+  assistant still holds the task.
 - A second wake finds the task already returned and does nothing:
   `list_tasks` with `delegation: "assistant"` no longer lists it, so no work is
   redone, and restating `return_task` with the same result changes nothing.
@@ -357,6 +367,10 @@ Writes:
   user answers by handing it over again with a new request.
 - The result replaces the task's AI notes: what was done, and what the user
   still has to decide or do.
+- When proposing a schedule, leave untimed work held by the assistant
+  outside the person's plan. A saved time stays reserved. Keep the exact
+  slot in a whole-day save, including any part outside working hours.
+  A native preview skips writes for tasks whose handoff state changed.
 - The tasks handed back (`delegation: "returned"`, counted by
   `returned_by_assistant_count`) are the user's decisions; in a later
   conversation the assistant can remind the user of them.
@@ -493,6 +507,19 @@ and explicit about uncertainty.
 ---
 
 ## Error recovery
+
+### Uncertain delivery
+
+Generate a fresh `idempotency_key` for each intended write. On a lost
+response, retry the identical keyed request within the 24-hour window.
+If there was no key, the window elapsed or the service reports that the
+receipt is unavailable, inspect the affected records before acting again.
+Never change a key simply to work around a conflict.
+
+Report a successful write as saved on the Mac. Consult `sync_advisory`
+and, for cross-device planning, `get_sync_status`. If a change is
+pending or the Mac may have missed edits, say so. Never resubmit a
+successful write because it has yet to appear on a phone.
 
 ### A duplicate task
 

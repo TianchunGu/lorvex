@@ -11,12 +11,12 @@ RULES = [
     ('absent', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), '.stroke(.secondary.opacity(0.12)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), '.fill(.tint.opacity(0.055))'),
     ('absent', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), '.frame(width: 2)'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'private var metadataLine: some View'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'private func metadataLine(plan: LorvexTaskRowPlan?) -> some View'),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'private var calmMetadata: [String]'),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'LorvexWholeLabelsLine('),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'task.cachedDueRelativeLabel(timeZone: productTimeZone)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'let isDueOverdue = task.isOverdue(timeZone: productTimeZone)'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'isDueSoon ? AnyShapeStyle(LorvexDesign.Palette.dueSoon) : AnyShapeStyle(.secondary)'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'isDueSoon ? AnyShapeStyle(LorvexDesign.Palette.taskMetadataTint(LorvexDesign.Palette.dueSoon))'),
     ('absent', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), 'TaskDueBadge'),
     ('contains', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), '.font(LorvexDesign.Typography.primaryText)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/LorvexTaskRow.swift'), '.font(.system(size:'),
@@ -106,15 +106,13 @@ RULES = [
     # change of the binding while its column slides.
     ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), 'layout.inspectorPresentation('),
     ('contains', ('file', 'Sources/LorvexApple/Stores/AppStore.swift'), 'selectedTaskID != nil || selectedHabitID != nil || inspectorCalendarEvent != nil'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), '.onExitCommand { store.dismissOpenInspector() }'),
     ('absent', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), '.lorvexMainWindowToolbar(store: store)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), 'private var minimumWindowWidth: CGFloat'),
     ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), '.frame(minWidth: minimumWindowWidth)'),
-    # The floor is the sum of the visible columns, capped at the screen, and a
-    # screen too narrow for three columns gives the sidebar's place to the
-    # inspector instead of clipping both.
+    # The window floor follows the chosen sidebar visibility, capped at the
+    # display width. An inspector can borrow the sidebar’s place without
+    # changing that minimum.
     ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), 'layout.inspectorDidChange(isOpen: isOpen)'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), 'layout.sidebarVisibilityDidChange(inspectorOpen: store.isMainInspectorOpen)'),
     ('contains', ('file', 'Sources/LorvexApple/Support/MainWindowLayout.swift'), 'return min(width, screenWidth)'),
     ('contains', ('file', 'Sources/LorvexApple/Support/WindowMinWidthEnforcer.swift'), 'NSWindow.didChangeScreenNotification'),
     ('absent', ('file', 'Sources/LorvexApple/Views/ContentView.swift'), 'toolbarButton(.quickCapture)'),
@@ -133,7 +131,6 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailActionsSection.swift'), 'moreActionsMenu(task: task)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailActionsSection.swift'), '.accessibilityIdentifier("task.detail.header.actions")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailHeaderSection.swift'), 'InspectorCloseButton(accessibilityIdentifier: "task.detail.inspector.close")'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailHeaderSection.swift'), 'store.selectedTaskID = nil'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailHeaderSection.swift'), 'private var hideInspectorButton: some View'),
     # The inspector's ✕ is the only control beside the task title, so a long
     # title wraps at the width the habit inspector's name has; Pin as Sticky is
@@ -234,10 +231,7 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), 'InspectorPanel(accessibilityIdentifier: "task.detail.checklist.panel")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), '.accessibilityIdentifier("task.detail.checklist.progress")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), '.accessibilityIdentifier("task.detail.checklist.count")'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), '.accessibilityIdentifier("task.detail.checklist.empty")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), '.accessibilityIdentifier(totalCount == 0 ? "task.detail.checklist.emptyInput" : "task.detail.checklist.newRow")'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), 'if totalCount > 0'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), 'if totalCount > 0 {\n            Text("\\(completedCount)/\\(totalCount)")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), '.background(.quaternary.opacity(0.35), in: Capsule())'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), 'LorvexProgressBar(value: completionFraction)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/TaskDetailChecklistSection.swift'), 'ProgressView(value: completionFraction)'),

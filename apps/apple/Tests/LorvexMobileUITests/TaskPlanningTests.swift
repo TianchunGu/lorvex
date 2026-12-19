@@ -55,7 +55,7 @@ final class TaskPlanningTests: XCTestCase {
   }
 
   @MainActor
-  func testListHeaderAndVerticalScroll() {
+  func testWorkspaceLinksAndListHeaderBeforeInbox() {
     let app = launchTasksHome()
     let add = app.buttons["mobileTasks.newList"]
     let inbox = app.descendants(matching: .any).matching(identifier: "mobileTasks.list.inbox").firstMatch
@@ -77,16 +77,41 @@ final class TaskPlanningTests: XCTestCase {
     XCTAssertTrue(cancel.waitForExistence(timeout: 6), app.debugDescription)
     cancel.tap()
     XCTAssertTrue(add.waitForExistence(timeout: 6))
-    let memory = app.descendants(matching: .any).matching(identifier: "mobileTasks.memory").firstMatch
-    let original = inbox.frame.minY
-    if !memory.isHittable {
-      app.swipeUp()
-      XCTAssertTrue(memory.waitForExistence(timeout: 6))
-      XCTAssertTrue(!inbox.exists || inbox.frame.minY < original)
+    let memory = app.buttons["mobileTasks.memory"]
+    let habits = app.buttons["mobileTasks.habits"]
+    for link in [habits, memory] {
+      XCTAssertTrue(link.waitForExistence(timeout: 6))
+      XCTAssertTrue(link.isHittable)
+      XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+      XCTAssertLessThanOrEqual(link.frame.maxY, inbox.frame.minY)
     }
-    XCTAssertTrue(memory.isHittable, app.debugDescription)
+    XCTAssertFalse(habits.frame.intersects(memory.frame))
     memory.tap()
     XCTAssertTrue(app.navigationBars["Memory"].waitForExistence(timeout: 8), app.debugDescription)
+  }
+
+  @MainActor
+  func testHabitsLinkOpensTheCatalog() {
+    let app = launchTasksHome()
+    let habits = app.buttons["mobileTasks.habits"]
+    XCTAssertTrue(habits.waitForExistence(timeout: 6))
+    habits.tap()
+    XCTAssertTrue(app.buttons["mobileHabits.batch.toggle"].waitForExistence(timeout: 8))
+  }
+
+  @MainActor
+  func testListVerticalScrollReachesHistory() {
+    let app = launchTasksHome()
+    let inbox = app.buttons["mobileTasks.list.inbox"]
+    let history = app.buttons["mobileTasks.cancelled"]
+    XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+    let original = inbox.frame.minY
+    if !history.isHittable {
+      app.swipeUp()
+      XCTAssertTrue(history.waitForExistence(timeout: 6))
+      XCTAssertTrue(!inbox.exists || inbox.frame.minY < original)
+    }
+    XCTAssertTrue(history.isHittable)
   }
 
   @MainActor
@@ -133,14 +158,23 @@ final class TaskPlanningTests: XCTestCase {
     app.buttons["mobileCapture.confirm"].tap()
     XCTAssertTrue(app.buttons["capture.receipt.button"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["mobileTasks.newList"].isHittable)
+    let dismiss = app.buttons["capture.receipt.dismiss"]
+    XCTAssertTrue(dismiss.isHittable)
+    XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
+    XCTAssertGreaterThanOrEqual(dismiss.frame.width, 44)
+    XCTAssertLessThan(dismiss.frame.maxY, app.buttons["Capture"].firstMatch.frame.minY)
+    attach(app, "Saved from list")
+    dismiss.tap()
+    XCTAssertTrue(app.buttons["capture.receipt.button"].waitForNonExistence(timeout: 2))
     reading.tap()
     let task = app.descendants(matching: .any).matching(NSPredicate(
       format: "(identifier BEGINSWITH 'mobile.task.row.' OR identifier BEGINSWITH 'mobile.tasks.selectable.') AND label BEGINSWITH %@", title)).firstMatch
     XCTAssertTrue(task.waitForExistence(timeout: 10), app.debugDescription)
+    attach(app, "Reopened list")
   }
 
   @MainActor
-  private func startHomeSearch(_ app: XCUIApplication) -> XCUIElement {
+  private func startTaskSearch(_ app: XCUIApplication) -> XCUIElement {
     let search = app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "search")).firstMatch
     XCTAssertTrue(search.waitForExistence(timeout: 8))
     search.tap()
@@ -152,7 +186,7 @@ final class TaskPlanningTests: XCTestCase {
   @MainActor
   func testHomeSearchOpensAnEmptyListAndShowsBothKindsOfResult() {
     let app = launchTasksHome()
-    let field = startHomeSearch(app)
+    let field = startTaskSearch(app)
     field.typeText("read")
     let reading = app.buttons.matching(NSPredicate(
       format: "identifier BEGINSWITH 'mobileTasks.search.list.' AND label CONTAINS 'Reading'")).firstMatch
@@ -178,7 +212,7 @@ final class TaskPlanningTests: XCTestCase {
   @MainActor
   func testHomeSearchCanExpandAndCollapseListMatches() {
     let app = launchTasksHome()
-    let field = startHomeSearch(app)
+    let field = startTaskSearch(app)
     // Personal and Reading match by name, Work by its "Day job" description.
     field.typeText("a")
     let more = app.buttons["mobileTasks.search.moreLists"]
@@ -193,9 +227,27 @@ final class TaskPlanningTests: XCTestCase {
   }
 
   @MainActor
+  func testHomeSearchReadsEachTagOnceAfterChangingQuery() {
+    let app = launchTasksHome()
+    let field = startTaskSearch(app)
+    func checkResult(_ title: String, tag: String) {
+      field.typeText(tag)
+      let result = app.descendants(matching: .any).matching(NSPredicate(
+        format: "identifier BEGINSWITH 'mobile.task.row.' AND label BEGINSWITH %@", title)).firstMatch
+      XCTAssertTrue(result.waitForExistence(timeout: 8))
+      XCTAssertTrue(result.label.contains("#" + tag))
+      XCTAssertEqual(result.label.components(separatedBy: tag).count, 2)
+      attach(app, "Tag match " + tag)
+    }
+    checkResult("Reply to the investor", tag: "urgent")
+    field.buttons.firstMatch.tap()
+    checkResult("Refactor the sync", tag: "engineering")
+  }
+
+  @MainActor
   func testHomeSearchIncludesDoneTasks() {
     let app = launchTasksHome()
-    let field = startHomeSearch(app)
+    let field = startTaskSearch(app)
     field.typeText("dentist")
     let done = app.descendants(matching: .any).matching(NSPredicate(
       format: "identifier BEGINSWITH 'mobile.task.row.' AND label CONTAINS 'dentist'")).firstMatch
@@ -204,6 +256,124 @@ final class TaskPlanningTests: XCTestCase {
     done.tap()
     XCTAssertTrue(app.navigationBars["Task"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["Book the dentist appointment"].waitForExistence(timeout: 6))
+  }
+
+  @MainActor
+  func testWideTaskTitleAndBatchSelectionAtLargestTextSize() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexSeedStressData",
+      "-lorvexOpenURL", "lorvex://taskscope/all", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+    app.launch()
+    // The seeded store may already contain the regular day from a previous
+    // test. Follow the first task by ID through both row presentations.
+    let prefix = "mobile.task.row."
+    let row = app.descendants(matching: .any).matching(NSPredicate(
+      format: "identifier BEGINSWITH %@", prefix)).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 15))
+    let id = String(row.identifier.dropFirst(prefix.count))
+    let circle = app.buttons["mobile.task.complete." + id]
+    XCTAssertTrue(circle.isHittable)
+    attach(app, "Largest task title")
+    // The checkbox and the link must be separate even at the largest size.
+    XCTAssertLessThanOrEqual(circle.frame.maxX, row.frame.minX)
+    XCTAssertGreaterThanOrEqual(row.frame.width, app.frame.width * 0.67)
+    XCTAssertGreaterThanOrEqual(circle.frame.width, 44)
+    XCTAssertGreaterThanOrEqual(circle.frame.height, 44)
+    XCTAssertLessThanOrEqual(circle.frame.width, 56)
+    let select = app.buttons["mobileTasks.batch.toggle"]
+    select.tap()
+    let choice = app.descendants(matching: .any).matching(identifier: "mobile.tasks.selectable." + id).firstMatch
+    XCTAssertTrue(choice.waitForExistence(timeout: 6))
+    choice.tap()
+    XCTAssertTrue(choice.isSelected)
+    let complete = app.buttons["mobileTasks.batch.complete"]
+    let deferButton = app.buttons["mobileTasks.batch.defer"]
+    let reopen = app.buttons["mobileTasks.batch.reopen"]
+    let move = app.buttons["mobileTasks.batch.list"]
+    XCTAssertTrue(complete.waitForExistence(timeout: 5), app.debugDescription)
+    for button in [complete, deferButton, reopen, move] {
+      XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+      XCTAssertFalse(button.label.isEmpty)
+    }
+    XCTAssertTrue(complete.isEnabled && deferButton.isEnabled && move.isEnabled)
+    XCTAssertFalse(reopen.isEnabled)
+    XCTAssertEqual(deferButton.label, "Defer to Tomorrow")
+    XCTAssertLessThanOrEqual(complete.frame.maxY, reopen.frame.minY)
+    XCTAssertLessThanOrEqual(deferButton.frame.maxY, move.frame.minY)
+    XCTAssertLessThanOrEqual(move.frame.maxY - complete.frame.minY, app.frame.height * 0.24)
+    attach(app, "Selected task at largest text size")
+    select.tap()
+    XCTAssertTrue(row.waitForExistence(timeout: 6))
+    XCTAssertEqual(row.identifier, prefix + id)
+    row.tap()
+    XCTAssertTrue(app.navigationBars["Task"].waitForExistence(timeout: 8))
+  }
+
+  @MainActor
+  func testClearSaveConfirmationOverAllTasksAtLargeType() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexSeedStressData",
+      "-lorvexOpenURL", "lorvex://taskscope/all", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+    app.launch()
+    let toolbar = app.navigationBars["All"]
+    XCTAssertTrue(toolbar.waitForExistence(timeout: 15))
+    app.buttons["Capture"].firstMatch.tap()
+    let field = app.descendants(matching: .any).matching(identifier: "mobileCapture.title").firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText("Check the illustrations in the paperback")
+    app.buttons["mobileCapture.confirm"].tap()
+    let open = app.buttons["capture.receipt.button"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    let dismiss = app.buttons["capture.receipt.dismiss"]
+    XCTAssertTrue(open.isHittable && dismiss.isHittable)
+    XCTAssertLessThanOrEqual(open.frame.maxX, dismiss.frame.minX)
+    XCTAssertLessThan(open.frame.maxY, app.buttons["Capture"].firstMatch.frame.minY)
+    let first = app.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier BEGINSWITH 'mobile.task.row.'")).firstMatch
+    let y = first.frame.midY
+    attach(app, "All tasks with large save confirmation")
+    open.swipeDown()
+    XCTAssertTrue(open.waitForNonExistence(timeout: 2))
+    XCTAssertTrue(toolbar.isHittable)
+    XCTAssertEqual(first.frame.midY, y, accuracy: 1)
+    attach(app, "All tasks after dismissing")
+  }
+
+  @MainActor
+  func testChangingSearchDoesNotLeaveHiddenTasksSelected() {
+    let app = launchTasksHome()
+    app.buttons["mobileTasks.collection.All"].tap()
+    let select = app.buttons["mobileTasks.batch.toggle"]
+    XCTAssertTrue(select.waitForExistence(timeout: 8))
+    select.tap()
+    let row = app.descendants(matching: .any).matching(NSPredicate(
+      format: "identifier BEGINSWITH 'mobile.tasks.selectable.'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8))
+    row.tap()
+    let complete = app.buttons["mobileTasks.batch.complete"]
+    XCTAssertTrue(complete.isEnabled)
+    let field = startTaskSearch(app)
+    field.typeText("nomatchxyz")
+    XCTAssertTrue(row.waitForNonExistence(timeout: 6))
+    attach(app, "Unmatched search in a populated collection")
+    XCTAssertFalse(complete.isEnabled)
+    XCTAssertFalse(app.buttons["mobileTasks.batch.defer"].isEnabled)
+    XCTAssertFalse(app.buttons["mobileTasks.batch.list"].isEnabled)
+    XCTAssertTrue(app.staticTexts["No Results for “nomatchxyz”"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Select a Task"].exists)
+    XCTAssertFalse(app.staticTexts["No Open Tasks"].exists)
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
+    XCTAssertTrue(row.waitForExistence(timeout: 6))
+    XCTAssertFalse(row.isSelected || complete.isEnabled)
   }
 
   @MainActor
@@ -217,16 +387,13 @@ final class TaskPlanningTests: XCTestCase {
     app.launch()
     let toolbar = app.navigationBars["All"]
     XCTAssertTrue(toolbar.waitForExistence(timeout: 12), app.debugDescription)
-    let search = toolbar.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "search")).firstMatch
-    XCTAssertTrue(search.isHittable, app.debugDescription)
-    search.tap()
-    let field = app.searchFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 8))
+    let field = startTaskSearch(app)
     field.typeText("sync layer")
     let result = app.descendants(matching: .any).matching(NSPredicate(
       format: "(identifier BEGINSWITH 'mobile.task.row.' OR identifier BEGINSWITH 'mobile.tasks.selectable.') AND label BEGINSWITH %@",
       "Refactor the sync layer")).firstMatch
     XCTAssertTrue(result.waitForExistence(timeout: 8))
+    attach(app, "A match inside All")
     let unrelated = app.staticTexts["Buy groceries for the week"]
     XCTAssertTrue(unrelated.waitForNonExistence(timeout: 8))
   }
@@ -363,6 +530,10 @@ final class TaskPlanningTests: XCTestCase {
     app.buttons["mobileCapture.confirm"].tap()
     let open = app.buttons["capture.receipt.button"]
     XCTAssertTrue(open.waitForExistence(timeout: 10))
+    let confirmation = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS 'Tomorrow' AND label CONTAINS 'Inbox'")).firstMatch
+    XCTAssertTrue(confirmation.waitForExistence(timeout: 4), app.debugDescription)
+    attach(app, "Confirmed plan")
     open.tap()
     let when = app.buttons["task.detail.row.doOn"]
     XCTAssertTrue(when.waitForExistence(timeout: 10))
@@ -382,13 +553,14 @@ final class TaskPlanningTests: XCTestCase {
     // The sample data loader skips nonempty stores. Inbox still exists
     // when a previous test has already saved a task without sample data.
     app.typeText(" #Inbox")
-    XCTAssertTrue(list.waitForNonExistence(timeout: 6))
+    XCTAssertTrue(list.isHittable)
     XCTAssertEqual(top, field.frame.minY, accuracy: 2)
     app.typeText(" tomorrow")
-    XCTAssertTrue(app.buttons["mobileCapture.day"].waitForNonExistence(timeout: 6))
+    XCTAssertEqual(app.buttons["mobileCapture.day"].value as? String, "Tomorrow")
     XCTAssertEqual(top, field.frame.minY, accuracy: 2)
     XCTAssertEqual(field.value as? String, "Read #Inbox tomorrow")
     attach(app, "Typed details")
+    XCTAssertTrue(app.staticTexts["Adds “Read”"].exists)
     let literal = app.switches["capture.keepOriginalTitle"]
     XCTAssertTrue(literal.waitForExistence(timeout: 5))
     literal.tap()
@@ -396,11 +568,60 @@ final class TaskPlanningTests: XCTestCase {
     XCTAssertTrue(app.buttons["mobileCapture.day"].exists)
     XCTAssertEqual(field.value as? String, "Read #Inbox tomorrow")
     XCTAssertEqual(top, field.frame.minY, accuracy: 2)
-    // Tap the native control itself after using the middle of its row.
+    // The whole label remains a target, including its trailing edge.
     literal.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-    XCTAssertTrue(list.waitForNonExistence(timeout: 6))
-    XCTAssertTrue(app.buttons["mobileCapture.day"].waitForNonExistence(timeout: 6))
+    XCTAssertTrue(list.isHittable)
+    XCTAssertEqual(app.buttons["mobileCapture.day"].value as? String, "Tomorrow")
     XCTAssertEqual(field.value as? String, "Read #Inbox tomorrow")
+    let day = app.buttons["mobileCapture.day"]
+    day.tap()
+    let today = app.buttons["mobileCapture.day.0"]
+    XCTAssertTrue(today.waitForExistence(timeout: 8))
+    today.tap()
+    XCTAssertTrue(today.waitForNonExistence(timeout: 8))
+    XCTAssertEqual(day.value as? String, "Today")
+    XCTAssertEqual(field.value as? String, "Read #Inbox tomorrow")
+    attach(app, "Corrected date")
+    app.buttons["mobileCapture.confirm"].tap()
+    let open = app.buttons["capture.receipt.button"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    open.tap()
+    let when = app.buttons["task.detail.row.doOn"]
+    XCTAssertTrue(when.waitForExistence(timeout: 10))
+    XCTAssertTrue(when.label.localizedCaseInsensitiveContains("today"), when.label)
+  }
+
+  @MainActor
+  func testCapturePreviewCanBeCheckedWithoutChangingTheSentence() {
+    let app = launchTasksHome()
+    app.buttons["Capture"].firstMatch.tap()
+    let title = app.descendants(matching: .any).matching(identifier: "mobileCapture.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10))
+    let sentence = "Read tomorrow 20 min"
+    app.typeText(sentence)
+    let intro = app.buttons["Continue"].firstMatch
+    if intro.exists, intro.isHittable { intro.tap() }
+    let preview = app.buttons["mobileCapture.preview"].firstMatch
+    XCTAssertTrue(preview.waitForExistence(timeout: 5), app.debugDescription)
+    let saved = app.staticTexts["Adds “Read”"]
+    XCTAssertFalse(saved.exists)
+    attach(app, "Recognized sentence")
+    preview.tap()
+    XCTAssertTrue(saved.waitForExistence(timeout: 5), app.debugDescription)
+    XCTAssertEqual(title.value as? String, sentence)
+    attach(app, "Saved title")
+    preview.tap()
+    XCTAssertTrue(saved.waitForNonExistence(timeout: 5))
+    app.typeText("\nCall every Wednesday")
+    XCTAssertTrue(preview.waitForExistence(timeout: 5))
+    attach(app, "Batch summary")
+    preview.tap()
+    let second = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Call", "Inbox")).firstMatch
+    XCTAssertTrue(second.waitForExistence(timeout: 5), app.debugDescription)
+    XCTAssertTrue(second.label.contains("Wed"), second.label)
+    XCTAssertEqual(title.value as? String, sentence + "\nCall every Wednesday")
+    attach(app, "Batch preview")
   }
 
   @MainActor
@@ -423,7 +644,7 @@ final class TaskPlanningTests: XCTestCase {
     app.buttons["mobileCapture.cancel"].tap()
     let confirmation = app.alerts["Discard unsaved changes?"]
     XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
-    confirmation.buttons["Cancel"].tap()
+    confirmation.buttons["Keep Editing"].tap()
     XCTAssertEqual(title.value as? String, "Read the guide")
     XCTAssertEqual(notes.value as? String, "Bring a pencil")
     app.buttons["mobileCapture.cancel"].tap()
@@ -434,6 +655,47 @@ final class TaskPlanningTests: XCTestCase {
     XCTAssertNotEqual(title.value as? String, "Read the guide")
     XCTAssertNotEqual(notes.value as? String, "Bring a pencil")
     XCTAssertFalse(app.buttons["mobileCapture.confirm"].isEnabled)
+  }
+
+  @MainActor
+  func testSavedTasksWithTheSameTitleKeepTheirOwnTimes() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    app.launch()
+    let capture = app.buttons["Capture"].firstMatch
+    XCTAssertTrue(capture.waitForExistence(timeout: 15))
+    capture.tap()
+    let field = app.descendants(matching: .any).matching(identifier: "mobileCapture.title").firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    app.typeText("Studio session today at 9:15am for 30 min\nStudio session tomorrow at 2:30pm for 45 min")
+    app.buttons["mobileCapture.confirm"].tap()
+    let open = app.buttons["capture.receipt.button"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    open.tap()
+    XCTAssertTrue(app.navigationBars["Saved tasks"].waitForExistence(timeout: 10))
+    let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Studio session'"))
+    XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 5), app.debugDescription)
+    attach(app, "Two studio sessions")
+    let first = rows.element(boundBy: 0)
+    let second = rows.element(boundBy: 1)
+    XCTAssertTrue(first.label.contains("Today") && first.label.contains("9:15"), first.label)
+    XCTAssertTrue(second.label.contains("Tomorrow") && second.label.contains("2:30"), second.label)
+    XCTAssertTrue(first.label.contains("Inbox") && second.label.contains("Inbox"))
+    second.tap()
+    let when = app.buttons["task.detail.row.doOn"]
+    XCTAssertTrue(when.waitForExistence(timeout: 8))
+    XCTAssertTrue(when.label.contains("Tomorrow") && when.label.contains("2:30"), when.label)
+    when.tap()
+    app.buttons["task.field.day.0"].tap()
+    app.buttons["task.field.done"].tap()
+    XCTAssertTrue(when.waitForExistence(timeout: 8))
+    XCTAssertTrue(when.label.contains("Today"), when.label)
+    app.navigationBars.buttons["BackButton"].firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Saved tasks"].waitForExistence(timeout: 5))
+    XCTAssertTrue(second.label.contains("Today") && second.label.contains("2:30"), second.label)
+    XCTAssertTrue(first.label.contains("9:15"), first.label)
+    attach(app, "Sessions after editing")
   }
 
   @MainActor
@@ -481,6 +743,42 @@ final class TaskPlanningTests: XCTestCase {
       app.navigationBars.buttons["BackButton"].firstMatch.tap()
       XCTAssertTrue(app.navigationBars["Saved tasks"].waitForExistence(timeout: 5))
     }
+  }
+
+  @MainActor
+  func testCancelWhileWritingTaskNotesCanResumeOrDiscard() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+      "-lorvexSeedSampleData", "-lorvexOpenURL",
+      "lorvex://findtask/Reply%20to%20the%20investor%20update%20email/edit",
+    ]
+    app.launch()
+    let notes = app.textViews["Notes"].firstMatch
+    XCTAssertTrue(notes.waitForExistence(timeout: 20))
+    let original = notes.value as? String
+    notes.tap()
+    app.typeText("Keep the project history")
+    let edited = notes.value as? String
+    XCTAssertTrue(edited?.contains("Keep the project history") == true)
+    app.buttons["Cancel"].tap()
+    let alert = app.alerts["Discard unsaved changes?"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    attach(app, "Cancel while writing task notes")
+    alert.buttons["Keep Editing"].tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+    XCTAssertEqual(notes.value as? String, edited)
+    app.buttons["Cancel"].tap()
+    alert.buttons["Discard"].tap()
+    XCTAssertTrue(notes.waitForNonExistence(timeout: 5))
+    let edit = app.buttons["Edit"]
+    XCTAssertTrue(edit.waitForExistence(timeout: 5))
+    edit.tap()
+    XCTAssertTrue(notes.waitForExistence(timeout: 5))
+    XCTAssertEqual(notes.value as? String, original)
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(notes.waitForNonExistence(timeout: 5))
   }
 
   @MainActor

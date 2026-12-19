@@ -1,8 +1,9 @@
 import LorvexCore
 import SwiftUI
 
-/// The Tasks tab home: a grid of smart collections over the user's lists.
-/// Drilling into any of them pushes the scoped task list
+/// The Tasks tab groups smart collections above Habits and Memory, so
+/// the number of lists never changes how far away either workspace is.
+/// Opening a collection pushes the scoped task list
 /// (``MobileStoreTasksView``). The grid's four cards stand in one row where
 /// four fit (a phone on its side, an iPad) and in two rows of two where they
 /// do not, never three over one; at accessibility text sizes they stack in
@@ -31,6 +32,7 @@ public struct MobileStoreTasksHomeView: View {
   /// The grid's width, which decides how many cards share a row.
   @State private var gridWidth: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   public init(store: MobileStore) {
     self.store = store
@@ -160,7 +162,7 @@ public struct MobileStoreTasksHomeView: View {
       Label(String(localized: "capture.capture_task.a11y", defaultValue: "Capture task",
         table: "Localizable", bundle: MobileL10n.bundle), systemImage: "plus")
     }
-    .disabled(!store.canStartListCapture)
+    .disabled(!store.canStartScopedCapture)
     .accessibilityIdentifier("mobileTasks.capture.\(list.id)")
   }
 
@@ -210,14 +212,14 @@ public struct MobileStoreTasksHomeView: View {
         if holdsTasks == false {
           firstTaskInvitation
         } else {
-          // No side insets: row insets count from the section's edge, so the
-          // cards line up with the list groups below rather than sitting
-          // inside them.
           smartGrid
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden, edges: .top)
         }
+        workspaceLinks
+          .listRowInsets(EdgeInsets())
+          .alignmentGuide(.listRowSeparatorLeading) { _ in LorvexDesign.Spacing.m }
+          .alignmentGuide(.listRowSeparatorTrailing) { $0.width - LorvexDesign.Spacing.m }
       }
       .mobileListSectionSpacing(LorvexDesign.Spacing.xs)
 
@@ -335,31 +337,52 @@ public struct MobileStoreTasksHomeView: View {
         }
         .accessibilityIdentifier("mobileTasks.cancelled")
       }
-
-      // Habits and Memory have no place in the tab bar, so they open from here.
-      Section {
-        NavigationLink(value: MobileRoute.workspace(.habits)) {
-          MobileNavigationRow(
-            title: String(
-              localized: "tasksHome.habits", defaultValue: "Habits", table: "Localizable",
-              bundle: MobileL10n.bundle),
-            systemImage: MobileDestination.habits.systemImage,
-            tint: MobileDestination.habits.tileTint
-          )
-        }
-        .accessibilityIdentifier("mobileTasks.habits")
-        NavigationLink(value: MobileRoute.workspace(.memory)) {
-          MobileNavigationRow(
-            title: String(
-              localized: "tasksHome.memory", defaultValue: "Memory", table: "Localizable",
-              bundle: MobileL10n.bundle),
-            systemImage: MobileDestination.memory.systemImage,
-            tint: MobileDestination.memory.tileTint
-          )
-        }
-        .accessibilityIdentifier("mobileTasks.memory")
-      }
     }
+  }
+
+  // These workspaces have no tab. Keep them reachable before the first
+  // user list even when the list catalog is many screens long.
+  private var workspaceLinks: some View {
+    ViewThatFits(in: .horizontal) {
+      workspaceButtons(columns: 2)
+      workspaceButtons(columns: 1)
+    }
+  }
+
+  private func workspaceButtons(columns: Int) -> some View {
+    CollectionGrid(columns: columns) {
+      workspaceButton(.habits, title: String(
+        localized: "tasksHome.habits", defaultValue: "Habits", table: "Localizable",
+        bundle: MobileL10n.bundle))
+        .accessibilityIdentifier("mobileTasks.habits")
+      workspaceButton(.memory, title: String(
+        localized: "tasksHome.memory", defaultValue: "Memory", table: "Localizable",
+        bundle: MobileL10n.bundle))
+        .accessibilityIdentifier("mobileTasks.memory")
+    }
+  }
+
+  private func workspaceButton(_ destination: MobileDestination, title: String) -> some View {
+    Button {
+      store.tasksRoutePath.append(.workspace(destination))
+    } label: {
+      HStack(spacing: LorvexDesign.Spacing.s) {
+        MobileIconTile(symbol: destination.systemImage, tint: destination.tileTint, size: 30)
+        Text(title)
+          .font(LorvexDesign.Typography.secondaryText.weight(.medium))
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.forward")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.tertiary)
+      }
+      .padding(.horizontal, LorvexDesign.Spacing.m)
+      .padding(.vertical, LorvexDesign.Spacing.m)
+      .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+      .contentShape(Rectangle())
+      .accessibilityLabel(title)
+    }
+    .buttonStyle(.plain)
   }
 
   /// The grid's columns: as many as ``MobileStoreTasksHomeView/smartGridColumnCount(width:itemCount:)``
@@ -372,9 +395,8 @@ public struct MobileStoreTasksHomeView: View {
       : Self.smartGridColumnCount(width: gridWidth, itemCount: MobileTaskSmartCollection.grid.count)
   }
 
-  /// The narrowest a card can be and still hold its count beside its tile
-  /// and its name on one line ("Запланированные", the longest name, at the
-  /// default text size).
+  /// Choose the number of columns before counts arrive. If a translation
+  /// or count needs extra room, the name moves below the icon and count.
   nonisolated static let smartGridMinimumCardWidth: CGFloat = 150
 
   /// How many cards share a row in `width` points: every card in one row
@@ -384,8 +406,7 @@ public struct MobileStoreTasksHomeView: View {
   /// width is known, the phone's layout.
   nonisolated static func smartGridColumnCount(width: CGFloat, itemCount: Int) -> Int {
     guard width > 0 else { return 2 }
-    let spacing = LorvexDesign.Spacing.m
-    let capacity = max(1, Int(((width + spacing) / (smartGridMinimumCardWidth + spacing)).rounded(.down)))
+    let capacity = max(1, Int((width / smartGridMinimumCardWidth).rounded(.down)))
     return LorvexBalancedGrid.columnCount(itemCount: itemCount, capacity: capacity)
   }
 
@@ -394,6 +415,7 @@ public struct MobileStoreTasksHomeView: View {
       collectionCards(inline: true)
       collectionCards(inline: false)
     }
+    .padding(.vertical, LorvexDesign.Spacing.sm)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
   }
 
@@ -423,13 +445,37 @@ public struct MobileStoreTasksHomeView: View {
     .accessibilityIdentifier("mobileTasks.collection.\(collection.id)")
   }
 
-  /// Text only, like every empty state here: the tab bar's ＋ already owns
-  /// capture, so the row points at it instead of repeating the action.
   private var firstTaskInvitation: some View {
-    MobileEmptyState(
-      icon: MobileDestination.tasks.systemImage,
-      title: String(localized: "tasks.home.empty.title", defaultValue: "No Tasks Yet", table: "Localizable", bundle: MobileL10n.bundle),
-      message: String(localized: "tasks.home.empty.message", defaultValue: "Tap ＋ to capture your first task — or ask your assistant to add some.", table: "Localizable", bundle: MobileL10n.bundle))
+    let offersExample = store.captureDraft == MobileCaptureDraft()
+    let action = offersExample
+      ? String(localized: "tasks.empty.try_example", defaultValue: "Try This Example",
+        table: "Localizable", bundle: MobileL10n.bundle)
+      : String(localized: "capture.capture_task.a11y", defaultValue: "Capture task",
+        table: "Localizable", bundle: MobileL10n.bundle)
+    let invitation = VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+      Text(offersExample ? MobileCaptureDraft.example.title :
+        String(localized: "tasks.home.empty.title", defaultValue: "No Tasks Yet",
+          table: "Localizable", bundle: MobileL10n.bundle), serifVoice: .panelSentence)
+        .fixedSize(horizontal: false, vertical: true)
+      Label(action, systemImage: "square.and.pencil")
+        .font(LorvexDesign.Typography.primaryEmphasis)
+        .foregroundStyle(LorvexDesign.Palette.accent)
+    }
+    return Button(action: store.openFirstTaskCapture) {
+      HStack(spacing: LorvexDesign.Spacing.m) {
+        invitation
+        Spacer(minLength: 0)
+        if horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize {
+          LorvexDayLandscape(minutes: store.nowMinutesInProductDay ?? 720)
+            .frame(width: 90, height: 34)
+            .accessibilityHidden(true)
+        }
+      }
+      .frame(minHeight: 44)
+      .padding(.vertical, LorvexDesign.Spacing.xs)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
     .accessibilityIdentifier("mobileTasks.firstTask")
   }
 
@@ -563,28 +609,27 @@ public struct MobileStoreTasksHomeView: View {
 /// One long translation or large count switches the whole grid together.
 private struct CollectionGrid: Layout {
   let columns: Int
-  private let gap = LorvexDesign.Spacing.m
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard !subviews.isEmpty else { return .zero }
     let rows = (subviews.count + columns - 1) / columns
-    let width = proposal.width ?? (CGFloat(columns) * ((subviews.map {
+    let width = proposal.width ?? CGFloat(columns) * (subviews.map {
       $0.sizeThatFits(.unspecified).width
-    }.max() ?? 0) + gap) - gap)
-    let cellWidth = max(0, (width + gap) / CGFloat(columns) - gap)
+    }.max() ?? 0)
+    let cellWidth = width / CGFloat(columns)
     let height = subviews.map { $0.sizeThatFits(.init(width: cellWidth, height: nil)).height }.max() ?? 0
-    return CGSize(width: width, height: CGFloat(rows) * (height + gap) - gap)
+    return CGSize(width: width, height: CGFloat(rows) * height)
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
     guard !subviews.isEmpty else { return }
     let rows = (subviews.count + columns - 1) / columns
-    let dx = (bounds.width + gap) / CGFloat(columns)
-    let dy = (bounds.height + gap) / CGFloat(rows)
+    let dx = bounds.width / CGFloat(columns)
+    let dy = bounds.height / CGFloat(rows)
     for (index, child) in subviews.enumerated() {
       child.place(
         at: CGPoint(x: bounds.minX + CGFloat(index % columns) * dx, y: bounds.minY + CGFloat(index / columns) * dy),
-        anchor: .topLeading, proposal: .init(width: max(0, dx - gap), height: max(0, dy - gap)))
+        anchor: .topLeading, proposal: .init(width: dx, height: dy))
     }
   }
 }
@@ -623,9 +668,9 @@ struct MobileTaskCollectionCard: View {
         }
       }
     }
-    .padding(LorvexDesign.Spacing.m)
+    .padding(.horizontal, LorvexDesign.Spacing.m)
+    .padding(.vertical, LorvexDesign.Spacing.s)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    .background(LorvexDesign.Palette.card, in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.card, style: .continuous))
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(count.map { "\(collection.title), \($0.formatted())" } ?? collection.title)

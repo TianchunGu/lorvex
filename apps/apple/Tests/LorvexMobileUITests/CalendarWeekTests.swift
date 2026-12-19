@@ -1,6 +1,40 @@
 import XCTest
 
 final class CalendarWeekTests: XCTestCase {
+  @MainActor func testSearchExplainsANoteMatchAndClearsItOnNewQuery() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexOpenURL", "lorvex://sheet/event/days",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    let notes = app.descendants(matching: .any).matching(identifier: "mobileCreateCalendarEvent.notes").firstMatch
+    XCTAssertTrue(notes.waitForExistence(timeout: 35))
+    notes.tap()
+    notes.typeText("Meet at the orchard entrance")
+    let create = app.buttons["mobileCreateCalendarEvent.confirm"]
+    create.tap()
+    XCTAssertTrue(create.waitForNonExistence(timeout: 8))
+
+    let search = app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'search'")).firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 8), app.debugDescription)
+    search.tap()
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 8))
+    field.typeText("orchard")
+    let event = app.buttons.matching(NSPredicate(
+      format: "label CONTAINS 'Design conference' AND label CONTAINS 'orchard entrance'")).firstMatch
+    XCTAssertTrue(event.waitForExistence(timeout: 8), app.debugDescription)
+    XCTAssertTrue(event.isHittable)
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = "Note match in calendar"
+    shot.lifetime = .keepAlways
+    add(shot)
+    field.typeText("zzz")
+    XCTAssertTrue(event.waitForNonExistence(timeout: 5))
+  }
+
   @MainActor func testDenseWeekOpensUntimedTasksWithoutChangingTheWeek() throws {
     continueAfterFailure = false
     let app = XCUIApplication()
@@ -72,6 +106,105 @@ final class CalendarWeekTests: XCTestCase {
     shot.name = title
     shot.lifetime = .keepAlways
     add(shot)
+  }
+
+  @MainActor private func openWeekGap() -> XCUIApplication {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "10:00",
+      "-lorvexOpenURL", "lorvex://tab/calendar/week", "-calendar.week.prefersAgenda", "NO",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    // Use the seeded 09:00–09:30 block as a ruler. Three block heights below
+    // its center is 10:45, halfway between the tasks ending at 10:30 and
+    // starting at 11:00. This works at any scroll offset and row height.
+    let standup = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Team standup")).firstMatch
+    XCTAssertTrue(standup.waitForExistence(timeout: 10))
+    XCTAssertTrue(standup.isHittable)
+    keepWeek(app, "TimedWeek")
+    standup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 3.5)).tap()
+    return app
+  }
+
+  @MainActor func testWeekTapInGapStartsAtQuarterHour() {
+    let app = openWeekGap()
+    let start = app.buttons["mobileCreateCalendarEvent.start"]
+    XCTAssertTrue(start.waitForExistence(timeout: 5))
+    keepWeek(app, "TappedGap")
+    XCTAssertTrue((start.value as? String)?.contains("10:45") == true, String(describing: start.value))
+    let end = app.buttons["mobileCreateCalendarEvent.end"]
+    XCTAssertTrue((end.value as? String)?.contains("11:00") == true, String(describing: end.value))
+  }
+
+  @MainActor func testPlanTaskInGap() {
+    let app = openWeekGap()
+    let task = app.segmentedControls["calendar.create.kind"].buttons["Task"]
+    XCTAssertTrue(task.waitForExistence(timeout: 6))
+    task.tap()
+    let choice = app.buttons.matching(NSPredicate(
+      format: "identifier BEGINSWITH 'calendar.plan.task.' AND label CONTAINS 'weekly timesheet'")).firstMatch
+    XCTAssertTrue(choice.waitForExistence(timeout: 6))
+    keepWeek(app, "ChooseTask")
+    choice.tap()
+    let change = app.buttons["calendar.plan.change"]
+    XCTAssertTrue(change.waitForExistence(timeout: 4))
+    change.tap()
+    XCTAssertTrue(choice.waitForExistence(timeout: 4))
+    choice.tap()
+    let plan = app.buttons["calendar.plan.confirm"]
+    XCTAssertTrue(plan.waitForExistence(timeout: 4))
+    XCTAssertTrue(plan.isEnabled)
+    keepWeek(app, "PlanTask")
+    plan.tap()
+    let undo = app.buttons["mobile.undo.button"]
+    XCTAssertTrue(undo.waitForExistence(timeout: 5))
+    let block = app.buttons.matching(NSPredicate(
+      format: "identifier == 'mobileCalendar.taskBlock' AND label CONTAINS 'weekly timesheet'")).firstMatch
+    XCTAssertTrue(block.waitForExistence(timeout: 3))
+    XCTAssertTrue(block.label.contains("10:45") && block.label.contains("11:00"), block.label)
+    keepWeek(app, "PlannedWeek")
+    undo.tap()
+    XCTAssertTrue(block.waitForNonExistence(timeout: 6))
+  }
+
+  @MainActor func testDurationMenuRetimesAnEventWithoutMovingItsStart() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData",
+      "-lorvexOpenURL", "lorvex://sheet/eventdetail/with-end-edit",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    let prefix = "mobileEditCalendarEvent."
+    let start = app.buttons[prefix + "start"]
+    let end = app.buttons[prefix + "end"]
+    let duration = app.buttons[prefix + "duration"]
+    XCTAssertTrue(duration.waitForExistence(timeout: 10))
+    XCTAssertEqual(start.frame.maxX, end.frame.maxX, accuracy: 1)
+    let originalStart = start.value as? String
+    XCTAssertTrue(originalStart?.contains("10:00") == true)
+    duration.tap()
+    let halfHour = app.buttons[prefix + "minutes.30"]
+    XCTAssertTrue(halfHour.waitForExistence(timeout: 5))
+    keepWeek(app, "Event lengths")
+    halfHour.tap()
+    let adjusted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value CONTAINS %@", "10:30"), object: end)
+    XCTAssertEqual(XCTWaiter.wait(for: [adjusted], timeout: 5), .completed)
+    XCTAssertEqual(start.value as? String, originalStart)
+    keepWeek(app, "Retimed event")
+    duration.tap()
+    app.buttons[prefix + "removeEndTime"].tap()
+    let add = app.buttons[prefix + "addEndTime"]
+    XCTAssertTrue(add.waitForExistence(timeout: 5))
+    XCTAssertFalse(end.exists)
+    XCTAssertFalse(duration.exists)
+    add.tap()
+    XCTAssertTrue(end.waitForExistence(timeout: 5))
+    XCTAssertTrue((end.value as? String)?.contains("10:30") == true)
   }
 
   @MainActor func testWeekNavigationControlsStayInPlace() {

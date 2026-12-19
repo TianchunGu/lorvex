@@ -38,14 +38,19 @@ struct QuickAddPreviewLine: View {
 
 /// The parsed details disappear as soon as the user chooses the original title.
 struct QuickAddCaptureOptions: View {
-  let preview: LorvexCapturePreview
+  let reading: QuickAddReading
+  @Binding var corrections: LorvexCaptureCorrections
   @Binding var keepsOriginalTitle: Bool
   var previewLimit: CGFloat? = nil
+  var embeddedDay: Binding<Bool>? = nil
+  @State private var popoverDay = false
+  private var editingDay: Binding<Bool> { embeddedDay ?? $popoverDay }
 
   var body: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       if !keepsOriginalTitle {
-        let line = QuickAddPreviewLine(preview: preview)
+        let line = QuickAddEditableLine(reading: reading, corrections: $corrections, editingDay: editingDay,
+          embedsCalendar: embeddedDay != nil)
         if let previewLimit {
           // Only the recognized words scroll. The field and the option
           // to keep the literal title stay visible even for a long paste.
@@ -60,6 +65,44 @@ struct QuickAddCaptureOptions: View {
         }
       }
       LorvexCaptureTitleToggle(keepsOriginalTitle: $keepsOriginalTitle)
+      if let embeddedDay, embeddedDay.wrappedValue {
+        Divider()
+        QuickAddDayPicker(reading: reading, corrections: $corrections, editingDay: editingDay, inline: true)
+      }
     }
+    .onChange(of: reading.original) { editingDay.wrappedValue = false }
+    .onChange(of: keepsOriginalTitle) { editingDay.wrappedValue = false }
+  }
+}
+
+/// The inline row and floating window offer the same pointer action
+/// and keyboard cue. Return still belongs to the field for text composition.
+struct CaptureSubmitButton: View {
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Label(String(localized: "capture.add", defaultValue: "Add", table: "Localizable",
+        bundle: LorvexL10n.bundle), systemImage: "return")
+    }
+    .buttonStyle(LorvexWorkButtonStyle())
+    .fixedSize()
+  }
+}
+
+struct CaptureDraftMenu: View {
+  let lines: [InlineCaptureDraft.Line]
+  let resume: (InlineCaptureDraft.Line) -> Void
+
+  var body: some View {
+    Menu {
+      ForEach(lines) { line in
+        Button { resume(line) } label: { Text(verbatim: line.text) }
+      }
+    } label: {
+      Label(String(localized: "capture.unsent_drafts", defaultValue: "Unsent drafts",
+        table: "Localizable", bundle: LorvexL10n.bundle), systemImage: "tray")
+    }
+    .fixedSize()
   }
 }
