@@ -13,7 +13,8 @@ extension AppStore {
       // product day changed.
       today = try await core.loadToday()
       let date = logicalTodayDateString
-      let proposal = try await core.proposeDayTimes(date: date)
+      var proposal = try await core.proposeDayTimes(date: date)
+      proposal.keepScheduledTimes(true)
       guard date == logicalTodayDateString else { return }
       lorvexAnimated(LorvexDesign.Motion.quick) { proposedDayTimes = proposal }
     }
@@ -23,11 +24,12 @@ extension AppStore {
     lorvexAnimated(LorvexDesign.Motion.quick) { proposedDayTimes = nil }
   }
 
-  /// Defer the suggestion's tasks that did not fit to tomorrow, so a full
-  /// day never ends in a dead-end "Won't fit" row. The rest of the
-  /// suggestion stays under review; with nothing placed, it closes.
-  func moveUnscheduledSuggestionToTomorrow() async {
-    guard let proposal = proposedDayTimes, !proposal.unscheduled.isEmpty else { return }
+  /// Resolve the entire remainder after confirmation. Unchecked tasks must
+  /// stay out of a later "Use These Times", which would clear their times.
+  func moveUnscheduledSuggestionToTomorrow(from proposal: DayTimesProposal,
+    selectedIDs: Set<String>, undoManager: UndoManager? = nil, onCommitted: @MainActor () -> Void = {}) async {
+    guard proposedDayTimes == proposal,
+      let subset = proposal.selectingRemainder(selectedIDs) else { return }
     do {
       guard try await currentDay(for: proposal) != nil else { return }
     } catch {
@@ -35,22 +37,27 @@ extension AppStore {
       return
     }
     guard let result = await performCanonicalMutation({
-      try await core.deferUnscheduledTasks(in: proposal)
+      try await core.deferUnscheduledTasks(in: subset)
     }) else { return }
-    if !result.changedIDs.isEmpty { feedbackProvider.playFeedback(.taskDeferred) }
+    if !result.planChanges.isEmpty {
+      registerReviewUndo(result.planChanges, undo: true, manager: undoManager)
+      feedbackProvider.playFeedback(.taskDeferred)
+    }
+    onCommitted()
+    if let skipped = ReviewTaskChange.unmovedNotice(for: subset.remainderRows, changes: result.planChanges) {
+      toastMessage = skipped
+    }
     publishBatchToday(result.snapshot, taskCount: result.changedIDs.count)
     if proposedDayTimes == proposal {
       lorvexAnimated(LorvexDesign.Motion.quick) {
-        if proposal.placements.isEmpty || result.snapshot.logicalDay != proposal.date {
+        if !proposal.hasSuggestedTimes || result.snapshot.logicalDay != proposal.date {
           proposedDayTimes = nil
         } else {
-          proposedDayTimes?.unscheduled = []
+          proposedDayTimes?.resolveRemainder()
         }
       }
     }
-    await reconcileAfterCommittedMutation(source: "today.schedule") {
-      try await finishBatchMutation(on: .today)
-    }
+    await finishBatchMutation(on: .today)
   }
 
   func acceptSuggestedDayTimes(undoManager: UndoManager?) async {
@@ -79,7 +86,8 @@ extension AppStore {
 
   func clearDayTimes(undoManager: UndoManager?) async {
     await changeSchedule(
-      .clear(date: logicalTodayDateString), undoManager: undoManager, actionName: TodayCalmCopy.clearTimes)
+      .clear(DayTimesClear(today: today, date: logicalTodayDateString)),
+      undoManager: undoManager, actionName: TodayCalmCopy.clearTimes)
   }
 
   private func changeSchedule(_ edit: DayTimesEdit, undoManager: UndoManager?, actionName: String) async {

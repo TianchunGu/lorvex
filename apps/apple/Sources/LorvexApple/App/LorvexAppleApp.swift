@@ -31,6 +31,7 @@ struct LorvexAppleApp: App {
       // workspaces headlessly (ImageRenderer can't render List/Table; the dump
       // only does atoms). It never touches the user's real store or settings.
       if LorvexUIPreview.isActive {
+        LorvexUIPreview.preventAppNap()
         let settings = LorvexAppleBootstrap.makeUIPreviewSettings()
         let previewStore = LorvexAppleBootstrap.makeUIPreviewStore()
         _settings = State(initialValue: settings)
@@ -38,6 +39,7 @@ struct LorvexAppleApp: App {
         LorvexWorkspaceSearchCheck.runIfRequested(store: previewStore)
         LorvexUIPreview.runTourIfRequested(store: previewStore, settings: settings)
         LorvexUIPreview.runFrameProbeIfRequested(store: previewStore)
+        LorvexUIPreview.runSlideCaptureIfRequested(store: previewStore, settings: settings)
       } else {
         let settings = LorvexAppleBootstrap.makeSettings()
         _settings = State(initialValue: settings)

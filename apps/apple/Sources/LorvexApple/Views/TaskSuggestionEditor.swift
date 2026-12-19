@@ -7,6 +7,7 @@ struct TaskSuggestionEditor: View {
   let card: TaskSuggestion
   let lists: [LorvexList]
   let zone: TimeZone
+  let reminders: SuggestionReminderReview
   private typealias Copy = TaskDetailSentenceCopy
 
   @FocusState private var writingNote: Bool
@@ -17,9 +18,20 @@ struct TaskSuggestionEditor: View {
       Grid(alignment: .leading, horizontalSpacing: LorvexDesign.Spacing.m, verticalSpacing: LorvexDesign.Spacing.xs) {
         GridRow {
           Text(Copy.addWhen).foregroundStyle(.secondary)
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: LorvexDesign.Spacing.s) { plan }.fixedSize()
-            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) { plan }
+          dateField(Copy.addWhen, $proposal.draft.plannedDate, isPlan: true)
+        }
+        if let day = proposal.draft.plannedDate {
+          GridRow {
+            Text(String(localized: "date_chip.time", defaultValue: "Time", table: "Localizable",
+                        bundle: LorvexL10n.bundle)).foregroundStyle(.secondary)
+            TaskPlanTimeRow(
+              time: proposal.draft.plannedTime,
+              newTime: LorvexTaskFieldChoices.newTime(
+                length: proposal.draft.estimatedMinutes, plannedDay: day, timeZone: zone)
+            ) { time in
+              if proposal.draft.plannedDate != nil { proposal.draft.plannedTime = time }
+            }
+            .fixedSize()
           }
         }
         GridRow {
@@ -30,6 +42,36 @@ struct TaskSuggestionEditor: View {
               .frame(minHeight: 26)
           } else {
             dateField(Copy.addDue, $proposal.draft.dueDate)
+          }
+        }
+        ForEach(Array(proposal.reminders.enumerated()), id: \.offset) { index, time in
+          GridRow(alignment: .firstTextBaseline) {
+            Text(Copy.addReminder).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+              HStack(spacing: LorvexDesign.Spacing.xs) {
+                LorvexDateChip(date: time, placeholder: Copy.addReminder, includesTime: true,
+                               accessibilityName: Copy.addReminder) { selected in
+                  guard proposal.reminders.indices.contains(index) else { return }
+                  proposal.reminders[index] = selected
+                }
+                .environment(\.timeZone, zone)
+                .lorvexClockLocale()
+                LorvexIconButton(
+                  systemImage: "minus.circle",
+                  label: String(localized: "task_detail.reminders.remove", defaultValue: "Remove Reminder",
+                                table: "Localizable", bundle: LorvexL10n.bundle)
+                ) { proposal.reminders.remove(at: index) }
+                .accessibilityValue(LorvexDateFormatters.dayAndClockTime(time, timeZone: zone))
+              }
+              if let problem = reminders.problems[index] {
+                Label {
+                  Text(problem.message)
+                } icon: {
+                  Image(systemName: "exclamationmark.circle").foregroundStyle(LorvexDesign.Palette.overdue)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+              }
+            }
           }
         }
         if proposal.draft.availableFrom != nil {
@@ -121,24 +163,9 @@ struct TaskSuggestionEditor: View {
     .help(text)
   }
 
-  @ViewBuilder private var plan: some View {
-    dateField(Copy.addWhen, $proposal.draft.plannedDate, isPlan: true)
-    if let time = proposal.draft.plannedTime {
-      removable(TodayCalmCopy.timeRange(start: time.lowerBound, end: time.upperBound)) {
-        proposal.draft.plannedTime = nil
-      }
-    }
-  }
-
   @ViewBuilder private var extras: some View {
     if let minutes = proposal.draft.estimatedMinutes {
       removable(LorvexDurationFormat.minutes(minutes)) { proposal.draft.estimatedMinutes = nil }
-    }
-    ForEach(proposal.reminders, id: \.self) { instant in
-      removable(Copy.addReminder + " · " + LorvexDateFormatters.dayAndClockTime(instant, timeZone: zone)) {
-        proposal.reminders.removeAll { $0 == instant }
-      }
-      .foregroundStyle(instant <= Date() ? LorvexDesign.Palette.warning : .primary)
     }
     if let tags = proposal.draft.tags, !tags.isEmpty {
       removable(tags.map { "#" + $0 }.joined(separator: "  ")) { proposal.draft.tags = [] }

@@ -330,7 +330,11 @@ in a window of its own, not the `Window` scene, and there the trailing
 inspector gets no top safe area: its title sits beside the toolbar items, where
 the app puts it below the toolbar. Judge an inspector's top spacing in the app.
 Image size depends on the display, so compare pixels only between tours from
-the same machine. Launch arguments go in
+the same machine. Every `--ui-preview` process holds a user-initiated activity,
+so App Nap cannot stretch the timers that pace it while it has no visible
+window. A tour that hears nothing for 120 seconds while the app still runs
+saves the app's stack to `tour-<appearance>-stuck.txt` before killing it.
+Launch arguments go in
 `LORVEX_TOUR_EXTRA_ARGS`:
 
 - language: `"-AppleLanguages (de) -AppleLocale de_DE"`; Arabic needs no extra
@@ -350,6 +354,24 @@ the same machine. Launch arguments go in
 `LORVEX_TOUR_LAST_STOP=<stop>` ends the tour once that stop is captured, for a
 quick look at the first few stops (`today`, `today-suggestion`, `today-event`
 open the tour).
+
+A still capture cannot show what the inspector draws while it slides out.
+`script/ui_slide_capture_macos.sh <outdir> <scenario> [light|dark]` makes the
+`--ui-preview` window open and close its inspector four times, and takes a
+burst of six window captures around each close. Each close comes at a
+different delay after its burst starts, so the four bursts sample different
+points of the slide; one capture takes long enough that a burst holds only a
+few frames of it. The scenarios are `close` (a task closed as Escape closes
+it), `close-habit`, `sidebar` (on a display simulated as too narrow for three
+columns, the sidebar shown again takes the inspector's place) and `workspace`
+(Habits picked in the sidebar with a task open). Read each round's frames in
+order: while the inspector's column narrows it should show its subject. Two
+more scenarios, `enter-calendar` and `enter-reviews`, pick the workspace from
+Today with nothing open, for what the toolbar and header draw as it arrives;
+the first round is the workspace's first visit, the later ones are returns.
+`LORVEX_SLIDE_APP` runs another build, such as a copy kept from before a
+change, so the two can be compared. The window comes to the front without
+activating, so run it when nobody is using the Mac.
 
 Popovers cannot be toured, and `ImageRenderer` draws a placeholder glyph for
 AppKit-backed views. `script/widget_gallery_macos.sh <outdir>` renders the Mac

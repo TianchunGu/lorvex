@@ -122,7 +122,7 @@
     /// that number while the store is on one of those destinations, unscoped,
     /// and it is kept for a pick made from anywhere else.
     @MainActor
-    private static func pick(
+    static func pick(
       _ destination: SidebarSelection, inSidebarOf window: NSWindow, store: AppStore
     ) -> String? {
       let rows = SidebarSelection.sidebarGroups.first?.items ?? []
@@ -177,7 +177,7 @@
     /// The split view controller that owns the window's sidebar: the one a
     /// `NavigationSplitView` builds, found through its split view's delegate.
     @MainActor
-    private static func sidebarController(in view: NSView?) -> NSSplitViewController? {
+    static func sidebarController(in view: NSView?) -> NSSplitViewController? {
       guard let view else { return nil }
       if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
         controller.splitViewItems.contains(where: { $0.behavior == .sidebar })
@@ -193,7 +193,7 @@
     /// The tasks the store's current workspace lists first: Today's unfinished
     /// tasks, or the Tasks workspace's open ones.
     @MainActor
-    private static func openTasks(in store: AppStore) -> [LorvexTask] {
+    static func openTasks(in store: AppStore) -> [LorvexTask] {
       store.selection == .tasks
         ? store.taskWorkspaceOpenTasks
         : store.today.tasks.filter { $0.status.isActionable }
@@ -214,7 +214,7 @@
         }
         await pause(0.9)
         probe.mark("close.\(round)")
-        store.dismissOpenInspector()
+        store.closeOpenInspector()
         await pause(0.9)
       }
     }
@@ -292,7 +292,7 @@
           // The last round leaves each list scrolled to its bottom, so the
           // line after it shows whether the next list starts at its top.
           var scrolledFrom: Double?
-          if round == 3, let scrollView = taskScrollView(in: window, besides: table) {
+          if round == 3, let scrollView = workspaceScrollView(in: window, besides: table) {
             scrolledFrom = scrollToBottom(scrollView)
             await pause(0.2)
           }
@@ -308,7 +308,7 @@
             }
             try? await Task.sleep(for: .milliseconds(2))
           }
-          let offset = taskScrollView(in: window, besides: table).map(offsetFromTop)
+          let offset = workspaceScrollView(in: window, besides: table).map(offsetFromTop)
           emitProbeLine(
             "LISTPROBE|\(step)|shown_ms=\(shown.map { String(format: "%.1f", $0) } ?? "none")"
               + "|scrolled_from=\(scrolledFrom.map { String(format: "%.0f", $0) } ?? "-")"
@@ -322,13 +322,13 @@
       }
     }
 
-    /// The window's task list: its largest scroll view other than the
+    /// The window's workspace uses its largest scroll view other than the
     /// sidebar's.
     @MainActor
-    private static func taskScrollView(in window: NSWindow, besides sidebar: NSTableView) -> NSScrollView? {
+    static func workspaceScrollView(in window: NSWindow, besides sidebar: NSTableView? = nil) -> NSScrollView? {
       var found: [NSScrollView] = []
       func collect(_ view: NSView) {
-        if let scrollView = view as? NSScrollView, scrollView !== sidebar.enclosingScrollView,
+        if let scrollView = view as? NSScrollView, scrollView !== sidebar?.enclosingScrollView,
           !(scrollView.documentView is NSTableView)
         {
           found.append(scrollView)
@@ -350,7 +350,7 @@
     /// Scrolls `scrollView` to the bottom of its content and returns how far
     /// that is below its top.
     @MainActor
-    private static func scrollToBottom(_ scrollView: NSScrollView) -> Double {
+    static func scrollToBottom(_ scrollView: NSScrollView) -> Double {
       guard let document = scrollView.documentView else { return 0 }
       let travel = max(0, document.frame.height - scrollView.contentView.bounds.height)
       scrollView.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? travel : 0))

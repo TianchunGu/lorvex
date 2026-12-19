@@ -5,8 +5,10 @@ import SwiftUI
 struct MobileStoreReviewDayPage: View {
   @Bindable var store: MobileStore
   let openEvent: (CalendarTimelineEvent) -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
   @FocusState private var focusedField: Field?
   @State private var requestedField: Field?
+  @State private var writingHeight: CGFloat?
   @State private var nextAutosave: ContinuousClock.Instant?
   /// The active habits as they stood on the reviewed day.
   @State private var dayHabits: (date: String, habits: [LorvexHabit])?
@@ -23,18 +25,34 @@ struct MobileStoreReviewDayPage: View {
     let revision: UInt64
   }
 
-  private enum Field: String { case summary, wins, blockers, learnings }
+  private enum Field: String, CaseIterable {
+    case summary, wins, blockers, learnings
+
+    var title: String {
+      switch self {
+      case .summary: Copy.noteLabel
+      case .wins: Copy.winsLabel
+      case .blockers: Copy.blockersLabel
+      case .learnings: Copy.learningsLabel
+      }
+    }
+  }
 
   private typealias Copy = MobileReviewCalmCopy
 
   private struct SectionEditor {
     let field: Field
-    let label: String
     let prompt: String
     @Binding var text: String
   }
 
   var body: some View {
+    ScrollViewReader { reader in
+      dayPage(reader)
+    }
+  }
+
+  private func dayPage(_ reader: ScrollViewProxy) -> some View {
     ScrollView {
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.l) {
         header
@@ -45,7 +63,7 @@ struct MobileStoreReviewDayPage: View {
           Button(String(localized: "mobileCommand.refresh", defaultValue: "Refresh", table: "Localizable",
             bundle: MobileL10n.bundle)) { Task { await store.loadDailyReviewDraft() } }
         } else {
-          dailyReviewFields
+          dailyReviewFields(reader)
         }
       }
       .padding(.horizontal, LorvexDesign.Spacing.l)
@@ -56,16 +74,38 @@ struct MobileStoreReviewDayPage: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .mobileReviewScrollAnchor()
+    // A saved note may already be at its line limit. React to the keyboard
+    // shrinking the viewport, too. The container already excludes both bars.
+    .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { old, new in
+      guard new > 0 else { return }
+      writingHeight = max(44, new - LorvexDesign.Spacing.l)
+      if new < old, let focusedField { reader.scrollTo(focusedField) }
+    }
+    .accessibilityIdentifier("review.day")
     .sheet(isPresented: $showsDatePicker) { datePicker }
-    .toolbar {
-      if focusedField != nil {
-        ToolbarItemGroup(placement: .keyboard) {
-          Spacer()
-          Button(String(localized: "common.done", defaultValue: "Done", table: "Localizable", bundle: MobileL10n.bundle)) {
-            focusedField = nil
+    // Reserve space for writing controls. The keyboard toolbar can cover
+    // the last line and report an invalid frame on first focus.
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if let focusedField {
+        HStack(spacing: LorvexDesign.Spacing.m) {
+          fieldMenu(focusedField)
+          Spacer(minLength: 0)
+          Button {
+            self.focusedField = nil
+          } label: {
+            Text(String(localized: "common.done", defaultValue: "Done", table: "Localizable", bundle: MobileL10n.bundle))
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(Rectangle())
           }
+          .fontWeight(.semibold)
+          .layoutPriority(1)
           .accessibilityIdentifier("review.daily.keyboardDone")
         }
+        .buttonStyle(.borderless)
+        .frame(maxWidth: 640)
+        .padding(.horizontal, LorvexDesign.Spacing.l)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
       }
     }
     .task(id: store.dailyReviewDraft) {
@@ -119,7 +159,6 @@ struct MobileStoreReviewDayPage: View {
         }
       }
     }
-    .accessibilityIdentifier("review.day")
   }
 
   private var isReviewingToday: Bool {
@@ -170,7 +209,7 @@ struct MobileStoreReviewDayPage: View {
       } label: {
         HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
           Text(MobileTodayCalmCopy.dateLine(logicalDay: store.selectedReviewDate), serifVoice: .pageSentence)
-          Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+          Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary.opacity(0.72))
         }
         .frame(minHeight: 44, alignment: .leading)
       }
@@ -244,15 +283,16 @@ struct MobileStoreReviewDayPage: View {
   }
 
   @ViewBuilder
-  private var dailyReviewFields: some View {
+  private func dailyReviewFields(_ reader: ScrollViewProxy) -> some View {
     let editable = store.selectedReviewDayIsEditable
     if editable {
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
-        journalEditor
+        journalEditor(reader)
         MobileReviewRatings(mood: $store.dailyReviewDraft.mood, energy: $store.dailyReviewDraft.energy)
       }
     } else if let review = store.dailyReview, review.date == store.selectedReviewDate, review.hasJournalContent {
-      LorvexJournalEntryBody(review: review, feeling: Copy.feelWord, energy: Copy.energyWord)
+      LorvexJournalEntryBody(review: review, feeling: Copy.feelWord, energy: Copy.energyWord,
+        actions: journalActions(review))
     } else if store.reviewDraftDate == store.selectedReviewDate {
       Text(String(localized: "reviews.daily.readonly_empty", defaultValue: "No review was written on this day.",
         table: "Localizable", bundle: MobileL10n.bundle))
@@ -278,6 +318,7 @@ struct MobileStoreReviewDayPage: View {
 
     if let summary = store.dayReviewEvidence, summary.date == store.selectedReviewDate, !summary.unfinishedTasks.isEmpty {
       LorvexReviewTaskList(
+        handoffLabel: MobileTaskDisplayText.delegation,
         label: Copy.stillOpenLabel, tasks: summary.unfinishedTasks,
         hiddenCount: 0, previewLimit: 5,
         moreLine: Copy.moreCount, identifier: "review.day.stillOpen",
@@ -330,38 +371,45 @@ struct MobileStoreReviewDayPage: View {
     }
   }
 
-  private var journalEditor: some View {
+  private func journalActions(_ entry: DailyReviewEntry) -> DailyJournalActions {
+    DailyJournalActions(entry: entry, followUp: .init(logicalToday: store.logicalTodayString,
+      history: (store.core, store.taskWorkspaceRevision, store.presentUserFacingError), create: store.createPlannedTask),
+      dayLabel: Copy.dayLabel, openTask: { store.openTaskRouteOnCurrentStack($0) })
+  }
+
+  private func journalEditor(_ reader: ScrollViewProxy) -> some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
       HStack {
-        Label(Copy.noteLabel, systemImage: "pencil.line")
-          .font(LorvexDesign.Typography.sectionHeader)
-          .accessibilityAddTraits(.isHeader)
-          .layoutPriority(1)
-        Spacer(minLength: LorvexDesign.Spacing.s)
-        if let entry = store.dailyReview, entry.date == store.selectedReviewDate,
-          entry.hasJournalContent, store.dailyReviewDraftMatchesLoaded
-        {
-          // A save must not push the editor down while the person is typing.
-          let saved = String(localized: "reviews.daily.saved", defaultValue: "Saved",
-            table: "Localizable", bundle: MobileL10n.bundle)
-          ViewThatFits(in: .horizontal) {
-            Label(saved, systemImage: "checkmark").fixedSize()
-            Image(systemName: "checkmark")
-          }
-          .font(LorvexDesign.Typography.tertiaryText)
-          .foregroundStyle(Color.primary.opacity(0.72))
-          .frame(minWidth: 28, minHeight: 28)
-          .accessibilityElement(children: .ignore)
-          .accessibilityAddTraits(.isStaticText)
-          .accessibilityLabel(saved)
-          .accessibilityIdentifier("review.daily.saved")
+        HStack(spacing: LorvexDesign.Spacing.s) {
+          if !typeSize.isAccessibilitySize { Image(systemName: "pencil.line").accessibilityHidden(true) }
+          Text(Copy.noteLabel).fixedSize(horizontal: false, vertical: true)
         }
+        .font(LorvexDesign.Typography.sectionHeader)
+        .accessibilityAddTraits(.isHeader)
+        .layoutPriority(1)
+        Spacer(minLength: LorvexDesign.Spacing.s)
+        // Reserve the same space during edits, including at accessibility sizes.
+        let isSaved = store.dailyReview.map {
+          $0.date == store.selectedReviewDate && $0.hasJournalContent && store.dailyReviewDraftMatchesLoaded
+        } ?? false
+        let saved = String(localized: "reviews.daily.saved", defaultValue: "Saved",
+          table: "Localizable", bundle: MobileL10n.bundle)
+        HStack(spacing: LorvexDesign.Spacing.xs) {
+          if !typeSize.isAccessibilitySize { Image(systemName: "checkmark").accessibilityHidden(true) }
+          Text(saved)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("review.daily.saved")
+        }
+        .font(LorvexDesign.Typography.tertiaryText)
+        .foregroundStyle(Color.primary.opacity(0.72))
+        .opacity(isSaved ? 1 : 0)
+        .accessibilityHidden(!isSaved)
       }
       .frame(minHeight: 28)
       note(
         Copy.notePrompt, label: Copy.noteLabel, text: $store.dailyReviewDraft.summary, field: .summary,
-        id: "review.daily.summary")
-      optionalSections
+        id: "review.daily.summary", reader: reader)
+      optionalSections(reader)
     }
     .lorvexCard()
     .overlay {
@@ -373,24 +421,69 @@ struct MobileStoreReviewDayPage: View {
     }
   }
 
-  private var optionalSections: some View {
-    let sections = [
-      SectionEditor(field: .wins, label: Copy.winsLabel, prompt: Copy.winsPrompt, text: $store.dailyReviewDraft.wins),
-      SectionEditor(field: .blockers, label: Copy.blockersLabel, prompt: Copy.blockersPrompt, text: $store.dailyReviewDraft.blockers),
-      SectionEditor(field: .learnings, label: Copy.learningsLabel, prompt: Copy.learningsPrompt, text: $store.dailyReviewDraft.learnings)
+  /// A long note can put the other prompts below the keyboard.
+  /// Reach any one directly without closing the entry or opening the rest.
+  private func fieldMenu(_ current: Field) -> some View {
+    Menu {
+      ForEach(Field.allCases, id: \.self) { field in
+        Button {
+          guard field != focusedField else { return }
+          if field == .summary || sections.contains(where: { $0.field == field && $0.text.trimmedNilIfEmpty != nil }) {
+            focusedField = field
+          } else {
+            // The editor must exist before it can accept focus.
+            requestedField = field
+          }
+        } label: {
+          if field == current {
+            Label(field.title, systemImage: "checkmark")
+          } else {
+            Text(field.title)
+          }
+        }
+        .accessibilityIdentifier("review.daily.jump.\(field.rawValue)")
+      }
+    } label: {
+      HStack(spacing: LorvexDesign.Spacing.xs) {
+        Text(current.title).lineLimit(1)
+        Image(systemName: "chevron.up.chevron.down")
+          .font(.caption.weight(.semibold))
+          .accessibilityHidden(true)
+      }
+      .frame(minWidth: 44, minHeight: 44)
+      .contentShape(Rectangle())
+    }
+    .menuOrder(.fixed)
+    .accessibilityLabel(current.title)
+    .accessibilityIdentifier("review.daily.fieldMenu")
+  }
+
+  private var sections: [SectionEditor] {
+    [
+      SectionEditor(field: .wins, prompt: Copy.winsPrompt, text: $store.dailyReviewDraft.wins),
+      SectionEditor(field: .blockers, prompt: Copy.blockersPrompt, text: $store.dailyReviewDraft.blockers),
+      SectionEditor(field: .learnings, prompt: Copy.learningsPrompt, text: $store.dailyReviewDraft.learnings)
     ]
+  }
+
+  private func optionalSections(_ reader: ScrollViewProxy) -> some View {
+    let sections = self.sections
     let visible = sections.filter { $0.field == focusedField || $0.field == requestedField || $0.text.trimmedNilIfEmpty != nil }
     let available = sections.filter { section in !visible.contains { $0.field == section.field } }
 
     return VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
       ForEach(visible, id: \.field) { section in
         Divider()
-        labeled(section.label) {
-          note(section.prompt, label: section.label, text: section.$text, field: section.field,
-            id: "review.daily.\(section.field.rawValue)")
+        labeled(section.field.title) {
+          note(section.prompt, label: section.field.title, text: section.$text, field: section.field,
+            id: "review.daily.\(section.field.rawValue)", reader: reader)
             .onAppear {
               if requestedField == section.field { focusedField = section.field }
             }
+          if section.field == .blockers, focusedField == nil, let entry = store.dailyReview,
+            entry.date == store.selectedReviewDate, store.dailyReviewDraftMatchesLoaded {
+            journalActions(entry)
+          }
         }
       }
       if !available.isEmpty {
@@ -400,7 +493,7 @@ struct MobileStoreReviewDayPage: View {
             Button { requestedField = section.field } label: {
               HStack(spacing: LorvexDesign.Spacing.xs) {
                 Image(systemName: "plus").accessibilityHidden(true)
-                Text(section.label).fixedSize(horizontal: false, vertical: true)
+                Text(section.field.title).fixedSize(horizontal: false, vertical: true)
               }
               .font(LorvexDesign.Typography.secondaryText)
               .frame(minHeight: 44)
@@ -429,17 +522,27 @@ struct MobileStoreReviewDayPage: View {
   /// One field on the shared journal surface. `prompt` asks the field's question as its
   /// placeholder, and `label` names the field for VoiceOver.
   private func note(
-    _ prompt: String, label: String, text: Binding<String>, field: Field, id: String
+    _ prompt: String, label: String, text: Binding<String>, field: Field, id: String,
+    reader: ScrollViewProxy
   ) -> some View {
     TextField(prompt, text: text, prompt: Text(prompt).foregroundColor(.primary.opacity(0.60)), axis: .vertical)
       .font(LorvexDesign.Typography.primaryText)
       .lineLimit(field == .summary ? 2...12 : 1...8)
-      .frame(minHeight: 44, alignment: .topLeading)
+      // At larger text sizes a full twelve lines can exceed the space
+      // above the keyboard. Let the native editor scroll within that space.
+      .frame(minHeight: 44, maxHeight: field == focusedField ? writingHeight : nil, alignment: .topLeading)
       .focused($focusedField, equals: field)
       .disabled(!store.selectedReviewDayIsEditable)
       .contentShape(Rectangle())
       .accessibilityLabel(label)
       .accessibilityIdentifier(id)
+      // Leave breathing room between the last line and the controls.
+      // Scrolling to the field uses the smallest possible adjustment.
+      .padding(.bottom, LorvexDesign.Spacing.s)
+      .id(field)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _, _ in
+        if focusedField == field { reader.scrollTo(field) }
+      }
   }
 
   private func flush() {

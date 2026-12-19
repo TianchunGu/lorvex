@@ -80,7 +80,8 @@ struct MobileTodayPage: View {
                 .padding(.vertical, LorvexDesign.Spacing.s)
                 .accessibilityIdentifier("today.strip")
             }
-            if openSchedule != nil, let appointment, joinedAppointment == nil {
+            if openSchedule != nil, let appointment, joinedAppointment == nil,
+              appointment.phase != .next || nextTask == nil {
               MobileTodayAppointmentRow(appointment: appointment, day: store.logicalTodayString, open: openEvent)
             }
             if let overbooked = page.overbooked {
@@ -97,39 +98,35 @@ struct MobileTodayPage: View {
         .mobileListSectionSpacing(LorvexDesign.Spacing.m)
       }
 
-      if portion != .tasks {
-        MobileSuggestionEntry(store: store, selection: $suggestion)
-      }
-
       if portion != .brief {
-        if let item = featuredItem, let workCue {
+        // Resolve once. Looking up the featured task inside the filter
+        // would scan the day again for every row.
+        let featured = workCue?.featuredItem(in: page)
+        let rest = featured.map { top in page.items.filter { $0.id != top.id } } ?? page.items
+        if let item = featured, let workCue {
           Section {
             taskRow(item)
               .environment(\.lorvexFeaturedTask, true)
               .listRowSeparator(.hidden, edges: .bottom)
-            MobileTodayWorkAction(store: store, item: item, cue: workCue, showsCountdown: joinedAppointment == nil)
+            MobileTodayWorkAction(store: store, item: item, cue: workCue, showsCountdown: joinedAppointment == nil && nextTask == nil)
               .listRowInsets(EdgeInsets(top: 0, leading: LorvexDesign.Spacing.l,
                 bottom: LorvexDesign.Spacing.m, trailing: LorvexDesign.Spacing.l))
-            if let joinedAppointment, let next = workCue.upcoming {
+            if let task = nextTask, let time = task.time, let next = workCue.upcoming {
+              MobileTodayAgendaLink(
+                title: next.title,
+                time: MobileTodayCalmCopy.timeRange(start: time.lowerBound, end: time.upperBound),
+                phase: "", minutesAway: next.minutesAway, eventTint: nil
+              ) {
+                store.openUpcomingTask(workCue)
+              }
+              .accessibilityIdentifier("today.work.nextTask")
+            } else if let joinedAppointment, let next = workCue.upcoming {
               MobileTodayAppointmentRow(appointment: joinedAppointment, day: store.logicalTodayString,
                 minutesAway: next.minutesAway, open: openEvent)
             }
           }
         }
-        if let catalog = store.habits, catalog.hasConfiguredRoutine, !dynamicTypeSize.isAccessibilitySize {
-          habitsSection(catalog)
-        }
-        if page.items.contains(where: { $0.id != featuredItem?.id }) {
-          taskSection
-        } else if page.items.isEmpty {
-          emptyDaySection
-        }
-        if let catalog = store.habits,
-          (catalog.hasConfiguredRoutine && dynamicTypeSize.isAccessibilitySize)
-            || (!catalog.hasConfiguredRoutine && !catalog.habits.listed(on: store.logicalTodayString).isEmpty)
-        {
-          habitsSection(catalog)
-        }
+        workAndHabits(rest, hasFeaturedTask: featured != nil)
         if !store.doneTodayTasks.isEmpty {
           doneSection
         }
@@ -144,6 +141,11 @@ struct MobileTodayPage: View {
     .reduceMotionAnimation(LorvexDesign.Motion.standard, value: page)
     .sensoryFeedback(.success, trigger: store.doneTodayCount)
     .toolbar {
+      if portion != .tasks, store.isSetupCompleted, !page.items.isEmpty || !store.doneTodayTasks.isEmpty {
+        ToolbarItem(placement: .primaryAction) {
+          MobileTodayPlanMenu(store: store, openPicker: chooseTask)
+        }
+      }
       if portion != .tasks, let openSchedule {
         ToolbarItem(placement: .navigation) {
           Button(action: openSchedule) {
@@ -197,7 +199,8 @@ struct MobileTodayPage: View {
         facts: MobileTodayCalmCopy.facts(page.facts, workIsStated: page.overbooked != nil,
           hasCalendarEntries: !store.todayScheduleEvents.isEmpty),
         nowMinutes: nowMinutes)
-      if let briefing = LorvexCalmToday.briefing(from: store.snapshot.today.briefing) {
+      let briefing = LorvexCalmToday.briefing(from: store.snapshot.today.briefing)
+      if briefing != nil || !store.reviewCards.isEmpty {
         briefingView(briefing)
           .padding(.top, LorvexDesign.Spacing.s)
       }
@@ -209,38 +212,41 @@ struct MobileTodayPage: View {
   /// glyph. A long briefing opens on four lines, or two at accessibility sizes,
   /// with a toggle for the rest. A shorter one shows in full. The card is a container
   /// without an identifier of its own, which would replace the toggle's.
-  private func briefingView(_ text: String) -> some View {
+  private func briefingView(_ text: String?) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
       Image(systemName: "sparkles")
         .foregroundStyle(LorvexDesign.Palette.accent)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-        Text(userContent: text)
-          .font(LorvexDesign.Typography.briefing)
-          .foregroundStyle(.primary)
-          .lorvexLineClamp(
-            dynamicTypeSize.isAccessibilitySize ? 2 : 4,
-            isClamped: !showsFullBriefing, hidesText: $briefingHidesText)
-          .accessibilityIdentifier("today.briefing")
-        if briefingHidesText {
-          Button {
-            lorvexAnimated(LorvexDesign.Motion.quick) { showsFullBriefing.toggle() }
-          } label: {
-            // The words are one line tall. The label's padding lifts the tap
-            // target to about 44pt, and the negative padding outside the
-            // button gives the row that height back.
-            Text(
-              showsFullBriefing
-                ? MobileTodayCalmCopy.briefingLess : MobileTodayCalmCopy.briefingMore
-            )
-            .padding(.vertical, Self.briefingToggleTapPadding)
-            .contentShape(Rectangle())
+        if let text {
+          Text(userContent: text)
+            .font(LorvexDesign.Typography.briefing)
+            .foregroundStyle(.primary)
+            .lorvexLineClamp(
+              dynamicTypeSize.isAccessibilitySize ? 2 : 4,
+              isClamped: !showsFullBriefing, hidesText: $briefingHidesText)
+            .accessibilityIdentifier("today.briefing")
+          if briefingHidesText {
+            Button {
+              lorvexAnimated(LorvexDesign.Motion.quick) { showsFullBriefing.toggle() }
+            } label: {
+              // The words are one line tall. The label's padding lifts the tap
+              // target to about 44pt, and the negative padding outside the
+              // button gives the row that height back.
+              Text(
+                showsFullBriefing
+                  ? MobileTodayCalmCopy.briefingLess : MobileTodayCalmCopy.briefingMore
+              )
+              .padding(.vertical, Self.briefingToggleTapPadding)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .padding(.vertical, -Self.briefingToggleTapPadding)
+            .font(LorvexDesign.Typography.secondaryText)
+            .accessibilityIdentifier("today.briefing.toggle")
           }
-          .buttonStyle(.borderless)
-          .padding(.vertical, -Self.briefingToggleTapPadding)
-          .font(LorvexDesign.Typography.secondaryText)
-          .accessibilityIdentifier("today.briefing.toggle")
         }
+        MobileSuggestionLink(store: store, selection: $suggestion)
       }
     }
     .padding(.vertical, LorvexDesign.Spacing.xs)
@@ -276,23 +282,20 @@ struct MobileTodayPage: View {
 
   // MARK: The list
 
-  /// Today's list, started tasks first. A running time shows as the row's
-  /// "Until" chip in place of its time, since the end is the part that matters
-  /// while it runs.
+  private var nextTask: LorvexCalmToday.Item? {
+    guard case .task(let id) = workCue?.upcoming?.destination else { return nil }
+    return page.items.first { $0.id == id }
+  }
+
   private var joinedAppointment: MobileTodayAppointment? {
     guard portion == .whole, openSchedule != nil, let appointment, appointment.phase == .next,
-      appointment.event.id == workCue?.upcoming?.id else { return nil }
+      workCue?.upcoming?.destination == .event(appointment.event.id) else { return nil }
     return appointment
   }
 
-  private var featuredItem: LorvexCalmToday.Item? {
-    guard workCue?.bringsTaskToTop == true else { return nil }
-    return page.lead
-  }
-
-  private var taskSection: some View {
+  private func taskSection(_ items: [LorvexCalmToday.Item]) -> some View {
     Section {
-      ForEach(page.items.filter { $0.id != featuredItem?.id }) { item in
+      ForEach(items) { item in
         taskRow(item)
         if let workCue, workCue.taskID == item.id, case .reviewConflict(let event) = workCue.action {
           Label {
@@ -306,7 +309,6 @@ struct MobileTodayPage: View {
         }
       }
     }
-    .accessibilityIdentifier("today.list")
   }
 
   private func taskRow(_ item: LorvexCalmToday.Item) -> some View {
@@ -335,11 +337,12 @@ struct MobileTodayPage: View {
     return chips
   }
 
-  /// First capture belongs to a new workspace; on a free morning, offer
-  /// existing unscheduled work only while there is something to choose.
+  /// A new workspace gets inline entry. On a free day offer a task
+  /// planned for this day, leaving the global Capture shortcut undated.
   private var emptyDaySection: some View {
     Section {
-      if store.isSetupCompleted && store.doneTodayTasks.isEmpty && store.hasNoOpenTasks {
+      let entry = store.emptyDayEntry
+      if entry == .firstTask {
         LorvexTodayTaskForm(create: store.addTaskForToday)
       } else if appointment == nil, let nowMinutes {
         LorvexSunArc(
@@ -350,8 +353,8 @@ struct MobileTodayPage: View {
         .padding(.horizontal, LorvexDesign.Spacing.m)
         .accessibilityIdentifier("today.sun")
       }
-      if store.isSetupCompleted && store.doneTodayTasks.isEmpty && !store.hasNoOpenTasks {
-        MobileTodayPlanButton(store: store, openPicker: chooseTask)
+      if entry == .plan {
+        MobileTodayPlanActions(store: store, openPicker: chooseTask)
       }
     }
     .listRowBackground(Color.clear)
@@ -373,48 +376,82 @@ struct MobileTodayPage: View {
     }
   }
 
-  private func habitsSection(_ catalog: HabitCatalogSnapshot) -> some View {
-    let habits = catalog.unassignedHabits(on: store.logicalTodayString)
-    return Section {
-      routine(catalog)
-      if dynamicTypeSize.isAccessibilitySize {
-        // A strip column holds a word a line at these sizes, so each habit
-        // takes a row of its own: its ring, then its whole name.
-        ForEach(habits) { habit in
-          HStack(spacing: LorvexDesign.Spacing.m) {
-            // As wide as a task row's circle, so the names line up with the
-            // task titles above.
-            habitRing(habit)
-              .mobileTaskCircleFrame(isSquare: false)
-            habitName(habit)
-            Spacer(minLength: 0)
-          }
-          .contextMenu { habitMenu(habit) }
-        }
-      } else if !habits.isEmpty {
-        habitGrid(habits)
+  private func routineLeads(_ catalog: HabitCatalogSnapshot) -> Bool {
+    guard portion == .whole, !dynamicTypeSize.isAccessibilitySize else { return false }
+    let period = catalog.routines.current(at: nowMinutes, habits: catalog.habits)
+    return catalog.routines.isInWindow(period, at: nowMinutes)
+      && !catalog.routines.members(period, on: store.logicalTodayString, habits: catalog.habits).isEmpty
+  }
+
+  @ViewBuilder private func workAndHabits(_ items: [LorvexCalmToday.Item], hasFeaturedTask: Bool) -> some View {
+    let catalog = store.habits
+    let habits = catalog?.unassignedHabits(on: store.logicalTodayString) ?? []
+    let leads = !hasFeaturedTask && catalog.map(routineLeads) == true
+    let separateGrid = leads && !habits.isEmpty
+    if !leads { remainingWork(items) }
+    // Keep the routine at one structural position so its editor and disclosure
+    // survive a change of clock or a task taking focus.
+    if let catalog, catalog.hasConfiguredRoutine || !habits.isEmpty {
+      Section {
+        routine(catalog)
+        if !separateGrid { otherHabits(habits) }
+      } header: {
+        if !separateGrid { habitsHeader }
       }
-    } header: {
-      // Habits has no place in the iPhone tab bar, so it opens on Today's own
-      // stack with a back button to the day.
-      Button { store.routePath.append(.workspace(.habits)) } label: {
-        HStack(spacing: LorvexDesign.Spacing.xxs) {
-          Text(MobileTodayCalmCopy.habitsLabel)
-          Image(systemName: "chevron.forward")
-            .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
-          // The row's whole width answers a tap, as the Done header's does,
-          // not only the words and the chevron.
+    }
+    if leads { remainingWork(items) }
+    if separateGrid {
+      Section { otherHabits(habits) } header: { habitsHeader }
+    }
+  }
+
+  @ViewBuilder private func remainingWork(_ items: [LorvexCalmToday.Item]) -> some View {
+    if !items.isEmpty {
+      taskSection(items)
+    } else if page.items.isEmpty {
+      emptyDaySection
+    }
+  }
+
+  @ViewBuilder private func otherHabits(_ habits: [LorvexHabit]) -> some View {
+    if dynamicTypeSize.isAccessibilitySize {
+      // A strip column holds a word a line at these sizes, so each habit
+      // takes a row of its own: its ring, then its whole name.
+      ForEach(habits) { habit in
+        HStack(spacing: LorvexDesign.Spacing.m) {
+          // As wide as a task row's circle, so the names line up with the
+          // task titles above.
+          habitRing(habit)
+            .mobileTaskCircleFrame(alignsWithTitle: false)
+          habitName(habit)
           Spacer(minLength: 0)
         }
-        .font(LorvexDesign.Typography.pageLabel)
-        .textCase(nil)
-        .contentShape(Rectangle())
+        .contextMenu { habitMenu(habit) }
       }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier("today.habits.all")
-      .mobileFlushHorizontalRowInsets()
+    } else if !habits.isEmpty {
+      habitGrid(habits)
     }
-    .accessibilityIdentifier("today.habits")
+  }
+
+  private var habitsHeader: some View {
+    // Habits has no place in the iPhone tab bar, so it opens on Today's own
+    // stack with a back button to the day.
+    Button { store.routePath.append(.workspace(.habits)) } label: {
+      HStack(spacing: LorvexDesign.Spacing.xxs) {
+        Text(MobileTodayCalmCopy.habitsLabel)
+        Image(systemName: "chevron.forward")
+          .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
+        // The row's whole width answers a tap, as the Done header's does,
+        // not only the words and the chevron.
+        Spacer(minLength: 0)
+      }
+      .font(LorvexDesign.Typography.pageLabel)
+      .textCase(nil)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("today.habits.all")
+    .mobileFlushHorizontalRowInsets()
   }
 
   /// The habits in a grid, each a ring over its name: as many columns as the

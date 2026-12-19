@@ -41,6 +41,13 @@ extension TaskDetailView {
           }
 
           statusPills(task: task)
+          if let request = task.visibleHandoffRequest {
+            Text(userContent: request)
+              .font(LorvexDesign.Typography.secondaryText)
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("task.detail.handoffRequest")
+          }
         }
 
         hideInspectorButton
@@ -128,7 +135,7 @@ extension TaskDetailView {
   // the task's row in the list collapses it the same way.
   private var hideInspectorButton: some View {
     InspectorCloseButton(accessibilityIdentifier: "task.detail.inspector.close") {
-      store.selectedTaskID = nil
+      if let id = store.selectedTaskID { store.closeInspector(on: .task(id)) }
     }
   }
 
@@ -167,6 +174,15 @@ extension TaskDetailView {
 
   func taskNotesBinding(for task: LorvexTask) -> Binding<String> {
     draftBinding(\.taskDetailNotes, of: task, ownValue: task.notes)
+  }
+
+  func newChecklistBinding(for task: LorvexTask) -> Binding<String> {
+    Binding {
+      store[checklistInput: task.id]
+    } set: { text in
+      guard store.selectedTaskID == task.id else { return }
+      store[checklistInput: task.id] = text
+    }
   }
 
   func taskTagsBinding(for task: LorvexTask) -> Binding<String> {

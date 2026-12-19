@@ -5,68 +5,33 @@ import Testing
 @testable import LorvexApple
 @testable import LorvexMobile
 
-// `beginCreate*Draft()` exists because a create sheet's draft outlives the
-// sheet: an edit that shares the draft (a list edit, an iOS habit edit, the
-// Mac habit inspector's Repeat editor), a cancelled create, or a save (which
-// keeps the fields for the closing sheet) leaves fields behind, and the next
-// create sheet must start clean rather than inherit them.
+// The iPhone store's `beginCreate*Draft()` exists because a create sheet's
+// draft outlives the sheet: an edit that shares the draft (an iOS list or
+// habit edit), a cancelled create, or a save (which keeps the fields for the
+// closing sheet) leaves fields behind, and the next create sheet must start
+// clean rather than inherit them. The Mac event sheet owns its draft object,
+// so each new sheet starts from a draft of its own.
 
 @MainActor
 @Test
-func appStoreBeginCreateListDraftClearsEditedFields() async throws {
+func appStoreNewCalendarEventDraftStartsAsAnUntitledOneHourEvent() async throws {
   let store = AppStore(core: try await makeSeededInMemoryCore())
-  await store.refresh()
-  let list = try #require(store.lists?.lists.first)
 
-  store.prepareListDraft(for: list)
-  #expect(!store.draftListName.isEmpty)
+  // A draft that was edited and left behind does not reach the next one.
+  let earlier = store.newCalendarEventDraft()
+  earlier.title = "Edited event"
+  earlier.timing.allDay = true
+  earlier.location = "Office"
+  earlier.color = "#3B82F6"
 
-  store.beginCreateListDraft()
-  #expect(store.draftListName.isEmpty)
-  #expect(store.draftListDescription.isEmpty)
-}
-
-@MainActor
-@Test
-func appStoreBeginCreateHabitDraftResetsToDefaults() async throws {
-  let store = AppStore(core: try await makeSeededInMemoryCore())
-  await store.refresh()
-  let habit = try #require(store.habits?.habits.first)
-
-  // A cancelled create leaves its name and encouragement behind; the Repeat
-  // editor leaves the habit's rhythm behind.
-  store.draftHabitName = "Abandoned"
-  store.draftHabitCue = "Never mind"
-  store.draftHabitMilestoneTargetText = "30"
-  store.prepareHabitRhythmDraft(for: habit)
-  store.draftHabitCadenceMode = .weekly
-  store.draftHabitWeekdays = [1, 3]
-  store.draftHabitTargetCountText = "4"
-
-  store.beginCreateHabitDraft()
-  #expect(store.draftHabitName.isEmpty)
-  #expect(store.draftHabitCue.isEmpty)
-  #expect(store.draftHabitMilestoneTargetText.isEmpty)
-  #expect(store.draftHabitTargetCountText == "1")
-  #expect(store.draftHabitCadenceMode == .daily)
-}
-
-@MainActor
-@Test
-func appStoreBeginCreateCalendarDraftClearsEditedFields() async throws {
-  let store = AppStore(core: try await makeSeededInMemoryCore())
-  store.draftCalendarTitle = "Edited event"
-  store.draftCalendarTiming.allDay = true
-  store.draftCalendarLocation = "Office"
-  store.draftCalendarColor = "#3B82F6"
-
-  store.beginCreateCalendarDraft()
-  #expect(store.draftCalendarTitle.isEmpty)
-  #expect(store.draftCalendarLocation.isEmpty)
-  #expect(store.draftCalendarTiming.allDay == false)
-  #expect(store.draftCalendarColor == nil)
-  #expect(store.draftCalendarTiming.isValid)
-  #expect(store.draftCalendarTiming.end.timeIntervalSince(store.draftCalendarTiming.start) == 60 * 60)
+  let draft = store.newCalendarEventDraft()
+  #expect(draft !== earlier)
+  #expect(draft.trimmedTitle.isEmpty)
+  #expect(draft.location.isEmpty)
+  #expect(draft.timing.allDay == false)
+  #expect(draft.color == nil)
+  #expect(draft.timing.isValid)
+  #expect(draft.timing.end.timeIntervalSince(draft.timing.start) == 60 * 60)
 }
 
 @MainActor
@@ -126,9 +91,9 @@ func createCalendarDraftsTakeTheirEndFromCalendarEventTiming() throws {
   let root = packageRoot()
   let creations = [
     "Sources/LorvexApple/Stores/AppStoreCalendarActions.swift":
-      "draftCalendarTiming = .nextHourBlock(",
+      "CalendarEventDraft(timing: .nextHourBlock(",
     "Sources/LorvexApple/Views/CalendarWorkspaceCreateDraft.swift":
-      "draftCalendarTiming = .timed(",
+      "CalendarEventDraft(timing: .timed(",
     "Sources/LorvexMobile/MobileStoreCalendarActions.swift":
       "MobileCalendarDraft(timing: .nextHourBlock(",
     "Sources/LorvexMobile/MobileCalendarDayActions.swift":

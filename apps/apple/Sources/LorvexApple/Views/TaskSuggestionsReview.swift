@@ -6,10 +6,23 @@ struct TaskSuggestionsReview: View {
   let lists: [LorvexList]
   let day: String?
   let timezone: String?
+  let session: SuggestionReviewSession
+  let commitDismissals: (Set<String>) async -> Bool
   let resolve: (String, TaskSuggestionDecision) async -> AppStore.SuggestionOutcome
   @Environment(\.dismiss) private var dismiss
-  @State private var busy = false
+  // A successful write removes the offer before calendars, widgets and
+  // lists finish refreshing. Keep the clicked row in place during that
+  // interval so a fitted sheet never collapses to its title while saving.
+  @State private var submitting: [TaskSuggestion]?
+  private var busy: Bool { submitting != nil }
+  private var displayed: [TaskSuggestion] { submitting ?? cards }
+  @State private var showProgress = false
+  // An assistant can replace a card while this sheet is open. Only the
+  // decision id identifies the version the person actually saw.
+  @State var marked = Set<String>()
+  private var pending: Set<String> { marked.intersection(displayed.map(\.id)) }
   @State var edits = [String: SuggestionDraftEdit]()
+  @State private var requestedTask: LorvexTask.ID?
   @State private var confirmsDiscard = false
   @State private var comparisons = [String: TaskSuggestionMatch]()
   @State private var stale: TaskSuggestion?
@@ -30,19 +43,10 @@ struct TaskSuggestionsReview: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack {
-        Image(systemName: "sparkles").foregroundStyle(LorvexDesign.Palette.accent).accessibilityHidden(true)
-        Text(TodayCalmCopy.suggestions).font(LorvexDesign.Typography.sectionHeader)
-        Text(cards.count, format: .number).monospacedDigit().foregroundStyle(.secondary)
-        Spacer()
-        Button(String(localized: "common.done", defaultValue: "Done", table: "Localizable", bundle: LorvexL10n.bundle)) {
-          if hasChanges { confirmsDiscard = true } else { dismiss() }
-        }
-        .buttonStyle(WorkspaceToolbarButtonStyle())
-        .keyboardShortcut(.cancelAction)
+      SuggestionReviewHeader(
+        total: displayed.count, count: pending.count, saving: busy && showProgress,
+        close: { requestClose() }, cancel: { marked.removeAll() }, commit: dismissMarked)
         .disabled(busy)
-      }
-      .padding(LorvexDesign.Spacing.l)
       Divider()
       if !busy && staleIDs.isEmpty && (staleTitle != nil || (cards.isEmpty && !resolved)) {
         HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
@@ -88,57 +92,122 @@ struct TaskSuggestionsReview: View {
                 }
               }
             }
-            ForEach(cards) { card in
-              if card.id != cards.first?.id { Divider() }
-              suggestion(card) { decision in
-                guard !busy else { return }
-                busy = true
-                stale = nil
-                Task { @MainActor in
-                  defer { busy = false }
-                  switch await resolve(card.id, decision) {
-                  case .resolved:
-                    edits[card.reviewID] = nil
-                    resolved = true
-                  case .compare(let match): comparisons[card.id] = match
-                  case .stale: stale = card
-                  case .failed: break
+            ForEach(displayed) { card in
+              if card.id != displayed.first?.id { Divider() }
+              Group {
+                if marked.contains(card.id) {
+                  MarkedSuggestionRow(title: edits[card.reviewID]?.value.draft.title ?? card.title) {
+                    marked.remove(card.id)
                   }
+                  .padding(.vertical, LorvexDesign.Spacing.m)
+                } else {
+                  suggestion(card) { decide($0, for: card) }
+                    .padding(.vertical, LorvexDesign.Spacing.l)
                 }
               }
               .disabled(busy)
-              .padding(.vertical, LorvexDesign.Spacing.l)
               .id(card.reviewID)
             }
           }
+          // Reserve the legacy scroller's gutter during ideal-size
+          // measurement too. Otherwise wrapping one more line can make
+          // an otherwise short sheet scroll by just that line.
+          .frame(maxWidth: SuggestionReviewSession.sheetWidth - 2 * LorvexDesign.Spacing.l - SuggestionReviewSession.gutter, alignment: .leading)
+          .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, LorvexDesign.Spacing.l)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .onChange(of: Set(edits.keys)) { previous, current in
           if let opened = current.subtracting(previous).first {
             proxy.scrollTo(opened, anchor: .top)
           }
         }
       }
+      if !session.added.isEmpty && !displayed.isEmpty {
+        Divider()
+        SuggestionReceipt(tasks: session.added, lists: lists, open: { requestClose(opening: $0) })
+          .padding(.horizontal, LorvexDesign.Spacing.m)
+          .padding(.vertical, LorvexDesign.Spacing.s)
+          .disabled(busy)
+      }
     }
-    .onChange(of: cards) { _, latest in
+    .task(id: busy) {
+      showProgress = false
+      guard busy else { return }
+      do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+      showProgress = true
+    }
+    .onChange(of: displayed) { _, latest in
+      marked.formIntersection(latest.map(\.id))
       for card in latest {
         guard let edit = edits[card.reviewID], edit.version != card.id else { continue }
         if edit.recovery(for: card) == nil { edits[card.reviewID] = nil }
       }
     }
-    .interactiveDismissDisabled(busy || hasChanges)
+    .interactiveDismissDisabled(busy || hasChanges || !pending.isEmpty)
     .alert(
       String(localized: "memory.composer.discard_title", defaultValue: "Discard unsaved changes?",
              table: "Localizable", bundle: LorvexL10n.bundle), isPresented: $confirmsDiscard
     ) {
       Button(String(localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-                    bundle: LorvexL10n.bundle), role: .cancel) {}
+                    bundle: LorvexL10n.bundle), role: .cancel) { requestedTask = nil }
       Button(String(localized: "memory.composer.discard", defaultValue: "Discard", table: "Localizable",
-                    bundle: LorvexL10n.bundle), role: .destructive) { dismiss() }
+                    bundle: LorvexL10n.bundle), role: .destructive) { finish() }
     }
     .onChange(of: !busy && resolved && cards.isEmpty && !hasChanges && staleTitle == nil) { _, finished in
       if finished { dismiss() }
     }
+  }
+
+  private func decide(_ decision: TaskSuggestionDecision, for card: TaskSuggestion) {
+    guard !busy else { return }
+    if decision == .dismiss {
+      marked.insert(card.id)
+      return
+    }
+    submitting = cards
+    stale = nil
+    Task { @MainActor in
+      defer { submitting = nil }
+      switch await resolve(card.id, decision) {
+      case .added(let task):
+        session.record(task)
+        let list = lists.first { $0.id == task.listID }
+        let message = list.map { AppStore.captureToastMessage(count: 1, listName: $0.displayName) } ?? task.title
+        AccessibilityNotification.Announcement(message).post()
+        fallthrough
+      case .resolved:
+        edits[card.reviewID] = nil
+        resolved = true
+      case .compare(let match): comparisons[card.id] = match
+      case .stale: stale = card
+      case .failed: break
+      }
+    }
+  }
+
+  private func dismissMarked() {
+    let ids = pending
+    guard !busy, !ids.isEmpty else { return }
+    stale = nil
+    submitting = cards
+    Task { @MainActor in
+      defer { submitting = nil }
+      guard await commitDismissals(ids) else { return }
+      marked.subtract(ids)
+      edits = edits.filter { !ids.contains($0.value.version) }
+      resolved = true
+    }
+  }
+
+  private func requestClose(opening task: LorvexTask.ID? = nil) {
+    requestedTask = task
+    if hasChanges || !pending.isEmpty { confirmsDiscard = true } else { finish() }
+  }
+
+  private func finish() {
+    session.openOnDismiss = requestedTask
+    dismiss()
   }
 
   @ViewBuilder
@@ -185,6 +254,10 @@ struct TaskSuggestionRow: View {
   @Binding var comparison: TaskSuggestionMatch?
   let decide: (TaskSuggestionDecision) -> Void
   @FocusState private var writingTitle: Bool
+  @State private var reminderCheck = Date()
+  private var reminders: SuggestionReminderReview {
+    SuggestionReminderReview(value.reminders, now: reminderCheck)
+  }
   private var value: TaskProposal { edit ?? original }
   private var editedProposal: Binding<TaskProposal> {
     Binding(get: { value }, set: { edit = $0 })
@@ -263,7 +336,8 @@ struct TaskSuggestionRow: View {
       }
       .font(LorvexDesign.Typography.secondaryText)
       if edit != nil {
-        TaskSuggestionEditor(proposal: editedProposal, original: original, card: card, lists: lists, zone: zone)
+        TaskSuggestionEditor(proposal: editedProposal, original: original, card: card, lists: lists, zone: zone,
+                             reminders: reminders)
         if let existing { comparisonRow(existing) }
         HStack {
           if existing != nil {
@@ -276,7 +350,7 @@ struct TaskSuggestionRow: View {
             .buttonStyle(WorkspaceToolbarButtonStyle())
           addButton
             .disabled(task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || listName == nil
-              || value.reminders.contains { $0 <= Date() })
+              || !reminders.problems.isEmpty)
         }
       } else {
         HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.xs) {
@@ -291,10 +365,21 @@ struct TaskSuggestionRow: View {
         ForEach(value.reminders.indices, id: \.self) { i in
           let date = value.reminders[i]
           Label(LorvexDateFormatters.dayAndClockTime(date, timeZone: zone), systemImage: "bell")
-            .foregroundStyle(date <= Date() ? LorvexDesign.Palette.warning : .secondary)
+            .foregroundStyle(reminders.problems[i] != nil ? LorvexDesign.Palette.warning : .secondary)
+        }
+        if !value.checklist.isEmpty {
+          HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.sm) {
+            Image(systemName: "checklist").accessibilityHidden(true)
+            Text(userContent: value.checklist.prefix(3).joined(separator: "  ·  "))
+              .lineLimit(2)
+            if value.checklist.count > 3 {
+              Text(verbatim: "+\(value.checklist.count - 3)").fixedSize()
+            }
+          }
+          .foregroundStyle(.secondary)
         }
         if let prior {
-          SuggestionRevisionDecision(changes: prior, lists: lists) { edit = $0 }
+          SuggestionRevisionDecision(changes: prior, lists: lists, zone: zone) { edit = $0 }
         } else if let existing {
           comparisonRow(existing)
           HStack {
@@ -306,6 +391,9 @@ struct TaskSuggestionRow: View {
           }
         }
       }
+    }
+    .task(id: value.reminders) {
+      await SuggestionReminderReview.observe(value.reminders) { reminderCheck = $0 }
     }
     .onChange(of: edit) { comparison = nil }
     .font(LorvexDesign.Typography.secondaryText)

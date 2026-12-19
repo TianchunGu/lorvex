@@ -33,6 +33,8 @@ struct MobileCaptureDayButton: View {
   @Binding var selection: Date?
   let logicalDay: String
   let hasTime: Bool
+  let replacesDay: Bool
+  var formRow = false
   @State private var editing = false
   @Environment(\.calendar) private var calendar
 
@@ -46,14 +48,26 @@ struct MobileCaptureDayButton: View {
 
   var body: some View {
     Button { editing = true } label: {
-      MobileCaptureOption(title: day == nil ? label : value, fallback: "calendar",
-        tint: day == nil ? .secondary : LorvexDesign.Palette.accent)
+      if formRow {
+        LabeledContent {
+          HStack(spacing: LorvexDesign.Spacing.s) {
+            Text(value)
+            Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true)
+          }
+        } label: {
+          Label(label, systemImage: "calendar")
+        }
+        .contentShape(Rectangle())
+      } else {
+        MobileCaptureOption(title: day == nil && !replacesDay ? label : value, fallback: "calendar",
+          tint: day == nil ? .secondary : LorvexDesign.Palette.accent)
+      }
     }
     .buttonStyle(.plain)
     .accessibilityLabel(label)
     .accessibilityValue(value)
     .accessibilityHint(MobileTaskFieldCopy.doOnHint)
-    .accessibilityIdentifier("mobileCapture.day")
+    .accessibilityIdentifier(formRow ? "suggestions.day" : "mobileCapture.day")
     .popover(isPresented: $editing) {
       ScrollView {
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
@@ -103,6 +117,7 @@ struct MobileCaptureDayButton: View {
   }
 
   private func choose(_ date: Date?) {
+    guard date != nil || !hasTime else { return }
     selection = date
     editing = false
   }

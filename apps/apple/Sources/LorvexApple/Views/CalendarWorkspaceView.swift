@@ -58,26 +58,30 @@ struct CalendarWorkspaceView: View {
     let inlineEvent = mainEventActions == nil ? event : nil
     let railVisible = showsPlanRail && event == nil
     let showsTrailingPanel = railVisible || inlineEvent != nil
-    return HStack(spacing: 0) {
-      calendarColumn
-        .frame(maxWidth: .infinity)
-      if showsTrailingPanel {
-        Divider()
+    return GeometryReader { proxy in
+      let plan = CalendarPlanPlacement.resolve(in: proxy.size, mode: mode)
+      // A detached event editor still needs a full-height column.
+      let placement = inlineEvent == nil ? plan : .trailing
+      let panel = placement.panelSize(visible: showsTrailingPanel)
+      placement.layout {
+        calendarColumn(planBelow: plan.isBottom)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if showsTrailingPanel { Divider() }
+        if showsPlanRail || inlineEvent != nil {
+          trailingPanel(event: inlineEvent, railVisible: railVisible, planBelow: placement.isBottom)
+            .frame(width: panel.width, height: panel.height)
+            .clipped()
+            .accessibilityHidden(!showsTrailingPanel)
+        }
       }
-      if showsPlanRail || inlineEvent != nil {
-        trailingPanel(event: inlineEvent, railVisible: railVisible)
-          .frame(width: MainWindowLayoutMetrics.inspectorIdealWidth)
-          .frame(width: showsTrailingPanel ? MainWindowLayoutMetrics.inspectorIdealWidth : 0)
-          .clipped()
-          .accessibilityHidden(!showsTrailingPanel)
-      }
+      // Snap to the final size instead of reflowing event text on every frame.
+      .transaction(value: showsTrailingPanel) { $0.animation = nil }
     }
-    // Snap to the final width instead of reflowing the event chips on every frame.
-    .transaction(value: showsTrailingPanel) { $0.animation = nil }
     .background(WorkspaceToolbarOwner(layout: toolbarLayout))
     .onAppear {
       if toolbarLayout.isRetired { toolbarLayout = WorkspaceToolbarLayout(workspace: .calendar) }
       toolbarLayout.calendarMode = $mode
+      toolbarContext?.prepare(toolbarLayout)
       #if DEBUG
         if LorvexUIPreview.isActive && CommandLine.arguments.contains("-uiPreviewResponse") {
           LorvexUIPreview.responseRail = planRailVisibility
@@ -85,7 +89,7 @@ struct CalendarWorkspaceView: View {
       #endif
     }
     .onDisappear {
-      toolbarLayout.retire()
+      if let toolbarContext { toolbarContext.retire(toolbarLayout) } else { toolbarLayout.retire() }
       #if DEBUG
         if LorvexUIPreview.isActive { LorvexUIPreview.responseRail = nil }
       #endif
@@ -106,11 +110,11 @@ struct CalendarWorkspaceView: View {
       })
   }
 
-  private func trailingPanel(event: CalendarTimelineEvent?, railVisible: Bool) -> some View {
+  private func trailingPanel(event: CalendarTimelineEvent?, railVisible: Bool, planBelow: Bool) -> some View {
     ZStack(alignment: .topLeading) {
       if showsPlanRail {
         // Keep the rail mounted while inspecting an event to preserve search and scroll.
-        CalendarPlanRail(store: store, openTask: { store.selectTaskFromList($0.id) }, isVisible: railVisible)
+        CalendarPlanRail(store: store, openTask: { store.selectTaskFromList($0.id) }, isVisible: railVisible, belowGrid: planBelow)
       }
       if let event {
         CalendarEventInspector(
@@ -129,11 +133,24 @@ struct CalendarWorkspaceView: View {
     .transition(.identity)
   }
 
-  private var calendarColumn: some View {
+  private func toolbar(planBelow: Bool) -> CalendarWorkspaceToolbar {
+    CalendarWorkspaceToolbar(
+      anchorDate: $anchorDate,
+      mode: $mode,
+      showsPlanRail: planRailVisibility,
+      rangeTitle: rangeTitle,
+      isViewingCurrent: isViewingCurrent,
+      step: step,
+      jumpToCurrent: jumpToCurrent,
+      createEvent: { eventActions.beginCreating(store: store) },
+      toolbarLayout: toolbarLayout,
+      showsModePicker: toolbarContext == nil, planBelow: planBelow
+    )
+  }
+
+  private func calendarColumn(planBelow: Bool) -> some View {
     VStack(spacing: 0) {
-      CalendarWorkspaceHeader(
-        periodTitle: WorkspacePeriodNavigationMetrics.showsDateText(available: toolbarLayout.navigationWidth)
-          ? "" : rangeTitle)
+      CalendarWorkspaceHeader(toolbar: toolbar(planBelow: planBelow))
 
       Divider()
 
@@ -144,15 +161,15 @@ struct CalendarWorkspaceView: View {
             store: store,
             weekStart: visiblePeriod.start,
             visibleDayCount: 1,
-            selectEvent: { store.toggleCalendarEventSelection($0) },
+            selectEvent: { store.toggleEventInspector($0) },
             editEvent: { eventActions.beginEditing($0, store: store) },
             requestDeleteEvent: { eventActions.requestDelete($0) },
             openTask: { task in
               store.selectTaskFromList(task.id)
             },
             createAt: { date, minutes, duration in
-              prepareCreateDraft(date: date, minutes: minutes, durationMinutes: duration)
-              eventActions.activeSheet = .create
+              eventActions.activeSheet = store.newCalendarEventDraft(
+                date: date, minutes: minutes, durationMinutes: duration, dayCalendar: calendar)
             },
             allDayRows: $allDayRows
           )
@@ -160,15 +177,15 @@ struct CalendarWorkspaceView: View {
           CalendarWeekGridView(
             store: store,
             weekStart: weekStart,
-            selectEvent: { store.toggleCalendarEventSelection($0) },
+            selectEvent: { store.toggleEventInspector($0) },
             editEvent: { eventActions.beginEditing($0, store: store) },
             requestDeleteEvent: { eventActions.requestDelete($0) },
             openTask: { task in
               store.selectTaskFromList(task.id)
             },
             createAt: { date, minutes, duration in
-              prepareCreateDraft(date: date, minutes: minutes, durationMinutes: duration)
-              eventActions.activeSheet = .create
+              eventActions.activeSheet = store.newCalendarEventDraft(
+                date: date, minutes: minutes, durationMinutes: duration, dayCalendar: calendar)
             },
             allDayRows: $allDayRows
           )
@@ -176,7 +193,7 @@ struct CalendarWorkspaceView: View {
           CalendarMonthGridView(
             store: store,
             monthAnchor: monthAnchor,
-            selectEvent: { store.toggleCalendarEventSelection($0) },
+            selectEvent: { store.toggleEventInspector($0) },
             editEvent: { eventActions.beginEditing($0, store: store) },
             requestDeleteEvent: { eventActions.requestDelete($0) },
             openTask: { task in
@@ -204,20 +221,7 @@ struct CalendarWorkspaceView: View {
       }
     }
     .navigationTitle(String(localized: SidebarSelection.calendar.macOSLocalizedTitle))
-    .toolbar {
-      CalendarWorkspaceToolbar(
-        anchorDate: $anchorDate,
-        mode: $mode,
-        showsPlanRail: planRailVisibility,
-        rangeTitle: rangeTitle,
-        isViewingCurrent: isViewingCurrent,
-        step: step,
-        jumpToCurrent: jumpToCurrent,
-        createEvent: { eventActions.beginCreating(store: store) },
-        toolbarLayout: toolbarLayout,
-        showsModePicker: toolbarContext == nil
-      )
-    }
+    .toolbar { toolbar(planBelow: planBelow) }
     .lorvexOpenDestinationActivity(selection: .calendar, isActive: store.selection == .calendar)
     // A step, a day picked outside the visible period, and a mode switch all
     // change the period on screen; a day picked inside it changes nothing.
@@ -334,8 +338,8 @@ struct CalendarWorkspaceView: View {
     if calendar.isDate(day, inSameDayAs: logicalTodayAnchor) {
       eventActions.beginCreating(store: store)
     } else {
-      prepareCreateDraft(date: day, minutes: 9 * 60)
-      eventActions.activeSheet = .create
+      eventActions.activeSheet = store.newCalendarEventDraft(
+        date: day, minutes: 9 * 60, dayCalendar: calendar)
     }
   }
 

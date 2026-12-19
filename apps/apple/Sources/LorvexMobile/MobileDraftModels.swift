@@ -4,15 +4,53 @@ import LorvexCore
 public struct MobileCaptureDraft: Equatable, Sendable {
   public var keepsOriginalTitle = false
   public var title: String {
-    didSet { if title.isEmpty { keepsOriginalTitle = false } }
+    didSet {
+      if title != oldValue { exampleTitle = nil }
+      if title.isEmpty { keepsOriginalTitle = false }
+      if corrections != .init(), parsedTitles.count != 1 { corrections = .init() }
+    }
   }
   public var notes: String
+  var corrections = LorvexCaptureCorrections()
   /// The list selected in the sheet, or nil for Inbox. A list named in a
   /// parsed title applies to that line.
   var defaultListID: LorvexList.ID?
   /// UTC midnight for the chosen calendar day. A retained draft keeps the
   /// same day even if the planner crosses midnight while it is open.
   var defaultPlannedDate: Date?
+  // An untouched Today shortcut should be as easy to dismiss as the
+  // blank Inbox sheet. A day explicitly chosen by the user is an edit.
+  private var suggestedDay: Date?
+
+  // Compare with the exact string offered at presentation, even if the
+  // language changes. A user typing identical words is still writing a draft.
+  private var exampleTitle: String?
+
+  static var example: Self {
+    let line = String(localized: "tasks.empty.example", defaultValue: "Read tomorrow 20 min",
+      table: "Localizable", bundle: MobileL10n.bundle)
+    return Self(example: line)
+  }
+
+  private init(example: String) {
+    self.init(title: example)
+    exampleTitle = example
+  }
+
+  var isUntouchedExample: Bool {
+    guard let exampleTitle else { return false }
+    return self == Self(example: exampleTitle)
+  }
+
+  var requiresDiscardConfirmation: Bool { hasContent && !isUntouchedExample }
+
+  var isEmptyTodayCapture: Bool { suggestedDay != nil && !hasContent }
+
+  init(forToday day: Date) {
+    self.init()
+    suggestedDay = day
+    defaultPlannedDate = day
+  }
 
   public init(title: String = "", notes: String = "") {
     self.title = title
@@ -28,7 +66,8 @@ public struct MobileCaptureDraft: Equatable, Sendable {
   }
 
   var hasContent: Bool {
-    canSubmit || notes.trimmedNilIfEmpty != nil || defaultPlannedDate != nil
+    canSubmit || notes.trimmedNilIfEmpty != nil
+      || (defaultPlannedDate != nil && defaultPlannedDate != suggestedDay)
   }
 
   public var parsedTitles: [String] {

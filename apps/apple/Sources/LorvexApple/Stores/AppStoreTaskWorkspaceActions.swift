@@ -14,6 +14,9 @@ extension AppStore {
     taskWorkspaceStorage.loadFailureMessage
   }
 
+  /// The rows may still represent the previous query during the typing debounce.
+  var taskWorkspaceResultQuery: String? { taskWorkspaceStorage.loadedQuery }
+
   var taskWorkspaceOpenTasks: [LorvexTask] {
     taskWorkspaceStorage.openTasks
   }
@@ -157,6 +160,7 @@ extension AppStore {
     taskWorkspaceStorage.somedayNextOffset = nil
     taskWorkspaceStorage.visibleOrderedTaskIDs = nil
     taskWorkspaceStorage.hasLoaded = false
+    taskWorkspaceStorage.extraPages = [:]
     taskWorkspaceStorage.loadedQuery = nil
     taskWorkspaceStorage.loadFailureMessage = nil
     // A page append still in flight belongs to the previous scope.
@@ -235,13 +239,33 @@ extension AppStore {
     taskWorkspaceStorage.loadRequestGeneration &+= 1
     let requestGeneration = taskWorkspaceStorage.loadRequestGeneration
     let filter = taskWorkspaceLoadSignature
-    let pages = try await taskWorkspacePages(filter: filter)
+    let depth = taskWorkspaceStorage.loadedQuery == filter.text ? taskWorkspaceStorage.extraPages : [:]
+    let pages: TaskWorkspacePages
+    do {
+      pages = try await taskWorkspacePages(filter: filter, extraPages: depth)
+    } catch {
+      guard filter == taskWorkspaceLoadSignature,
+        requestGeneration == taskWorkspaceStorage.loadRequestGeneration else { return }
+      // A failed refresh can keep its rows. A failed *different* search
+      // must offer a retry instead of presenting unrelated results.
+      if taskWorkspaceStorage.hasLoaded, taskWorkspaceResultQuery != filter.text {
+        clearTaskWorkspaceBuckets()
+        pruneTaskWorkspaceSelection()
+      }
+      throw error
+    }
     guard filter == taskWorkspaceLoadSignature else { return }
     // A newer full load began while this one's six reads were in flight —
     // discard so an older/slower read (e.g. a background republish- or
     // CloudSync-triggered reload landing late under heavy load) cannot
     // overwrite the newer snapshot's buckets with pre-mutation rows.
     guard requestGeneration == taskWorkspaceStorage.loadRequestGeneration else { return }
+    // Load More may have been pressed during the read. Don't briefly
+    // collapse a section and prune its selection before the trailing read.
+    if taskWorkspaceStorage.loadedQuery == filter.text, depth != taskWorkspaceStorage.extraPages {
+      taskWorkspaceStorage.reloadPending = true
+      return
+    }
     installTaskWorkspacePages(pages, filter: filter, animated: true)
   }
 
@@ -268,6 +292,7 @@ extension AppStore {
     } else {
       applyBuckets()
     }
+    if taskWorkspaceStorage.loadedQuery != filter.text { taskWorkspaceStorage.extraPages = [:] }
     taskWorkspaceStorage.loadedQuery = filter.text
     taskWorkspaceStorage.openNextOffset = pages.open.nextOffset
     taskWorkspaceStorage.deferredNextOffset = pages.deferred.nextOffset
@@ -292,6 +317,29 @@ extension AppStore {
     await loadTaskWorkspace()
   }
 
+  /// ``reloadTaskWorkspaceIfLoaded()`` after a write that committed: the
+  /// write is stored, so a failed read of a loaded workspace is logged rather
+  /// than presented, and the workspace keeps its last rows.
+  func reloadTaskWorkspaceAfterCommittedMutation() async {
+    await reloadCalendarUnplannedTasksIfShown()
+    guard taskWorkspaceStorage.hasLoaded || taskWorkspaceStorage.loadFailureMessage != nil
+    else { return }
+    await loadTaskWorkspaceAfterCommittedMutation()
+  }
+
+  /// ``loadTaskWorkspace()`` after a write that committed: a failed read of a
+  /// loaded workspace is logged rather than presented, and one of a workspace
+  /// not yet loaded shows in the workspace, as it does for any load.
+  func loadTaskWorkspaceAfterCommittedMutation() async {
+    await reconcileAfterCommittedMutation(source: "macos.tasks.workspace.reconcile") {
+      do {
+        try await loadTaskWorkspaceReportingFailure()
+      } catch where !taskWorkspaceStorage.hasLoaded {
+        await recordTaskWorkspaceLoadFailure(error)
+      }
+    }
+  }
+
   func reloadTaskWorkspaceIfLoadedReportingFailure() async throws {
     guard taskWorkspaceStorage.hasLoaded || taskWorkspaceStorage.loadFailureMessage != nil
     else { return }
@@ -307,10 +355,14 @@ extension AppStore {
     taskWorkspaceStorage.loadingMoreStatus = status
     defer { taskWorkspaceStorage.loadingMoreStatus = nil }
 
+    let filter = taskWorkspaceLoadSignature
+    guard taskWorkspaceStorage.loadedQuery == filter.text else { return }
+    let loadGeneration = taskWorkspaceStorage.loadGeneration
+    // Record the intent before suspending so a competing full reload can
+    // satisfy it even if the append itself is superseded.
+    let previous = taskWorkspaceStorage.extraPages[status]
+    taskWorkspaceStorage.extraPages[status] = (previous ?? 0) + 1
     do {
-      let filter = taskWorkspaceLoadSignature
-      guard taskWorkspaceStorage.loadedQuery == filter.text else { return }
-      let loadGeneration = taskWorkspaceStorage.loadGeneration
       let page = try await taskWorkspacePage(
         status: status,
         filter: filter,
@@ -324,8 +376,17 @@ extension AppStore {
       else {
         return
       }
-      appendTaskWorkspacePage(page, status: status)
+      // A peer insert can shift a row across the old cursor before
+      // its notification reaches us. Rebuild the expanded section rather
+      // than handing SwiftUI two rows with the same identity.
+      if taskWorkspaceStorage.overlaps(page, in: status) {
+        try await loadTaskWorkspaceReportingFailure()
+      } else {
+        appendTaskWorkspacePage(page, status: status)
+      }
     } catch {
+      guard loadGeneration == taskWorkspaceStorage.loadGeneration else { return }
+      taskWorkspaceStorage.extraPages[status] = previous
       await presentUserFacingError(error)
     }
   }
@@ -350,6 +411,7 @@ extension AppStore {
   func selectOnlyTaskInWorkspace(_ id: LorvexTask.ID) {
     taskWorkspaceStorage.selectedTaskIDs = [id]
     selectedTaskID = id
+    inspectorDidOpen(.task(id))
   }
 
   func toggleTaskWorkspaceBatchSelection(_ id: LorvexTask.ID) {
@@ -390,13 +452,13 @@ extension AppStore {
     }
   }
 
+  var taskWorkspaceGroups: [[LorvexTask]] {
+    [taskWorkspaceOpenTasks, taskWorkspaceDeferredTasks, taskWorkspaceScheduledTasks,
+      taskWorkspaceCompletedTasks, taskWorkspaceCancelledTasks, taskWorkspaceSomedayTasks]
+  }
+
   var taskWorkspaceAllTasks: [LorvexTask] {
-    taskWorkspaceStorage.openTasks
-      + taskWorkspaceStorage.deferredTasks
-      + taskWorkspaceStorage.scheduledTasks
-      + taskWorkspaceStorage.completedTasks
-      + taskWorkspaceStorage.cancelledTasks
-      + taskWorkspaceStorage.somedayTasks
+    Array(taskWorkspaceGroups.joined())
   }
 
   private func pruneTaskWorkspaceSelection() {

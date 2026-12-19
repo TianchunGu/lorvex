@@ -83,7 +83,7 @@ struct HabitDetailHeader: View {
       }
 
       InspectorCloseButton(accessibilityIdentifier: "habit.detail.inspector.close") {
-        store.selectedHabitID = nil
+        store.closeInspector(on: .habit(habit.id))
       }
     }
     .onChange(of: focusedField) { previous, _ in
@@ -146,6 +146,7 @@ struct HabitDetailHeader: View {
       diameter: 34,
       isSkipped: habit.isSkipped,
       segments: habit.ringSegments,
+      checkIn: ringAction,
       action: ringTapped
     )
     .padding(.top, LorvexDesign.Spacing.xxs)

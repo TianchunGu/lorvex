@@ -241,12 +241,6 @@ enum MobileTodayCalmCopy {
       table: "Localizable", bundle: MobileL10n.bundle)
   }
 
-  static var dismissSuggestion: String {
-    String(
-      localized: "today.schedule.suggestion.dismiss", defaultValue: "Dismiss",
-      table: "Localizable", bundle: MobileL10n.bundle)
-  }
-
   /// The time column of a task the suggestion could not place.
   static func suggestTimesHelp(workingHours: Range<Int>) -> String {
     let hours = lorvexClockRangeLabel(
@@ -254,13 +248,6 @@ enum MobileTodayCalmCopy {
     return String(
       localized: "today.schedule.suggest.help_hours",
       defaultValue: "Lays today’s tasks into your free time (\(hours)), around your calendar.",
-      table: "Localizable", bundle: MobileL10n.bundle)
-  }
-
-  static func moveUnscheduledLabel(_ count: Int) -> String {
-    String(
-      localized: "today.suggestion.move_unscheduled.help",
-      defaultValue: "Move the \(count) tasks that don’t fit today to tomorrow",
       table: "Localizable", bundle: MobileL10n.bundle)
   }
 
@@ -328,7 +315,7 @@ enum MobileTodayCalmCopy {
   static var clearTimesConfirmMessage: String {
     String(
       localized: "today.schedule.clear.confirm.message",
-      defaultValue: "Today’s unfinished tasks lose their times and stay on today.",
+      defaultValue: "Your unfinished tasks stay on Today without a time. Tasks with the assistant keep their times.",
       table: "Localizable", bundle: MobileL10n.bundle)
   }
 

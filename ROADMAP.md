@@ -14,6 +14,46 @@ Apple core port has landed; its decision record is
 When an entry ships, delete it and record the build in `docs/releases/`. Keep
 a shipped entry only for the part of it that is still open.
 
+## Choosing the next change
+
+For open-ended work, check recent merges and the last decision on the issue
+before continuing. The long investigations below include historical measurements.
+Their length and position do not set priority. Compare the remaining user problem
+with another frequent workflow before investing in the same symptom again.
+Carry forward the stopping decision across builds and handoffs. Keep required
+verification and treat credible data loss, crashes and access barriers urgently.
+
+- **Task creation and editing** ([#136](https://github.com/boyugou/lorvex/issues/136#issuecomment-7755780737)).
+  [Build 243](docs/releases/1.0.7-243.md) shows saved work times and
+  deadlines after mobile capture. A proposed reminder can be checked
+  before accepting. Watch for someone reopening a task to check
+  which time or reminder was saved. Record what the confirmation left
+  uncertain before changing it again. Opening a task to start work is
+  a successful outcome.
+- **Comparing times on iPhone.** Since 243, checking a timed task in
+  Current Schedule preserves the draft. Keep the return and undo tests in
+  [TodayScheduleButtonTests](apps/apple/Tests/LorvexMobileUITests/TodayScheduleButtonTests.swift).
+  Revisit if a real comparison loses a choice or someone cannot find the
+  task they need to check. Closing Schedule still discards an unconfirmed
+  plan by design.
+- **Crowded days on Mac.** In 243, the date above a busy column opens
+  [the day’s agenda](apps/apple/docs/USER_GUIDE.md) without leaving the
+  grid. Keep the mixed task and event tests. Revisit the entry point if
+  someone still has to switch views to identify an overlapping item, or
+  cannot find or open an entry. Another sample week alone adds little.
+- **Evening review.** The daily planner and weekly journal now distinguish
+  a task held by the assistant from a reply that needs reading. In 243,
+  marking a reply as read ends the handoff. Keep the handoff and undo
+  tests. Check in daily use whether someone has to
+  reopen a task to tell what changed after planning tomorrow. Wait for a
+  concrete missed decision or layout regression before revisiting the header.
+- **All Tasks scrolling** ([#235](https://github.com/boyugou/lorvex/issues/235#issuecomment-7755772701)).
+  Position jumps have regression coverage. The December 15 comparison
+  showed mixed results. Keep the tests. Defer more tuning until a visible
+  hitch can be reproduced on hardware, a trace identifies a cause, or a
+  position test regresses. The open issue records uncertainty about real
+  gestures. A fresh synthetic timing run alone would not resolve it.
+
 ## Evaluate in daily use
 
 These shipped, and only use can say whether they are right. Each needs a
@@ -322,13 +362,16 @@ person living with the app, and then a decision.
   click of a double-click and does nothing, as it would be anywhere else
   on that Mac.
 
-  Found while measuring and open: a closing removes the inspector's
-  content in its first frame, because the selection it draws is already
-  gone, and an empty panel slides out. The task inspector is the live
-  editor of the selection, and its draft is cleared with the selection, so
-  showing it through the slide needs either a read-only copy of the editor
-  built from values or a picture of the panel taken before SwiftUI
-  replaces its content; neither has been built.
+  A close the person makes, with the inspector's close button, Escape, or
+  a second click on its subject, slides the inspector out still showing
+  the subject, which stays selected until the slide is over
+  (`AppStore.closeInspector(on:)`,
+  `MainWindowLayout.closeInspectorAfterSlide(on:close:)`). A close asked
+  for in another window that shares the selection, such as a click in the
+  Calendar window, clears it at once. Every other close still clears the
+  selection first, and an empty panel slides out: moving to another
+  workspace, deleting or archiving the subject, and the sidebar taking the
+  inspector's place on a narrow screen (#186).
 
   A task completed on Today shows done in its row at once, before the
   write returns, and Today's column stays as it stood at the click until
@@ -454,9 +497,12 @@ person living with the app, and then a decision.
     would save those 2 to 6 ms a step; not done, for the size of the gain.
   - The refresh after each write still runs its reads and adopts them. It
     takes about 1.5 ms of the main thread; its reads run off it.
-  - The review, task detail, calendar draft, memory and sync report storage
-    are still observed as whole values, so a write to one field redraws every
-    reader of the others.
+  - Mac Review, task detail, Memory and sync reports now track fields
+    separately (#174). In a mounted sample window, 32 successive note
+    edits previously led to 32 evaluations of the task inspector body.
+    The daily review workspace gave the same result. Both counts fell
+    to zero during input after isolating autosave. See the editor check
+    in `apps/apple/docs/design/DESIGN_SYSTEM.md` for scope and reproduction.
 
   The views are measured in the iPhone simulator (2026-11-23, optimized
   build, 60 Hz, the sample day with the stress content;
@@ -623,17 +669,18 @@ person living with the app, and then a decision.
      a page's content, which VoiceOver then reads as tabs; toolbar
      `visibilityPriority` and `ToolbarOverflowMenu`, so a narrow window and
      Duo's vertical bar drop the less important items first.
-- Hand a task to the assistant (released in build 141). Not covered yet: the
-  Mac's table mode, the menu bar panel and the Watch show no marker; the
-  request can be set only through the assistant, since the apps have no field
-  for it; and the two sample replies in the preview data are English in every
-  language.
+- Hand a task to the assistant (released in build 141). The two sample
+  replies in the preview data are English in every language.
+  Task details now accept an optional instruction. Keep the row menu quick.
+  Revisit that split if someone hands a task over from a row by mistake
+  before they can specify the scope.
 - Undo an assistant's change. The tool shipped (`undo_ai_change`, 2026-10-13):
   an assistant takes back its own task update, deferral, or one-off event
   update from the `ai_changelog` snapshots. Undoing a deferral restores its
   previous schedule, defer count and reason. It checks the paused status and
-  shifted reminders against later edits. Still open: an in-app Undo on a Settings
-  > Activity row (a new control needs strings in every shipped language),
+  shifted reminders against later edits. On Mac, Assistant Task Edits in
+  Settings or on a task handles individual task updates and deferrals.
+  Still open: in-app review of one-off event updates,
   rows of a batch (each batch row records the batch, not
   one task's snapshot), repeating events and series edits (their occurrence
   bookkeeping is not a field restore), and habits and lists. A record whose
@@ -667,19 +714,16 @@ person living with the app, and then a decision.
   Dec 31"), a clock written as a bound ("by 3pm"), and a length counted
   from now ("in 30 minutes"). All three are fixed in English and Chinese,
   and the last also in ja, ko, and fr. Still open:
-  - A repeat's end is read in English and Chinese only. In every other
-    language the day after the equivalent word ("jusqu'au 31 décembre",
-    "bis 31. Dezember", "12月31日まで") becomes the due day of the repeating
-    task's first occurrence.
+  - End dates on repeats have coverage in en, zh, ja, ko, fr, de, es, it,
+    pt and ru. Check the remaining languages with a pair of examples that
+    share the same day phrase. A single task may be due that day, while a
+    repeat should stop then. Verify the first occurrence as well as the end.
   - A length counted from now was not probed in ar, bn, el, fa, he, hi, id,
     ms, mr, nl, pl, ro, ta, te, th, tr, uk, ur, or vi. German, Spanish,
     Italian, Portuguese, and Russian already keep it in the title.
   - Spanish reads "antes de las 3pm" as a start time at 15:00 and leaves
     "antes de las" in the title, where the form without "pm" ("antes de las
     3") stays whole.
-  - The adverbs daily, weekly, monthly, and yearly make a repeat only at the
-    end of the line, so "Stretch daily until Jan 31" has no repeat and its
-    date becomes the planned day.
 
 ## Areas not yet examined
 
@@ -814,11 +858,6 @@ noticed.
   domains set to another language and list the failures, then choose between
   a script that pins the runner's language and assertions that read their
   expected text from the catalog.
-- Pasted line and paragraph separators. The core removes U+2028 and U+2029
-  from text it stores, so text pasted with either loses those line breaks on
-  the next save. The Mac editor's own Control-Return inserts a newline.
-  First step: decide whether the sanitizer should turn the two separators
-  into newlines in multi-line fields instead of removing them.
 
 ## Sync and data
 
@@ -842,15 +881,11 @@ Each is traced to the code; none is reproduced on devices.
   zone (`docs/decisions/cksyncengine-transport.md`). Still owed: two-device
   proof on TestFlight builds, including the iOS sync pass that runs inside a
   background task before the database suspends, and silent-push wakes.
-- A record a device refuses outright as invalid is dropped, with a
-  diagnostics entry. Settings now reports a waiting state when this device
-  has parked or quarantined inbound versions, with counts in
-  `get_sync_status`. A record held back for a dropped record stays held back
-  until the dropped one is sent again. Build 174 fixed two causes in
-  repeating tasks and repairs the rows one of them left
-  ([release record](docs/releases/1.0.0-174.md)). Outright refusals still
-  lack a durable outstanding count. To weigh: check a task payload against
-  the inbound rules where it is queued, so the writing device learns at once.
+- Incoming changes with no trustworthy identity (transport decode errors
+  or rejected wire fields) are counted for the current pass only. Investigate
+  recovery if such a record is seen in practice. Never derive a durable
+  identity from rejected fields. For validated versions see
+  [inbound rejection and recovery](docs/design/SYNC_APPLY_SEMANTICS.md#rejected-versions).
 - A generated occurrence's link to the occurrence before it
   (`spawned_from`). The link is valid only while the earlier occurrence
   records the task as its next one in the same series. Build 174 holds that

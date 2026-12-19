@@ -14,7 +14,7 @@ final class AppStore {
   // Frequently refreshed domains track individual fields. A selection,
   // load token, or workday preference must not invalidate every task row.
   let todayStorage = AppStoreTodayStorage()
-  var dailyReviewStorage = AppStoreDailyReviewStorage()
+  let dailyReviewStorage = AppStoreDailyReviewStorage()
   let listsStorage = AppStoreListsStorage()
   let calendarStorage = AppStoreCalendarStorage()
   var calendarDuplicateGrouping: CalendarDuplicateGrouping {
@@ -24,12 +24,11 @@ final class AppStore {
       calendarStorage.timelinePresentation?.regroup(calendarDuplicateGrouping)
     }
   }
-  var calendarDraftStorage = AppStoreCalendarDraftStorage()
-  var taskDetailStorage = AppStoreTaskDetailStorage()
+  let taskDetailStorage = AppStoreTaskDetailStorage()
   let taskWorkspaceStorage = AppStoreTaskWorkspaceStorage()
   let habitsStorage = AppStoreHabitsStorage()
-  var memoryStorage = AppStoreMemoryStorage()
-  var syncReportsStorage = AppStoreSyncReportsStorage()
+  let memoryStorage = AppStoreMemoryStorage()
+  let syncReportsStorage = AppStoreSyncReportsStorage()
 
   // MARK: - Navigation (persisted; kept flat — tied to UserDefaults)
 
@@ -73,6 +72,7 @@ final class AppStore {
   /// could wedge the pane open on a deleted item).
   var selectedHabitID: LorvexHabit.ID? {
     didSet {
+      if selectedHabitID != oldValue { inspectorSelectionDidMove() }
       if selectedHabitID != nil, selectedTaskID != nil {
         selectedTaskID = nil
       }
@@ -85,6 +85,7 @@ final class AppStore {
       // that fill it for the next task; unsaved edits to the task being left
       // are handed to the store first.
       if selectedTaskID != oldValue {
+        inspectorSelectionDidMove()
         saveTaskDraftLeftBehind(for: oldValue)
       }
       if selectedTaskID == nil {
@@ -121,10 +122,11 @@ final class AppStore {
     return isMainInspectorOpen ? false : nil
   }
 
-  /// Collapse whichever right-hand inspector is open, the same effect as its
-  /// ✕ or re-clicking the open row. Returns
-  /// whether anything was dismissed so an Escape handler can let the key fall
-  /// through when no inspector is open.
+  /// Closes whichever right-hand inspector is open at once, clearing its
+  /// selection, for the split view dismissing the inspector itself. The
+  /// person's own close gestures, and a sidebar that takes the inspector's
+  /// place, go through ``closeInspector(on:)`` instead. Returns whether
+  /// anything was dismissed.
   @discardableResult
   func dismissOpenInspector() -> Bool {
     guard isMainInspectorOpen else { return false }
@@ -166,6 +168,11 @@ final class AppStore {
   /// an inspector (`AppStoreInspectorClicks`).
   @ObservationIgnored var inspectorClickGate = InspectorClickGate()
 
+  /// The main window's layout while that window is open, which lets the
+  /// inspector slide out showing what the person closed it on
+  /// (``closeInspector(on:)``).
+  @ObservationIgnored weak var mainWindowLayout: MainWindowLayout?
+
   // MARK: - Task capture
 
   /// Commands routed through the main workspace can precede the field
@@ -205,16 +212,6 @@ final class AppStore {
   /// Drives the ⌘K command-palette sheet presented from `ContentView`. Toggled
   /// by the menu command so a `Commands` button can drive a view-owned sheet.
   var showCommandPalette = false
-
-  /// True while a create action is writing through the core and reading the
-  /// surfaces that show the new row. The list, habit, and calendar sheets guard
-  /// their actions on it and disable their confirm button on it, so a double
-  /// Return cannot start a duplicate create. It is released before any
-  /// post-commit fan-out (Spotlight, reminders, badge, widget, sync), which can
-  /// take as long as a CloudKit cycle. Task capture never raises it: the inline
-  /// quick-add rows and the global capture serialize through
-  /// `inlineCaptureCommitTail` instead.
-  var isCreating = false
 
   /// The most recent task-capture commit (`createInlineTask(_:destination:)` or
   /// `captureLine(_:)`). Each commit is a write plus the reads that show the new
@@ -366,13 +363,7 @@ final class AppStore {
   /// cleared only by that acknowledgement or by the failure it reports
   /// recovering (``clearRefreshFailure()``): another action's success never
   /// clears it, so an alert is not dismissed before it is read.
-  var errorMessage: String? {
-    didSet { if errorMessage != nil { presentedErrorCount &+= 1 } }
-  }
-
-  /// How many errors have been presented, so an action's caller can tell
-  /// whether that action presented one (``finishesWithoutError(_:)``).
-  @ObservationIgnored var presentedErrorCount = 0
+  var errorMessage: String?
 
   /// The message of the refresh failure already shown in the blocking alert. A
   /// refresh runs on its own (activation, sync, database change), so the same

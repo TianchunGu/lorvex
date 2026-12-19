@@ -26,10 +26,8 @@ struct TodayColumn: View {
   @Bindable var store: AppStore
   /// The day as of this render, built once (``AppStore/todayColumnContent``).
   let content: TodayColumnContent
-  @State private var reviewingSuggestions = false
+  @State private var suggestionSession = SuggestionReviewSession()
   @State private var planningDay: String?
-  @State private var tomorrowAgenda: LorvexAgendaDay?
-  @State private var loadingAgenda = true
   @Environment(\.undoManager) private var undoManager
   @State private var showsFullBriefing = false
   /// Whether the three-line limit cuts the briefing at the column's current
@@ -88,8 +86,8 @@ struct TodayColumn: View {
         .padding(.top, LorvexDesign.Spacing.l)
         .accessibilityIdentifier("today.sun")
       }
-      if reviewingSuggestions || !store.today.suggestions.isEmpty {
-        TaskSuggestionsEntry(store: store, reviewing: $reviewingSuggestions)
+      if suggestionSession.presented || !suggestionSession.added.isEmpty || !store.today.suggestions.isEmpty {
+        TaskSuggestionsEntry(store: store, session: suggestionSession)
           .padding(.top, LorvexDesign.Spacing.l)
       }
       if !content.doneListTasks.isEmpty {
@@ -102,28 +100,16 @@ struct TodayColumn: View {
     .sheet(isPresented: Binding(get: { planningDay != nil }, set: { if !$0 { planningDay = nil } })) {
       if let day = planningDay, let tomorrow = LorvexDateFormatters.ymdUTCAddingDays(day, days: 1),
         let load = page.overbooked {
-        ReviewTomorrowPlanSheet(dayKey: tomorrow, tasks: load.planningRows,
-          agenda: tomorrowAgenda?.key == tomorrow ? tomorrowAgenda : nil, loading: loadingAgenda,
-          workday: store.workdayWindow, todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id)),
-          retry: { await loadOverflowAgenda() }) { chosen, committed in
+        TodayTomorrowPlanSheet(store: store, dayKey: tomorrow, tasks: load.planningRows,
+          todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id))) { chosen, committed in
           await store.moveTodayOverflow(chosen, on: day, undoManager: undoManager, onCommitted: committed)
         }
-        .task(id: store.dayReviewReadKey) { await loadOverflowAgenda() }
       }
     }
     .onChange(of: store.logicalTodayDateString) { planningDay = nil }
     .onChange(of: page.overbooked?.candidates.isEmpty != false) { _, unavailable in
       if unavailable { planningDay = nil }
     }
-  }
-
-  private func loadOverflowAgenda() async {
-    loadingAgenda = true
-    await store.loadWorkdayWindow()
-    let day = await store.loadTomorrowAgenda()
-    guard !Task.isCancelled else { return }
-    tomorrowAgenda = day
-    loadingAgenda = false
   }
 
   private func routine(_ catalog: HabitCatalogSnapshot) -> some View {
@@ -309,8 +295,56 @@ struct TodayColumn: View {
 /// reading position. The day rail gets its full height alongside this field.
 struct TodayQuickAdd: View {
   let store: AppStore
+  @State private var choosing = false
+  @State private var hasChoices = false
+
+  private struct Availability: Equatable {
+    let day: String
+    let revision: UInt64
+  }
 
   var body: some View {
+    VStack(spacing: LorvexDesign.Spacing.s) {
+      if choosing {
+        TodayTaskPicker(store: store, close: { choosing = false })
+          .transition(.opacity)
+      }
+      HStack(spacing: LorvexDesign.Spacing.m) {
+        capture
+        if !choosing && hasChoices {
+          Button { choosing = true } label: {
+            ViewThatFits(in: .horizontal) {
+              Label(CalendarPlanRailCopy.title, systemImage: "tray.full")
+                .fixedSize()
+              Image(systemName: "tray.full")
+            }
+            .font(LorvexDesign.Typography.secondaryText.weight(.medium))
+            .frame(minWidth: 30, minHeight: 32)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(.secondary)
+          .help(CalendarPlanRailCopy.title)
+          .accessibilityLabel(CalendarPlanRailCopy.title)
+          .accessibilityIdentifier("today.plan.open")
+        }
+      }
+    }
+    .frame(maxWidth: TodayPageMetrics.columnMaxWidth)
+    .reduceMotionAnimation(LorvexDesign.Motion.quick, value: choosing)
+    .onChange(of: store.logicalTodayDateString) { choosing = false }
+    .task(id: Availability(day: store.logicalTodayDateString, revision: store.taskDataGeneration)) {
+      let page = try? await store.core.listTasks(query: .todayAdditions(limit: 1))
+      guard !Task.isCancelled else { return }
+      hasChoices = page?.tasks.isEmpty != true
+      if !hasChoices { choosing = false }
+      #if DEBUG
+        if hasChoices, LorvexUIPreview.isActive && CommandLine.arguments.contains("-uiPreviewTodayChoices") { choosing = true }
+      #endif
+    }
+  }
+
+  private var capture: some View {
     QuickAddRow(
       draft: store.inlineDraft(for: .today),
       placeholder: String(
@@ -319,10 +353,10 @@ struct TodayQuickAdd: View {
       edge: .bottom,
       focusToken: store.quickAddFocusToken,
       claimFocus: store.claimQuickAddFocus,
-      preview: store.quickAddPreview
-    ) { text, keep in
-      await store.createInlineTask(text, destination: .today, keepOriginalTitle: keep)
+      openTask: store.inspectRelatedTask, store: store
+    ) { line in
+      await store.createInlineTask(line.text, destination: .today, keepOriginalTitle: line.keepOriginal, corrections: line.corrections)
     }
-    .frame(maxWidth: TodayPageMetrics.columnMaxWidth)
+    .frame(maxWidth: .infinity)
   }
 }

@@ -83,6 +83,23 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   End the flag after the write and the reads that show its result, then run
   the fan-out (`publishAfterTaskCreate()` on macOS; a detached
   `publishMobileSyncSurfaces()` or `habitSurfacesFlight` on iOS).
+- **A save reports its own write.** An action whose caller acts on whether
+  it saved (a sheet closes, Undo is offered) returns whether its write
+  committed. The write runs in `performCanonicalMutation`; the reloads after
+  it run in `reconcileAfterCommittedMutation`, which logs a failure instead of
+  presenting it, and the database-change signal reloads again. The same holds
+  for an action that returns nothing: a read that fails after its write is
+  logged, and what follows the read (Undo registration, a toast, the
+  selection, the editor's sync) still runs, so a stored change neither raises
+  an alert nor loses its Undo (`afterSelectedTaskMutation`,
+  `reloadTaskWorkspaceAfterCommittedMutation`). A refresh that is not part of
+  the person's action, such as the reload after a sync, keeps presenting. A committed
+  write reported as failed because a reload threw brings Save back for a
+  change already stored, and a second press writes it again: a second
+  check-in, or a "This and Following Events" edit of a series the first press
+  already split. Never infer the outcome from the store's error state either:
+  an error presented meanwhile by other work, or one not yet read, says
+  nothing about this action.
 - **Never block a cooperative-pool thread on something only async work can
   end.** Swift's cooperative thread pool has one thread per core (three on a
   hosted CI runner) and does not add a thread when one blocks. A blocking read
@@ -306,6 +323,15 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   `MainWindowLayout.inspectorSlideAllowance` has passed. A view that needs
   to know whether the inspector is on screen reads the same, not
   `AppStore.isMainInspectorOpen`, which says what the selection asks for.
+  A close the person makes (`AppStore.closeInspector(on:)`) is the one
+  time the two differ at rest: the inspector is held closed while its
+  subject stays selected, so it slides out still showing the subject, and
+  the selection clears when the slide is over. The inspector's content is
+  the same view throughout, so nothing in it loads again; it takes no
+  clicks, and a field being edited in it stops being edited as the close
+  is asked for. Only a change of the selection's value gives the close up:
+  the draft save that blur starts writes the same task back, and must not
+  reopen the inspector.
 - **A slide's end is told on any frame the split view has room for.** Where
   the inspector takes the sidebar's place the split view is as wide as the
   window, which is wider than the area right of the sidebar that a
@@ -418,6 +444,23 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   items once at the window root, while `WorkspaceToolbarOwner` publishes live
   workspace bindings and retires old geometry models. Toolbar bookkeeping is
   coalesced on the main queue; never force a nested window layout from it.
+- **Keep toolbar state that must outlast a visit in `WorkspaceToolbarContext`.**
+  Every change of workspace is a new pane (next entry), so
+  `WorkspaceToolbarBoundary`'s view and the workspace's
+  `WorkspaceToolbarLayout` are built anew on every visit, and what they hold
+  is lost. SwiftUI also takes the search item out and puts it back between the
+  old boundary leaving the window and the new one joining it, so neither sees
+  it arrive. The context lasts as long as the window: it starts a new layout
+  where that workspace's toolbar last settled with the inspector closed (the
+  state every visit starts in, since leaving a workspace clears what its
+  inspector shows) and makes it the active one as the workspace appears
+  (`prepare`, `retire`), and its `WorkspaceSearchWidthKeeper` caps the search
+  field as AppKit adds it back or the window turns to another workspace.
+  Without them, every visit draws the toolbar at default positions and then
+  moves it into place. A new boundary also schedules its reads before it joins
+  the window, and they can run back to back once the workspace is built,
+  before AppKit lays out what they changed; it reads once more after a change
+  that resizes an item (`scheduleRereadAfterResize`).
 - **Do not put the main window's workspaces in one container.**
   `WorkspaceView` is the content of the inspector's split view, and the split
   view replaces its content pane (the split view item, its view controller and
@@ -519,10 +562,20 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   they were. The sheet's own views still redraw from any store state they
   read, on iOS and macOS alike. A close leaves everything the sheet shows
   as it was:
-  - A store action does not empty a sheet's draft after a save. Every way
-    to open the sheet sets the draft up first (`beginCreate…Draft`,
-    `prepare…Draft`). A draft that must be cleared afterwards is cleared in
-    the presenter's `onDismiss`, as the memory composer does.
+  - The Mac list, habit and event sheets own their form: the presenter
+    makes a `ListDraft`, `HabitDraft` or `CalendarEventDraft` object when the
+    sheet is requested and presents the sheet with it (`sheet(item:)`), and
+    the store's save takes the draft. Nothing but the sheet writes to it
+    (apart from the lookup that fills an event edit's calendar picker), so it
+    stays as it was while the sheet closes, and two windows with a sheet open
+    never edit one form. The draft also carries its save state, so a second save of
+    it does nothing. The habit inspector's Repeat editor makes its own
+    `HabitDraft` the same way. A new Mac sheet follows this pattern.
+  - A sheet whose draft lives in the store (the iPhone and iPad sheets) is
+    set up by every way that opens it (`beginCreate…Draft`,
+    `prepare…Draft`), and a store action does not empty that draft after a
+    save. A draft that must be cleared afterwards is cleared in the
+    presenter's `onDismiss`, as the memory composer does.
   - The capture sheet keeps its draft for the next capture, so it shows a
     frozen copy, `closingCaptureDraft`, until `onDismiss`.
   - A sheet that saved keeps its spinner and its disabled button until it is
@@ -973,10 +1026,10 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   day keys rather than reconstructing a single-day range as a two-day one.
   Date/time controls use
   the draft calendar's zone, which stays pinned while the editor is open.
-  Repeat controls instead use `draftCalendarRecurrenceTiming`: timed edits
+  Repeat controls instead use the draft's `recurrenceTiming`: timed edits
   keep the source zone in the edit baseline, new drafts use their pinned zone,
-  and all-day/floating values stay civil. The grid-create path clears the edit
-  baseline too; stash/restore carries it back when that sheet closes.
+  and all-day/floating values stay civil. A new event's draft, from the
+  toolbar or the grid, has no edit baseline.
   Repeat summaries convert a projected instant back to its source day before
   inferring an implicit weekday. Pass that day as UTC midnight to the shared
   recurrence formatter; a device-midnight anchor can shift the weekday again.

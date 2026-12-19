@@ -41,14 +41,28 @@ extension MobileStore {
     isPresentingCapture = true
   }
 
-  /// A shortcut on a list row must never move an unfinished draft to
-  /// another list or fall back to Inbox if the list disappeared.
-  var canStartListCapture: Bool {
+  /// A Today or list shortcut never redirects an unfinished draft.
+  var canStartScopedCapture: Bool {
     !isPresentingCapture && !isCapturing && !captureDraft.hasContent
   }
 
+  /// The Tasks invitation can also reopen a draft. Never fill in example
+  /// text over notes, a retained list, or a date chosen in the sheet.
+  func openFirstTaskCapture() {
+    guard !isPresentingCapture, !isCapturing else { return }
+    if captureDraft == MobileCaptureDraft() { captureDraft = .example }
+    isPresentingCapture = true
+  }
+
+  func openCaptureForToday() {
+    guard canStartScopedCapture,
+      let day = PlannedDayBridge.storageDate(forLogicalDay: logicalTodayString) else { return }
+    captureDraft = MobileCaptureDraft(forToday: day)
+    isPresentingCapture = true
+  }
+
   func openCapture(in list: LorvexList) {
-    guard canStartListCapture,
+    guard canStartScopedCapture,
       let destination = lists?.lists.first(where: { $0.id == list.id && !$0.isArchived })
     else { return }
     captureDraft.defaultListID = destination.isInbox ? nil : destination.id
@@ -72,17 +86,17 @@ extension MobileStore {
     }
   }
 
-  /// Lands on `target`: selects its tab and replaces every tab's stack, the
-  /// selected tab's with the target's screens and the others with their roots,
-  /// so a jump (deep link, Handoff, intent) never surfaces a stale pushed
-  /// screen. A task or habit on the path also becomes the selection, which a
-  /// regular-width workspace shows in its detail pane.
+  /// A link owns its destination stack, including a jump to that tab's root.
+  /// Keep other tabs where the user left them. The open list also determines
+  /// where Capture will save a task when they return.
   public func openNavigationTarget(_ target: MobileNavigationTarget) {
     selectedTab = target.selectedTab
-    routePath = target.selectedTab == .today ? target.path : []
-    calendarRoutePath = target.selectedTab == .calendar ? target.path : []
-    tasksRoutePath = target.selectedTab == .tasks ? target.path : []
-    reviewRoutePath = target.selectedTab == .review ? target.path : []
+    switch target.selectedTab {
+    case .today: routePath = target.path
+    case .tasks: tasksRoutePath = target.path
+    case .calendar: calendarRoutePath = target.path
+    case .review: reviewRoutePath = target.path
+    }
     for route in target.path {
       switch route {
       case .task(let id): selectedTaskID = id
@@ -105,20 +119,9 @@ extension MobileStore {
     case .review:
       openPrimaryShortcutTab(.review)
     case .habits, .memory:
-      openSecondaryWorkspace(destination, hostTab: .tasks)
+      openNavigationTarget(.init(selectedTab: .tasks, path: [.workspace(destination)]))
     case .settings:
-      openSecondaryWorkspace(destination, hostTab: .today)
-    }
-  }
-
-  private func openSecondaryWorkspace(_ destination: MobileDestination, hostTab: MobileTab) {
-    openPrimaryShortcutTab(hostTab)
-    let route = MobileRoute.workspace(destination)
-    switch hostTab {
-    case .today: routePath = [route]
-    case .tasks: tasksRoutePath = [route]
-    case .calendar: calendarRoutePath = [route]
-    case .review: reviewRoutePath = [route]
+      openNavigationTarget(.init(selectedTab: .today, path: [.workspace(destination)]))
     }
   }
 

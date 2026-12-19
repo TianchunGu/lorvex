@@ -12691,191 +12691,6 @@
         }
       }
     },
-    "calendar.section.notes": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملاحظات"
-          }
-        },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "নোট"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notizen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Σημειώσεις"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notas"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "یادداشت‌ها"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הערות"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नोट"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Catatan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メモ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메모"
-          }
-        },
-        "mr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नोट्स"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nota"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notities"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notatki"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notas"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notițe"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заметки"
-          }
-        },
-        "ta": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "குறிப்புகள்"
-          }
-        },
-        "te": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "నోట్స్"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "โน้ต"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notlar"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нотатки"
-          }
-        },
-        "ur": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نوٹس"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ghi chú"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备注"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "備註"
-          }
-        }
-      }
-    },
     "calendar.task.overdue": {
       "comment": "VoiceOver value of a calendar task past its due day.",
       "extractionState": "manual",
@@ -18429,6 +18244,192 @@
           "stringUnit": {
             "state": "translated",
             "value": "編輯"
+          }
+        }
+      }
+    },
+    "common.keep_editing": {
+      "comment": "Closes the discard alert and keeps the unsaved draft open for editing.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متابعة التحرير"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "সম্পাদনা চালিয়ে যান"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter bearbeiten"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Συνέχεια επεξεργασίας"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Editing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir editando"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادامهٔ ویرایش"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer à modifier"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המשך עריכה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बदलाव जारी रखें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanjutkan Mengedit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua a modificare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を続ける"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계속 편집"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संपादन सुरू ठेवा"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teruskan Mengedit"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorgaan met bewerken"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontynuuj edycję"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar editando"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuă editarea"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить редактирование"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "தொடர்ந்து திருத்து"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "సవరించడం కొనసాగించండి"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แก้ไขต่อ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzenlemeye Devam Et"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити редагування"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترمیم جاری رکھیں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục chỉnh sửa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续编辑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續編輯"
           }
         }
       }
@@ -43339,187 +43340,188 @@
         }
       }
     },
-    "habits.empty.no_active.message": {
+    "habits.empty.no_habits_description": {
+      "comment": "Question above Create Habit when the board is empty.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اضغط ＋ لبدء عادة تريد بناءها."
+            "value": "ما الذي تود فعله بانتظام؟"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "যে অভ্যাস গড়ে তুলতে চান, তা শুরু করতে ＋ ট্যাপ করুন।"
+            "value": "আপনি নিয়মিত কী করতে চান?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe auf ＋, um eine neue Gewohnheit aufzubauen."
+            "value": "Was möchtest du regelmäßig tun?"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Πατήστε ＋ για να ξεκινήσετε μια συνήθεια που θέλετε να χτίσετε."
+            "value": "Τι θα ήθελες να κάνεις τακτικά;"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap ＋ to start a habit you want to build."
+            "value": "What would you like to do regularly?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca ＋ para empezar un hábito que quieras formar."
+            "value": "¿Qué te gustaría hacer con regularidad?"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای شروع عادتی که می‌خواهید بسازید، روی ＋ ضربه بزنید."
+            "value": "دوست دارید چه کاری را مرتب انجام دهید؟"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez ＋ pour commencer une habitude que vous souhaitez adopter."
+            "value": "Que souhaitez-vous faire régulièrement ?"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להקיש על ＋ כדי להתחיל הרגל שרוצים לבנות."
+            "value": "מה היית רוצה לעשות באופן קבוע?"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जो आदत बनानी हो, उसे शुरू करने के लिए ＋ पर टैप करें।"
+            "value": "आप नियमित रूप से क्या करना चाहेंगे?"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketuk ＋ untuk memulai kebiasaan yang ingin dibangun."
+            "value": "Apa yang ingin Anda lakukan secara rutin?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocca ＋ per iniziare un’abitudine che vuoi costruire."
+            "value": "Cosa vorresti fare regolarmente?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋をタップして、身につけたい習慣を始めましょう。"
+            "value": "どんなことを習慣にしたいですか？"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 버튼을 탭하여 만들고 싶은 습관을 시작하세요."
+            "value": "어떤 일을 꾸준히 하고 싶으세요?"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "तुम्हाला जी सवय लावायची आहे ती सुरू करण्यासाठी ＋ टॅप करा."
+            "value": "तुम्हाला नियमितपणे काय करायचे आहे?"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketik ＋ untuk memulakan tabiat yang ingin dibina."
+            "value": "Apakah yang ingin anda lakukan secara tetap?"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tik op ＋ om te beginnen met een gewoonte die je wilt opbouwen."
+            "value": "Wat wil je regelmatig doen?"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij ＋, aby zacząć budować nawyk."
+            "value": "Co chcesz robić regularnie?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em ＋ para começar um hábito que você quer criar."
+            "value": "O que você gostaria de fazer regularmente?"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atingeți ＋ pentru a începe un obicei pe care doriți să-l formați."
+            "value": "Ce ai vrea să faci cu regularitate?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коснитесь ＋, чтобы начать формировать привычку."
+            "value": "Что вы хотите делать регулярно?"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "நீங்கள் உருவாக்க விரும்பும் பழக்கத்தைத் தொடங்க ＋ தட்டவும்."
+            "value": "எதைத் தொடர்ந்து செய்ய விரும்புகிறீர்கள்?"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "మీరు పెంపొందించుకోవాలనుకుంటున్న అలవాటును ప్రారంభించడానికి ＋ ట్యాప్ చేయండి."
+            "value": "మీరు క్రమం తప్పకుండా ఏం చేయాలనుకుంటున్నారు?"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แตะ ＋ เพื่อเริ่มสร้างนิสัยที่ต้องการ"
+            "value": "คุณอยากทำอะไรเป็นประจำ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oluşturmak istediğiniz bir alışkanlığa başlamak için ＋ simgesine dokunun."
+            "value": "Düzenli olarak ne yapmak istersiniz?"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Торкніть ＋, щоб почати формувати звичку."
+            "value": "Що ви хочете робити регулярно?"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "جو عادت بنانا چاہتے ہیں اسے شروع کرنے کے لیے ＋ پر ٹیپ کریں۔"
+            "value": "آپ باقاعدگی سے کیا کرنا چاہیں گے؟"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chạm ＋ để bắt đầu một thói quen muốn xây dựng."
+            "value": "Bạn muốn làm gì thường xuyên?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按 ＋ 开始培养一个习惯。"
+            "value": "你想养成什么习惯？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點一下 ＋ 開始養成你想建立的習慣。"
+            "value": "你想養成什麼習慣？"
           }
         }
       }
@@ -58158,192 +58160,6 @@
         }
       }
     },
-    "memory.composer.footer": {
-      "comment": "Footer under the New Memory sheet fields",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المفتاح القصير هو اسم الإدخال، أما المحتوى فهو ما يتذكره مساعدك."
-          }
-        },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ছোট একটি কী মেমোরির নাম নির্ধারণ করে; বিষয়বস্তু হলো যা আপনার অ্যাসিস্ট্যান্ট মনে রাখে।"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein kurzer Schlüssel benennt den Eintrag; der Inhalt ist das, woran sich dein Assistent erinnert."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ένα σύντομο κλειδί ονομάζει την καταχώριση, ενώ το περιεχόμενο είναι όσα θυμάται ο βοηθός σας."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A short key names the memory; the content is what your assistant recalls."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una clave corta da nombre al recuerdo; el contenido es lo que recuerda tu asistente."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "یک کلید کوتاه نام حافظه را تعیین می‌کند؛ محتوا همان چیزی است که دستیارتان به یاد می‌آورد."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une clé courte nomme le souvenir ; le contenu est ce dont se souvient votre assistant."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מפתח קצר נותן שם לזיכרון; התוכן הוא מה שהעוזר שלך זוכר."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "छोटी कुंजी मेमोरी का नाम तय करती है; सामग्री वही है जो आपका असिस्टेंट याद रखता है।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kunci singkat menamai memori; konten adalah yang diingat asisten."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una chiave breve dà un nome al ricordo; il contenuto è ciò che il tuo assistente ricorda."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "短いキーでメモリに名前を付けます。内容は、アシスタントが思い出す情報です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "짧은 키가 메모리의 이름이 되고, 내용은 어시스턴트가 기억해 두는 정보입니다."
-          }
-        },
-        "mr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "एक छोटी की मेमरीला नाव देते; मजकूर म्हणजे तुमचा सहाय्यक जे लक्षात ठेवतो ते."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kunci ringkas menamakan memori; kandungan ialah apa yang diingati pembantu AI."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Een korte sleutel geeft het item een naam; de inhoud is wat je assistent onthoudt."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Krótki klucz nazywa wpis, a treść jest tym, co pamięta twój asystent."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma chave curta dá nome à memória; o conteúdo é o que seu assistente lembra."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O cheie scurtă dă un nume înregistrării; conținutul este ceea ce reține asistentul."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Короткий ключ — это название записи, а содержимое — то, что помнит ваш ассистент."
-          }
-        },
-        "ta": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ஒரு குறுகிய கீ இந்த நினைவகப் பதிவுக்குப் பெயரிடுகிறது; உங்கள் அசிஸ்டென்ட் நினைவில் வைத்திருப்பது உள்ளடக்கம்."
-          }
-        },
-        "te": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "చిన్న కీ ఈ మెమరీకి పేరు పెడుతుంది; మీ అసిస్టెంట్ గుర్తుంచుకునేది కంటెంట్."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "คีย์สั้นใช้ตั้งชื่อรายการหน่วยความจำ ส่วนเนื้อหาคือสิ่งที่ผู้ช่วยของคุณจดจำ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kısa bir anahtar bellek girdisini adlandırır; içerik, asistanınızın hatırladığı şeydir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Короткий ключ — це назва запису, а вміст — те, що пам’ятає ваш асистент."
-          }
-        },
-        "ur": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ایک مختصر کلید حافظے کا نام بتاتی ہے؛ مواد وہ ہے جو آپ کا اسسٹنٹ یاد رکھتا ہے۔"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khóa ngắn đặt tên cho mục ghi nhớ; nội dung là điều trợ lý ghi nhớ."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "键是这条记忆的简短名称；内容是助手会回忆起的信息。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "簡短的鍵是這則記憶的名稱，內容則是助理會回想起的資訊。"
-          }
-        }
-      }
-    },
     "memory.detail.empty.description": {
       "extractionState": "manual",
       "localizations": {
@@ -58900,187 +58716,188 @@
         }
       }
     },
-    "memory.empty.message": {
+    "memory.empty.description": {
+      "comment": "Question above New Memory before the first entry.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اضغط ＋ لحفظ ما تريد أن يتذكره مساعدك."
+            "value": "ماذا تريد من مساعدك أن يتذكر؟"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "অ্যাসিস্ট্যান্টকে যা মনে রাখাতে চান, তা সেভ করতে ＋ ট্যাপ করুন।"
+            "value": "আপনার সহকারী কী মনে রাখবে?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe auf ＋, um etwas festzuhalten, woran sich dein Assistent erinnern soll."
+            "value": "Was soll sich dein Assistent merken?"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Πατήστε ＋ για να αποθηκεύσετε κάτι που πρέπει να θυμάται ο βοηθός σας."
+            "value": "Τι θέλεις να θυμάται ο βοηθός σου;"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap ＋ to save something your assistant should remember."
+            "value": "What should your assistant remember?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca ＋ para guardar algo que tu asistente deba recordar."
+            "value": "¿Qué debería recordar tu asistente?"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای ذخیره چیزی که دستیارتان باید به خاطر بسپارد، روی ＋ ضربه بزنید."
+            "value": "دستیارتان چه چیزی را به خاطر بسپارد؟"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez ＋ pour enregistrer ce que votre assistant doit retenir."
+            "value": "Que doit retenir votre assistant ?"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להקיש על ＋ כדי לשמור משהו שהעוזר שלך צריך לזכור."
+            "value": "מה העוזר שלך צריך לזכור?"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जो बात आपके असिस्टेंट को याद रखनी चाहिए, उसे सहेजने के लिए ＋ पर टैप करें।"
+            "value": "आपका सहायक क्या याद रखे?"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketuk ＋ untuk menyimpan sesuatu yang perlu diingat asisten."
+            "value": "Apa yang perlu diingat asisten Anda?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocca ＋ per salvare qualcosa che il tuo assistente dovrebbe ricordare."
+            "value": "Cosa dovrebbe ricordare il tuo assistente?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋をタップして、アシスタントに覚えてほしいことを保存します。"
+            "value": "アシスタントに何を覚えてほしいですか？"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 버튼을 탭하여 어시스턴트가 기억해야 할 내용을 저장하세요."
+            "value": "어시스턴트가 무엇을 기억하면 좋을까요?"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "सहाय्यकाने लक्षात ठेवावे असे काही जतन करण्यासाठी ＋ टॅप करा."
+            "value": "तुमच्या सहाय्यकाने काय लक्षात ठेवावे?"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketik ＋ untuk menyimpan sesuatu yang perlu diingati pembantu AI."
+            "value": "Apakah yang perlu diingati oleh pembantu anda?"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tik op ＋ om iets te bewaren dat je assistent moet onthouden."
+            "value": "Wat moet je assistent onthouden?"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij ＋, aby zapisać coś, co asystent powinien zapamiętać."
+            "value": "Co ma zapamiętać Twój asystent?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em ＋ para salvar algo que seu assistente deve lembrar."
+            "value": "O que seu assistente deve lembrar?"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atingeți ＋ pentru a salva ceva ce asistentul ar trebui să rețină."
+            "value": "Ce ar trebui să rețină asistentul tău?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коснитесь ＋, чтобы сохранить то, что ассистент должен помнить."
+            "value": "Что должен запомнить ваш ассистент?"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "உங்கள் அசிஸ்டென்ட் நினைவில் வைத்திருக்க வேண்டியதைச் சேமிக்க ＋ தட்டவும்."
+            "value": "உங்கள் உதவியாளர் எதை நினைவில் வைக்க வேண்டும்?"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "మీ అసిస్టెంట్ గుర్తుంచుకోవాల్సిన విషయాన్ని సేవ్ చేయడానికి ＋ ట్యాప్ చేయండి."
+            "value": "మీ సహాయకుడు ఏం గుర్తుంచుకోవాలి?"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แตะ ＋ เพื่อบันทึกสิ่งที่ผู้ช่วยของคุณควรจดจำ"
+            "value": "คุณอยากให้ผู้ช่วยจดจำอะไร"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Asistanınızın hatırlaması gereken bir şeyi kaydetmek için ＋ simgesine dokunun."
+            "value": "Asistanınız neyi hatırlamalı?"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Торкніть ＋, щоб зберегти те, що має пам’ятати асистент."
+            "value": "Що має запам’ятати ваш асистент?"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "کوئی ایسی بات محفوظ کرنے کے لیے ＋ پر ٹیپ کریں جو آپ کے اسسٹنٹ کو یاد رکھنی چاہیے۔"
+            "value": "آپ کے معاون کو کیا یاد رکھنا چاہیے؟"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chạm ＋ để lưu điều trợ lý nên ghi nhớ."
+            "value": "Trợ lý cần ghi nhớ điều gì?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按 ＋ 保存希望助手记住的内容。"
+            "value": "你想让助手记住什么？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點一下 ＋ 儲存希望助理記住的事情。"
+            "value": "你想讓助理記住什麼？"
           }
         }
       }
@@ -59276,181 +59093,181 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "المحتوى"
+            "value": "ما الذي يجب أن يتذكره المساعد؟"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "বিষয়বস্তু"
+            "value": "অ্যাসিস্ট্যান্টের কী মনে রাখা উচিত?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inhalt"
+            "value": "Was soll sich der Assistent merken?"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Περιεχόμενο"
+            "value": "Τι πρέπει να θυμάται ο βοηθός;"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content"
+            "value": "What should the assistant remember?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contenido"
+            "value": "¿Qué debe recordar el asistente?"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "محتوا"
+            "value": "دستیار چه چیزی را باید به خاطر بسپارد؟"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contenu"
+            "value": "Que doit retenir l’assistant ?"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "תוכן"
+            "value": "מה העוזר צריך לזכור?"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सामग्री"
+            "value": "असिस्टेंट को क्या याद रखना चाहिए?"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konten"
+            "value": "Apa yang perlu diingat asisten?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contenuto"
+            "value": "Cosa deve ricordare l’assistente?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内容"
+            "value": "アシスタントに何を覚えてもらいますか？"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내용"
+            "value": "어시스턴트가 무엇을 기억해야 하나요?"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "मजकूर"
+            "value": "सहाय्यकाने काय लक्षात ठेवावे?"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kandungan"
+            "value": "Apakah yang perlu diingati pembantu AI?"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inhoud"
+            "value": "Wat moet de assistent onthouden?"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Treść"
+            "value": "Co asystent ma zapamiętać?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conteúdo"
+            "value": "O que o assistente deve lembrar?"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conținut"
+            "value": "Ce ar trebui să rețină asistentul?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Содержимое"
+            "value": "Что должен помнить ассистент?"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "உள்ளடக்கம்"
+            "value": "அசிஸ்டென்ட் எதை நினைவில் வைத்திருக்க வேண்டும்?"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "కంటెంట్"
+            "value": "అసిస్టెంట్ ఏం గుర్తుంచుకోవాలి?"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เนื้อหา"
+            "value": "ผู้ช่วยควรจดจำอะไร"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İçerik"
+            "value": "Asistan neyi hatırlamalı?"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вміст"
+            "value": "Що має пам’ятати асистент?"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "مواد"
+            "value": "اسسٹنٹ کو کیا یاد رکھنا چاہیے؟"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nội dung"
+            "value": "Trợ lý cần ghi nhớ điều gì?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内容"
+            "value": "希望助手记住什么？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "內容"
+            "value": "希望助理記住什麼？"
           }
         }
       }
@@ -59461,181 +59278,181 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "المفتاح"
+            "value": "العنوان"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "কী"
+            "value": "শিরোনাম"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schlüssel"
+            "value": "Titel"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Κλειδί"
+            "value": "Τίτλος"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Key"
+            "value": "Title"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clave"
+            "value": "Título"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کلید"
+            "value": "عنوان"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clé"
+            "value": "Titre"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מפתח"
+            "value": "כותרת"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "कुंजी"
+            "value": "शीर्षक"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kunci"
+            "value": "Judul"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiave"
+            "value": "Titolo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "キー"
+            "value": "タイトル"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키"
+            "value": "제목"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "की"
+            "value": "शीर्षक"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kunci"
+            "value": "Tajuk"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sleutel"
+            "value": "Titel"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klucz"
+            "value": "Tytuł"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chave"
+            "value": "Título"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cheie"
+            "value": "Titlu"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ключ"
+            "value": "Название"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "கீ"
+            "value": "தலைப்பு"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "కీ"
+            "value": "టైటిల్"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คีย์"
+            "value": "ชื่อเรื่อง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anahtar"
+            "value": "Başlık"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ключ"
+            "value": "Назва"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "کلید"
+            "value": "عنوان"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khóa"
+            "value": "Tiêu đề"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "键"
+            "value": "标题"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "鍵"
+            "value": "標題"
           }
         }
       }
@@ -97189,6 +97006,192 @@
         }
       }
     },
+    "task.share.with_context": {
+      "comment": "Shares the task together with the assistant’s notes. The ordinary Share action omits those notes.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة مع سياق المساعد"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অ্যাসিস্ট্যান্টের প্রসঙ্গসহ শেয়ার করুন"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Assistentenkontext teilen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κοινοποίηση με το πλαίσιο βοηθού"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share with Assistant Context"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir con el contexto del asistente"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک‌گذاری همراه با زمینهٔ دستیار"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager avec le contexte de l’assistant"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שיתוף כולל הקשר העוזר"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "असिस्टेंट के संदर्भ के साथ शेयर करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bagikan dengan Konteks Asisten"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi con il contesto dell’assistente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタント用のコンテキストを含めて共有"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어시스턴트 컨텍스트 포함하여 공유"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहाय्यकाच्या संदर्भासह शेअर करा"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kongsi dengan Konteks Pembantu AI"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deel met context van de assistent"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnij z kontekstem asystenta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar com o contexto do assistente"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partajează cu contextul asistentului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поделиться с контекстом ассистента"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "அசிஸ்டென்ட் சூழலுடன் பகிரவும்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "అసిస్టెంట్ కాంటెక్స్ట్‌తో షేర్ చేయండి"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แชร์พร้อมบริบทของผู้ช่วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asistan bağlamıyla paylaş"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поширити з контекстом асистента"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسسٹنٹ کے سیاق سمیت شیئر کریں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chia sẻ kèm ngữ cảnh của trợ lý"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享并附上助手上下文"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享並附上助理背景資訊"
+          }
+        }
+      }
+    },
     "task.status.blocked": {
       "comment": "Row badge: the task waits on a dependency",
       "extractionState": "manual",
@@ -109539,6 +109542,564 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 個未完成任務"
+          }
+        }
+      }
+    },
+    "today.choose_existing": {
+      "comment": "Open a picker of unscheduled tasks to plan for today",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار مهمة موجودة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "বিদ্যমান কাজ বেছে নিন"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorhandene Aufgabe wählen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Επιλογή υπάρχουσας εργασίας"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Existing Task"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir tarea existente"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتخاب کار موجود"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir une tâche existante"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת משימה קיימת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मौजूदा कार्य चुनें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih tugas yang ada"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli attività esistente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存のタスクを選択"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기존 작업 선택"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आधीचे काम निवडा"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih tugas sedia ada"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestaande taak kiezen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz istniejące zadanie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher tarefa existente"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege o sarcină existentă"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать существующую задачу"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ஏற்கெனவே உள்ள பணியைத் தேர்வுசெய்க"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ఇప్పటికే ఉన్న పనిని ఎంచుకోండి"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลือกงานที่มีอยู่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut görev seç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати наявне завдання"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موجودہ کام منتخب کریں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn công việc có sẵn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已有任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇現有任務"
+          }
+        }
+      }
+    },
+    "today.new_task": {
+      "comment": "Open task capture with today selected as the planned day",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مهمة جديدة لليوم"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আজকের জন্য নতুন কাজ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Aufgabe für heute"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Νέα εργασία για σήμερα"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Task for Today"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva tarea para hoy"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کار جدید برای امروز"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle tâche pour aujourd’hui"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "משימה חדשה להיום"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आज के लिए नया कार्य"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tugas baru untuk hari ini"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova attività per oggi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日のタスクを追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘 할 작업 추가"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आजसाठी नवीन काम"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tugas baharu untuk hari ini"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe taak voor vandaag"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe zadanie na dziś"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova tarefa para hoje"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sarcină nouă pentru azi"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая задача на сегодня"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "இன்றைக்கான புதிய பணி"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ఈరోజు కోసం కొత్త పని"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เพิ่มงานสำหรับวันนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bugün için yeni görev"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нове завдання на сьогодні"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آج کے لیے نیا کام"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm việc cho hôm nay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为今天添加任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為今天新增任務"
+          }
+        }
+      }
+    },
+    "today.plan": {
+      "comment": "Short Today toolbar menu for adding new or existing tasks to the current day.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطّط"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "পরিকল্পনা"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Πλάνο"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificar"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برنامه‌ریزی"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planifier"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תכנון"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "योजना"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rencanakan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pianifica"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "予定を追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계획"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नियोजन"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rancang"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plannen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaplanuj"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planejar"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planifică"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "План"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "திட்டம்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ప్రణాళిక"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วางแผน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planla"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Планувати"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منصوبہ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lên kế hoạch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安排"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安排"
           }
         }
       }
@@ -135404,6 +135965,191 @@
         }
       }
     },
+    "task.delegation.your_request": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلبك"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার অনুরোধ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Anfrage"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το αίτημά σου"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu solicitud"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "درخواست شما"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre demande"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הבקשה שלך"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपका अनुरोध"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permintaan Anda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua richiesta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたの依頼"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 요청"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुमची विनंती"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permintaan anda"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je verzoek"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja prośba"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu pedido"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cererea ta"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш запрос"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "உங்கள் கோரிக்கை"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీ అభ్యర్థన"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คำขอของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İsteğin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш запит"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آپ کی درخواست"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yêu cầu của bạn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的要求"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的要求"
+          }
+        }
+      }
+    },
     "task.row.started": {
       "extractionState": "manual",
       "localizations": {
@@ -140334,7 +141080,7 @@
         }
       }
     },
-    "today.schedule.suggestion.dismiss": {
+    "common.dismiss": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -141820,181 +142566,181 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تفقد مهام اليوم غير المنجزة أوقاتها وتبقى في اليوم."
+            "value": "تبقى مهامك غير المكتملة ضمن مهام اليوم بلا وقت محدد. وتحتفظ المهام المسندة إلى المساعد بأوقاتها."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "আজকের অসম্পূর্ণ টাস্কগুলির সময় মুছে যাবে, তবে সেগুলি আজকের জন্যই থাকবে।"
+            "value": "আপনার অসমাপ্ত কাজগুলো সময় ছাড়াই আজকের তালিকায় থাকবে। সহকারীকে দেওয়া কাজের সময় বদলাবে না।"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die unerledigten Aufgaben von heute verlieren ihre Uhrzeiten und bleiben für heute geplant."
+            "value": "Deine offenen Aufgaben bleiben ohne Uhrzeit in „Heute“. Aufgaben beim Assistenten behalten ihre Zeiten."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Οι ανολοκλήρωτες εργασίες της σημερινής ημέρας χάνουν την ώρα τους και παραμένουν στη σημερινή ημέρα."
+            "value": "Οι εκκρεμείς εργασίες σου παραμένουν στο «Σήμερα» χωρίς ώρα. Οι εργασίες του βοηθού διατηρούν τις ώρες τους."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today’s unfinished tasks lose their times and stay on today."
+            "value": "Your unfinished tasks stay on Today without a time. Tasks with the assistant keep their times."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las tareas pendientes de hoy pierden su hora y siguen en Hoy."
+            "value": "Tus tareas pendientes siguen en Hoy sin hora. Las que tiene el asistente conservan su horario."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کارهای تمام‌نشده امروز زمان‌هایشان را از دست می‌دهند و برای امروز باقی می‌مانند."
+            "value": "کارهای ناتمام شما بدون ساعت در «امروز» می‌مانند. زمان کارهایی که به دستیار سپرده‌اید تغییر نمی‌کند."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les tâches non terminées d’aujourd’hui perdent leur horaire et restent sur aujourd’hui."
+            "value": "Vos tâches en cours restent dans Aujourd’hui sans horaire. Celles confiées à l’assistant gardent leur horaire."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "למשימות היום שטרם הושלמו תוסר השעה, והן יישארו להיום."
+            "value": "המשימות שטרם סיימת יישארו ב״היום״ ללא שעה. השעות של משימות שבידי העוזר לא ישתנו."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आज के अधूरे कार्यों के समय हट जाएँगे और वे आज पर ही रहेंगे।"
+            "value": "आपके अधूरे काम बिना समय के आज की सूची में रहेंगे। सहायक को दिए गए कामों का समय नहीं बदलेगा।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tugas hari ini yang belum selesai kehilangan waktunya dan tetap berada di hari ini."
+            "value": "Tugas Anda yang belum selesai tetap di Hari Ini tanpa waktu. Waktu tugas yang dipegang asisten tidak berubah."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le attività non completate di oggi perdono l’orario e restano su oggi."
+            "value": "Le tue attività da completare restano in Oggi senza orario. Quelle affidate all’assistente mantengono il loro orario."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日の未完了のタスクは時刻がクリアされ、今日のままになります。"
+            "value": "未完了のタスクは時刻を外して「今日」に残します。アシスタントに任せているタスクの時刻は変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오늘의 미완료 할 일은 시간이 지워지고 오늘에 그대로 남습니다."
+            "value": "완료하지 않은 내 작업은 시간 없이 오늘 목록에 남습니다. 어시스턴트에게 맡긴 작업의 시간은 유지됩니다."
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "आजच्या अपूर्ण कार्यांच्या वेळा काढून टाकल्या जातील; ती कार्ये आजसाठीच राहतील."
+            "value": "तुमची अपूर्ण कामे वेळेशिवाय आजच्या यादीत राहतील. सहाय्यकाकडे असलेल्या कामांच्या वेळा बदलणार नाहीत."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tugas hari ini yang belum selesai kehilangan masanya dan kekal pada hari ini."
+            "value": "Tugas anda yang belum selesai kekal dalam Hari Ini tanpa masa. Masa untuk tugas yang dipegang pembantu tidak berubah."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De onvoltooide taken van vandaag verliezen hun tijden en blijven voor vandaag gepland."
+            "value": "Je openstaande taken blijven zonder tijd in Vandaag. Taken bij de assistent behouden hun tijden."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nieukończone zadania na dziś stracą godziny, ale zostaną na dzisiaj."
+            "value": "Twoje niedokończone zadania zostaną na liście Dzisiaj bez godzin. Zadania u asystenta zachowają swoje godziny."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "As tarefas não concluídas de hoje perdem o horário e continuam em hoje."
+            "value": "Suas tarefas pendentes ficam em Hoje sem horário. As tarefas com o assistente mantêm seus horários."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sarcinile nefinalizate de astăzi își pierd orele și rămân planificate pentru astăzi."
+            "value": "Sarcinile tale neterminate rămân în Azi fără oră. Cele preluate de asistent își păstrează orele."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Невыполненные задачи на сегодня потеряют время, но останутся на сегодня."
+            "value": "Ваши незавершённые задачи останутся в разделе «Сегодня» без времени. У задач, переданных помощнику, время сохранится."
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "இன்றைய முடிக்கப்படாத பணிகள் தங்கள் நேரங்களை இழக்கும், ஆனால் இன்றைக்கே இருக்கும்."
+            "value": "முடிக்காத பணிகள் நேரம் இல்லாமல் இன்றைய பட்டியலில் இருக்கும். உதவியாளரிடம் உள்ள பணிகளின் நேரம் மாறாது."
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "ఈరోజు పూర్తి కాని టాస్క్‌లు తమ సమయాలను కోల్పోతాయి, కానీ ఈరోజే ఉంటాయి."
+            "value": "మీ అసంపూర్తి పనులు సమయం లేకుండా నేటి జాబితాలో ఉంటాయి. సహాయకుడి వద్ద ఉన్న పనుల సమయాలు మారవు."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "งานที่ยังไม่เสร็จของวันนี้จะไม่มีเวลา แต่ยังอยู่ในวันนี้"
+            "value": "งานที่คุณยังทำไม่เสร็จจะอยู่ในวันนี้โดยไม่ระบุเวลา งานที่มอบให้ผู้ช่วยจะยังคงเวลาเดิม"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bugünün bitmemiş görevleri saatlerini kaybeder ve bugünde kalır."
+            "value": "Bitirmediğiniz görevler Bugün listesinde saatsiz kalır. Asistandaki görevlerin saatleri değişmez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Невиконані завдання на сьогодні втратять час, але залишаться на сьогодні."
+            "value": "Ваші незавершені завдання залишаться в списку «Сьогодні» без часу. Завдання, передані помічнику, збережуть свій час."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "آج کے نامکمل کام اپنا وقت کھو دیتے ہیں اور آج ہی پر رہتے ہیں۔"
+            "value": "آپ کے نامکمل کام وقت کے بغیر آج کی فہرست میں رہیں گے۔ معاون کو دیے گئے کاموں کا وقت نہیں بدلے گا۔"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các nhiệm vụ chưa hoàn thành hôm nay sẽ mất giờ và vẫn ở lại hôm nay."
+            "value": "Các công việc bạn chưa xong vẫn ở Hôm nay nhưng không có giờ. Các việc đang giao cho trợ lý vẫn giữ giờ cũ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天未完成的任务会移除时间，但仍留在今天。"
+            "value": "只清除你尚未完成的任务的时段，任务仍留在「今天」。助手正在处理的任务保留原时段。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天尚未完成的任務會清除時間，但仍留在今天。"
+            "value": "只清除你尚未完成的任務時段，任務仍留在「今天」。助理正在處理的任務保留原時段。"
           }
         }
       }
@@ -149280,187 +150026,374 @@
         }
       }
     },
-    "tasks.home.empty.message": {
+    "tasks.empty.example": {
+      "comment": "Editable task example. The parser must recognize tomorrow and a twenty-minute duration.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اضغط ＋ لإضافة مهمتك الأولى، أو اطلب من مساعدك إضافة بعضها."
+            "value": "قراءة غدًا 20 دقيقة"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "আপনার প্রথম টাস্ক যোগ করতে ＋ ট্যাপ করুন – অথবা আপনার অ্যাসিস্ট্যান্টকে কয়েকটি যোগ করতে বলুন।"
+            "value": "বই পড়া আগামীকাল 20 মিনিট"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tippe auf ＋, um deine erste Aufgabe zu erfassen – oder bitte deinen Assistenten, welche hinzuzufügen."
+            "value": "Morgen 20 Minuten lesen"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Πατήστε ＋ για να προσθέσετε την πρώτη σας εργασία ή ζητήστε από τον βοηθό σας να προσθέσει μερικές."
+            "value": "Διάβασμα αύριο 20 λεπτά"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap ＋ to capture your first task — or ask your assistant to add some."
+            "value": "Read tomorrow 20 min"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca ＋ para añadir tu primera tarea o pide a tu asistente que añada algunas."
+            "value": "Leer mañana 20 minutos"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای افزودن اولین کار، روی ＋ ضربه بزنید — یا از دستیارتان بخواهید چند کار اضافه کند."
+            "value": "مطالعه فردا 20 دقیقه"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez ＋ pour ajouter votre première tâche, ou demandez à votre assistant d’en ajouter."
+            "value": "Lire demain 20 minutes"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להקיש על ＋ כדי להוסיף את המשימה הראשונה — או לבקש מהעוזר שלך להוסיף כמה."
+            "value": "לקרוא מחר 20 דקות"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अपना पहला कार्य जोड़ने के लिए ＋ पर टैप करें, या अपने असिस्टेंट से कुछ जोड़ने को कहें।"
+            "value": "किताब पढ़ना कल 20 मिनट"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketuk ＋ untuk mencatat tugas pertama – atau minta asisten menambahkan beberapa."
+            "value": "Membaca besok 20 menit"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocca ＋ per aggiungere la tua prima attività oppure chiedi al tuo assistente di aggiungerne."
+            "value": "Leggere domani 20 minuti"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋をタップして最初のタスクを追加しましょう。アシスタントに頼んで追加してもらうこともできます。"
+            "value": "明日 20分 読書"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 버튼을 탭하여 첫 할 일을 추가해 보세요. 어시스턴트에게 대신 추가해 달라고 할 수도 있습니다."
+            "value": "내일 20분 독서"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "तुमचे पहिले कार्य जोडण्यासाठी ＋ टॅप करा – किंवा तुमच्या सहाय्यकाला काही कार्ये जोडायला सांगा."
+            "value": "उद्या 20 मिनिटे वाचन"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ketik ＋ untuk mencatat tugas pertama – atau minta pembantu AI menambah beberapa tugas."
+            "value": "Membaca esok 20 minit"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tik op ＋ om je eerste taak vast te leggen – of vraag je assistent er een paar toe te voegen."
+            "value": "Morgen 20 minuten lezen"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij ＋, aby dodać pierwsze zadanie — albo poproś asystenta o dodanie kilku."
+            "value": "Czytanie jutro 20 minut"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em ＋ para adicionar sua primeira tarefa ou peça ao seu assistente para adicionar algumas."
+            "value": "Ler amanhã 20 minutos"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atingeți ＋ pentru a adăuga prima sarcină – sau rugați asistentul să adauge câteva."
+            "value": "Citit mâine 20 de minute"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коснитесь ＋, чтобы добавить первую задачу. Или попросите ассистента добавить несколько."
+            "value": "Читать завтра 20 минут"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "உங்கள் முதல் பணியைச் சேர்க்க ＋ தட்டவும் – அல்லது சிலவற்றைச் சேர்க்குமாறு உங்கள் அசிஸ்டென்ட்டிடம் கேட்கவும்."
+            "value": "நாளை 20 நிமிடங்கள் படிக்க"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "మీ మొదటి టాస్క్‌ను జోడించడానికి ＋ ట్యాప్ చేయండి – లేదా కొన్ని జోడించమని మీ అసిస్టెంట్‌ను అడగండి."
+            "value": "రేపు 20 నిమిషాలు చదవడం"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แตะ ＋ เพื่อจดงานแรกของคุณ หรือขอให้ผู้ช่วยเพิ่มให้"
+            "value": "อ่านหนังสือ พรุ่งนี้ 20 นาที"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İlk görevinizi eklemek için ＋ simgesine dokunun ya da asistanınızdan birkaç görev eklemesini isteyin."
+            "value": "Yarın 20 dakika kitap oku"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Торкніть ＋, щоб додати перше завдання. Або попросіть асистента додати кілька."
+            "value": "Читати завтра 20 хвилин"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "اپنا پہلا کام شامل کرنے کے لیے ＋ پر ٹیپ کریں — یا اپنے اسسٹنٹ سے کچھ شامل کرنے کو کہیں۔"
+            "value": "مطالعہ کل 20 منٹ"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chạm ＋ để ghi nhanh nhiệm vụ đầu tiên – hoặc nhờ trợ lý thêm vài nhiệm vụ."
+            "value": "Đọc sách ngày mai 20 phút"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按 ＋ 添加第一个任务，或让助手帮你添加。"
+            "value": "明天读书 20 分钟"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點一下 ＋ 新增你的第一個任務，也可以請助理幫你新增。"
+            "value": "明天讀書 20 分鐘"
+          }
+        }
+      }
+    },
+    "tasks.empty.try_example": {
+      "comment": "Copies the displayed example into Quick Add without saving it.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرّب هذا المثال"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "উদাহরণটি চেষ্টা করুন"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beispiel ausprobieren"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Δοκιμή παραδείγματος"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try This Example"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar este ejemplo"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امتحان این نمونه"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essayer cet exemple"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ניסיון עם הדוגמה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह उदाहरण आज़माएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coba contoh ini"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova questo esempio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この例を試す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 예시 사용해 보기"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हे उदाहरण वापरून पहा"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuba contoh ini"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer dit voorbeeld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypróbuj ten przykład"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testar este exemplo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Încearcă exemplul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробовать пример"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "இந்த உதாரணத்தை முயலவும்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ఈ ఉదాహరణను ప్రయత్నించండి"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลองใช้ตัวอย่างนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu örneği dene"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати приклад"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یہ مثال آزمائیں"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thử ví dụ này"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试填这个例子"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試填這個範例"
           }
         }
       }
@@ -157024,558 +157957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "避開行事曆上的事件，把今天的任務安排進你的空閒時間（%@）。"
-          }
-        }
-      }
-    },
-    "today.suggestion.move_unscheduled.help": {
-      "comment": "Tooltip of Move to Tomorrow in Today's suggested times. Argument: how many tasks don't fit today.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل %lld مهام لا يتسع لها اليوم إلى الغد"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل %lld مهمة لا يتسع لها اليوم إلى الغد"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل المهمة التي لا يتسع لها اليوم إلى الغد"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل %lld مهمة لا يتسع لها اليوم إلى الغد"
-                }
-              },
-              "two": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل المهمتين اللتين لا يتسع لهما اليوم إلى الغد"
-                }
-              },
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "نقل %lld مهمة لا يتسع لها اليوم إلى الغد"
-                }
-              }
-            }
-          }
-        },
-        "bn": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "আজ জায়গা হচ্ছে না এমন টাস্কটি আগামীকালের জন্য সরান"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "আজ জায়গা হচ্ছে না এমন %lldটি টাস্ক আগামীকালের জন্য সরান"
-                }
-              },
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "আজ জায়গা হচ্ছে না এমন %lldটি টাস্ক আগামীকালের জন্য সরান"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Die Aufgabe, für die heute kein Platz ist, auf morgen verschieben"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Die %lld Aufgaben, für die heute kein Platz ist, auf morgen verschieben"
-                }
-              }
-            }
-          }
-        },
-        "el": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Μετακίνηση της εργασίας που δεν χωράει σήμερα για αύριο"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Μετακίνηση των %lld εργασιών που δεν χωράνε σήμερα για αύριο"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Move the task that doesn’t fit today to tomorrow"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Move the %lld tasks that don’t fit today to tomorrow"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mover a mañana la tarea que no cabe hoy"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mover a mañana las %lld tareas que no caben hoy"
-                }
-              }
-            }
-          }
-        },
-        "fa": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "کاری را که امروز جا نمی‌شود به فردا منتقل کنید"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld کار را که امروز جا نمی‌شوند به فردا منتقل کنید"
-                }
-              },
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld کار را که امروز جا نمی‌شوند به فردا منتقل کنید"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Déplacer à demain la tâche qui ne tient pas aujourd’hui"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Déplacer à demain les %lld tâches qui ne tiennent pas aujourd’hui"
-                }
-              },
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Déplacer à demain les %lld tâches qui ne tiennent pas aujourd’hui"
-                }
-              }
-            }
-          }
-        },
-        "he": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "העברת המשימה שלא נכנסת להיום למחר"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "העברת %lld המשימות שלא נכנסות להיום למחר"
-                }
-              },
-              "two": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "העברת שתי המשימות שלא נכנסות להיום למחר"
-                }
-              }
-            }
-          }
-        },
-        "hi": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "आज में न समा सकने वाले %lld कार्य कल पर ले जाएँ"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "आज में न समा सकने वाला कार्य कल पर ले जाएँ"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "आज में न समा सकने वाले %lld कार्य कल पर ले जाएँ"
-                }
-              }
-            }
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pindahkan %lld tugas yang tidak muat hari ini ke besok"
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Sposta a domani l’attività che non entra oggi"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Sposta a domani le %lld attività che non entrano oggi"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今日に収まらない%lld件のタスクを明日に移動します"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오늘 안에 끝낼 수 없는 할 일 %lld개를 내일로 옮깁니다"
-          }
-        },
-        "mr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "आज बसत नसलेले कार्य उद्यासाठी मूव्ह करा"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "आज बसत नसलेली %lld कार्ये उद्यासाठी मूव्ह करा"
-                }
-              }
-            }
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alihkan %lld tugas yang tidak muat hari ini ke esok"
-          }
-        },
-        "nl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Verplaats de taak die vandaag niet past naar morgen"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Verplaats de %lld taken die vandaag niet passen naar morgen"
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Przenieś na jutro %lld zadania, które nie mieszczą się dzisiaj"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Przenieś na jutro %lld zadań, które nie mieszczą się dzisiaj"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Przenieś na jutro zadanie, które nie mieści się dzisiaj"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Przenieś na jutro %lld zadania, które nie mieszczą się dzisiaj"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mover para amanhã a tarefa que não cabe hoje"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mover para amanhã as %lld tarefas que não cabem hoje"
-                }
-              },
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mover para amanhã as %lld tarefas que não cabem hoje"
-                }
-              }
-            }
-          }
-        },
-        "ro": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mutați pe mâine cele %lld sarcini care nu încap astăzi"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mutați pe mâine sarcina care nu încape astăzi"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Mutați pe mâine cele %lld de sarcini care nu încap astăzi"
-                }
-              }
-            }
-          }
-        },
-        "ru": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld задачи, которые не умещаются в сегодняшний день"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld задач, которые не умещаются в сегодняшний день"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld задачу, которая не умещается в сегодняшний день"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld задачи, которые не умещаются в сегодняшний день"
-                }
-              }
-            }
-          }
-        },
-        "ta": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "இன்றைக்குப் பொருந்தாத பணியை நாளைக்கு நகர்த்து"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "இன்றைக்குப் பொருந்தாத %lld பணிகளை நாளைக்கு நகர்த்து"
-                }
-              }
-            }
-          }
-        },
-        "te": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "ఈరోజుకు సరిపడని టాస్క్‌ను రేపటికి తరలించండి"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "ఈరోజుకు సరిపడని %lld టాస్క్‌లను రేపటికి తరలించండి"
-                }
-              }
-            }
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ย้าย %lld งานที่ไม่พอดีกับวันนี้ไปพรุ่งนี้"
-          }
-        },
-        "tr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Bugüne sığmayan görevi yarına taşı"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Bugüne sığmayan %lld görevi yarına taşı"
-                }
-              }
-            }
-          }
-        },
-        "uk": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld завдання, які не вміщуються на сьогодні"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld завдань, які не вміщуються на сьогодні"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld завдання, яке не вміщується на сьогодні"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Перенести на завтра %lld завдання, які не вміщуються на сьогодні"
-                }
-              }
-            }
-          }
-        },
-        "ur": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "جو کام آج میں سما نہیں سکتا اسے کل پر منتقل کریں"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "وہ %lld کام جو آج میں نہیں سما سکتے کل پر منتقل کریں"
-                }
-              }
-            }
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Di chuyển %lld nhiệm vụ không vừa trong hôm nay sang ngày mai"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把今天排不下的 %lld 项任务移到明天"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將今天排不下的 %lld 個任務移到明天"
           }
         }
       }

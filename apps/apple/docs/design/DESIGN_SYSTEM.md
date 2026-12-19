@@ -21,6 +21,18 @@ and [Color](https://developer.apple.com/design/human-interface-guidelines/color.
 Prefer semantic colors over copied RGB values. Verify the actual interaction
 and compare rendered extremes such as longer translations and large text.
 
+### Adjusting a suggestion before accepting
+
+Show the proposed day and clock range together. Keep the deadline, the first
+occurrence of a series and any absolute reminders independent. On Mac the two
+clock fields fit on one line. On a phone or tablet show the range first, then
+expand it in place for Start and End. Adding a time opens those fields directly.
+Moving Start keeps the duration. Clearing the day also clears the clock range
+and leaves the day picker available. Only accepting creates a task.
+
+Checked December 15, 2026 against Apple's [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers.md)
+and [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls.md).
+
 ### Reviewing suggestions on iPhone and iPad
 
 - Keep the proposed title and the assistant's reason together. Let the
@@ -245,6 +257,17 @@ Rules that follow from the table:
   continuous arc, and so is a ring that stands for a week or a month, which
   counts days.
 
+- The Habits board distinguishes checking in today from meeting a weekly
+  goal. A partial ring with a check means today is already recorded. Clicking
+  it undoes today. The same arc without a check offers a check-in. A full
+  ring with no action is a status on Mac. Show today's check-in alongside
+  the period count so the two readings survive a custom color or VoiceOver.
+  Keep the Mac history strips aligned at the foot of the cards.
+  Checked December 16, 2026 with two sample habits at one of three days,
+  one logged today and the other yesterday. Mac card previews in light and
+  dark, a compact inspector and the iPhone simulator showed both states.
+  Local captures are under `.build/ux241/` (before, ink, compact and ink-phone).
+
 - On the Mac habit board, the ring shows the current goal. The history
   strip keeps the habit's identity color when the ring turns green. A bar
   marks a met period, a dashed edge marks a skipped day, and the weekday
@@ -430,7 +453,33 @@ Tokens live in `LorvexDesign.Typography` and are built on Dynamic Type styles.
 | `secondaryText` | `.callout` | `.subheadline` |
 | `tertiaryText` | `.subheadline` | `.footnote` |
 
-Row titles use `primaryText`, metadata uses `secondaryText` or `tertiaryText`,
+Mac task rows have two reading paths. The completion mark and
+`primaryEmphasis` title lead. Keep when, deadlines and assistant handoffs
+below that title in `secondaryText`. Wrap those facts before hiding one.
+Estimates and tags use remaining space and drop from the end as whole labels.
+Align list identity in a quiet trailing column. Stack it under the title
+when the reading column would shrink below 320 points. Reserve space for
+actions even at rest so hover and keyboard focus never change the measure.
+Keep focus color for the active editor. A resting writing surface uses an
+inset fill with an explicit edge on hover or with increased contrast.
+
+**Timed tasks · December 15, 2026.** On Mac, iPhone and iPad, read a
+work day and its clock range as a unit before any separate deadline.
+“Today · 9:00–10:00 AM” followed by “Due tomorrow” keeps the range
+attached to the right day. Keep explicit wording for a day without a
+time and for a shared plan and deadline. Omit an estimate that matches
+the scheduled length in lists. Retain a different estimate when space
+allows. VoiceOver names the plan, range and estimate in full. Today
+can replace the range with a live countdown under its day heading.
+
+A search result should explain why it matched. A tag in optional metadata
+can disappear as soon as an inspector opens. When the match depends on
+that tag, show it once beneath the title with a tag symbol, keeping its
+siblings in the usual metadata. If a second term needs a note or assistant
+excerpt, give that excerpt the line. Trim context before cutting into the
+matched word. VoiceOver reads the full excerpt and each task tag once.
+
+Other row titles use `primaryText`, metadata uses `secondaryText` or `tertiaryText`,
 and card or section titles use `sectionHeader`. Fixed point sizes
 (`.system(size:)`) are reserved for glyphs that scale with a container (an icon
 tile's symbol, a progress ring's numeral) and for the DEBUG snapshot renderers.
@@ -439,14 +488,16 @@ Words stay whole at every text size. A column sized for text grows with it
 through `@ScaledMetric`, relative to the style the column holds: the time
 column of a timeline row and of an assistant change, the week review's day
 column, the calendar's hour gutter, the rating dots, and a task row's circle,
-which grows with its title3 glyph. An icon tile (`MobileIconTile`) grows with
+which grows with its title3 glyph through XXXL. Keep the circle column
+between 26 and 36 pt and center its glyph on the first line. An icon tile (`MobileIconTile`) grows with
 the body text from its design size up to 48pt, so a row's leading tile keeps
 in proportion with the row's text; a tile designed at 48pt or larger keeps its
-size. A task title, and an agenda row's title and facts, take up to two lines,
-and as many as they need at accessibility sizes
-(`lineLimitUnlessAccessibilitySize`). A task row's metadata line keeps to one
-line, its estimate and tags dropping whole from the end, until the
-accessibility sizes, where it wraps between its items instead. A label, a
+size. Task titles take two lines, or three at XXL and XXXL. Agenda titles
+and facts take two lines. At accessibility sizes let both kinds of rows
+show the entire text. In a mobile task row, time, deadline and
+assistant status wrap as units even below accessibility sizes. Let estimates
+and tags drop whole from the end. At accessibility sizes, wrap those too
+and allow phrases to break at their normal word boundaries. Elsewhere a label, a
 duration, or a date range keeps its words together where the text around it
 wraps (`lorvexUnbreakable`), a range breaks only after its dash, and a dot
 stays with the fact before it (`lorvexDotJoined`), so no line starts with one.
@@ -1111,6 +1162,487 @@ and destructive tints. Give both at least 44 points of tappable height and
 stack them when their labels need the width. Check the bottom of the page
 with the `habit-detail-end` accessibility audit and the reminder editor test.
 
+### 2026-12-14 · Checking a capture before saving
+
+Keep the sentence at the same starting point as it gains a date or a list.
+Show recognized details below it with a symbol and a label. Keep the saved
+title behind a disclosure so a long sentence appears only once while typing.
+Use the same disclosure for a paste, with one numbered result per task.
+Include inherited days and lists so someone can check where each line will
+land. Keeping the original wording must leave the insertion field intact.
+
+The first keyboard pass exposed a missing destination on plain pasted
+lines. The second grouped the preview and the literal title option and
+checked the defaults against the tasks written by Capture. Repeat with
+the keyboard up, a recurrence, and a long translated label. See Apple's
+[Entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data.md)
+and [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls.md).
+
+### 2026-12-15 · Today and assistant handoffs
+
+The clock describes the schedule. The prominent action belongs to the
+person. Keep the original time block in the agenda when the assistant
+holds it, and choose the current personal action from the remaining work.
+Check the featured task by ID so it cannot appear twice or displace the
+wrong row. After a return, opening details preserves the task's status.
+
+On mobile, put the assistant's context before the property list on a
+returned task. The first pass stacked two handoff rows above the other
+actions. Keep the choices beside each other when they fit and let each
+wrap at larger sizes. On Mac the second action is Take Back during the
+handoff and Mark as Read once the assistant replies.
+Start remains an explicit option in detail with secondary emphasis.
+
+Check the seeded phone at 10:00 and 11:20, then open the returned task.
+See Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons.md)
+and [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables.md).
+
+### 2026-12-15 · Giving an assistant a specific task
+
+A task title names the goal. Instructions can limit the work. Someone
+handing over "Book a table" may only want a shortlist, with no booking.
+The stores previously supplied an empty request even when the person
+needed to say this. Leave the row menu quick. In details, show the
+task and one optional multiline field. Make it clear that the assistant
+must check Lorvex before it sees the handoff.
+
+Keep the request separate from personal notes and the last reply.
+Start a follow-up with an empty field to avoid repeating the last order.
+Closing the editor without confirming writes nothing. If another device
+has already changed the handoff, keep the draft available to copy.
+The simulator's keyboard raised a two-height sheet to full screen,
+leaving most of the editor blank. Give the keyboard a single compact
+height. At accessibility sizes the editor scrolls at full height with
+both choices pinned below. See the Handoff instructions and Large
+handoff attachments in TodayScheduleButtonTests. The Mac sheet was
+rendered offscreen in both appearances. Keep the row shortcut unless
+a mistaken or underspecified handoff shows the need for another step.
+
+### 2026-12-15 · Following a suggestion into a saved task on Mac
+
+1. The review of two studio suggestions took 520 pt, even though the
+   decisions occupied only the top part of the sheet. A recurring offer
+   hid the work in its checklist until the editor opened. Fit the sheet to
+   its contents up to 520 pt, show a short checklist preview, and keep
+   editing and comparison in the scrollable area.
+2. Accepting next week's task left nothing in Today to open. Keep the
+   latest accepted task and its destination together, with the other
+   tasks added in this review in a menu. The first compact design dimmed
+   the destination twice and squeezed the title beside Open Task. Give
+   the title more room with a chevron in the workspace. Keep the explicit
+   verb in the sheet. Open the inspector only on request and read the task
+   again by ID. A decline or deadline update creates no new link.
+
+The review belongs to the window that opened it. It keeps the same rows
+while the store refreshes after a decision. Reuse the discard alert for
+opening a task with unfinished edits. After the last decision, return to
+the workspace automatically. Closing the confirmation, leaving the
+workspace or starting a new review clears these links.
+
+Run `MacSuggestionJourneyTests` with `LORVEX_REVIEW_CAPTURES` set to an
+empty directory to inspect the offers, editor, acceptance and compact
+confirmation in light and dark appearances. These runs use offscreen
+panels and in-memory data. See Apple's [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback.md)
+and [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets.md).
+
+### 2026-12-15 · Following a suggestion into a saved task on iPhone and iPad
+
+The first weekly task could disappear from view as soon as the next
+suggestion opened. Show what was saved above the next offer. One tap
+opens that task, or the list of tasks added together. Ask before dropping
+unfinished edits and offer an explicit Cancel. When the sheet closes
+normally, start the existing save confirmation in the originating tab.
+Only a committed creation with a local task ID belongs in this list.
+Changing a deadline, declining or waiting on another device adds nothing.
+
+Moving between short and detailed offers used to move the decision under
+the person's finger. Keep actions at the bottom when they fit. For a
+comparison, a short viewport or accessibility text sizes, follow the
+content with the actions so the person can read the details first.
+
+In `SuggestionReviewTests`, accept a weekly task, edit the next offer and
+cancel opening the saved one. Check the draft, then discard and verify the
+task that opens. At the largest text size, add two tasks, close the sheet
+and open both from the confirmation. Exercise the offline retry separately
+with the simulated shared queue.
+
+### 2026-12-15 · Opening Calendar and Review on Mac
+
+A person moving the pointer toward Week should find it in the same place
+from the first frame. The search field and period navigation share the
+space on either side. Measure the localized mode control once per window,
+reserve its click area on both sides, and fit both neighbours to the
+current split before the toolbar appears. The principal item positions the
+control inside that area before drawing. Its position can follow an actual
+window resize without sending a second offset through SwiftUI.
+
+In an isolated window, Calendar initially moved 6 pt between samples and
+Review moved 2.5 pt. After narrowing the window in Tasks, Calendar first
+appeared 66 pt from its final position. Pre-sizing the neighbours alone
+removed the large jump but left a small correction visible. Check both
+the first visit and a return with the inspector previously open. Compare
+the navigation, mode and search frames against their settled positions
+with `LORVEX_TEST_WORKSPACE_TOOLBAR=1` and the
+`WorkspaceToolbarGeometryTests` filter. Inspect a burst of real window
+captures with the `enter-calendar` and `enter-reviews` scenarios too.
+
+### 2026-12-15 · Opening details in a tiled Mac window
+
+Keep the frame the person chose. Below 1320 points, let a detail panel
+take the sidebar’s place. Restore the sidebar when the panel closes or
+the window becomes wide enough, unless the person hid it themselves.
+In Calendar, move the four date controls beside the heading when their
+128-point group would fall into toolbar overflow. Keep them together
+as the date changes, including across New Year.
+
+Run the Calendar tour at 1000×600 on a wide display. Compare the window
+frames before, during and after inspecting a meeting. Verify the same
+width at every stop, the sidebar’s return, and visible date controls
+alongside the mode picker and search. Repeat at 1440 with both columns.
+
+### 2026-12-15 · Leaving an inspector on Mac
+
+When someone changes workspaces or lists, the next page should arrive
+at the width they will use. A panel with nothing left to show should
+disappear in the same change as its subject. Never keep a deleted entry
+open for the sake of a transition.
+
+When someone closes the detail itself, keep its content visible but
+inactive until the column slides away. Apply the same rule when the
+sidebar takes its place on a narrow display. Let Reduce Motion govern
+these transitions.
+
+A sidebar pick during an inspector transition highlights immediately.
+Keep the old workspace mounted until AppKit has released the split
+constraints, then open only the last destination picked.
+
+Run the `workspace`, `workspace-rapid`, `close`, `close-habit` and `sidebar` scenarios of
+`script/ui_slide_capture_macos.sh` with seeded data. In each burst,
+look for the destination toolbar at the right edge on arrival and
+for visible detail during an explicit close. Compare the native column
+widths in `navigationRemovesTheInspectorInOneStep` with
+`LORVEX_TEST_WORKSPACE_TOOLBAR=1`.
+
+### 2026-12-15 · Editing without disturbing the page on Mac
+
+A keystroke should reach the field and its save timer without rebuilding
+the inspector or the journal’s date controls. Keep the timer in its own
+view modifier. Read only the relevant fields of the draft and publish
+changes to search results independently of the Memory composer.
+
+In task detail, leaving a note saves it. A new checklist step has a
+separate confirmation action. Keep unsubmitted text with its task in
+this window until the person adds or erases it, including on a return
+after closing the inspector. Never add it to another task. Discard this
+temporary text when the workspace database is replaced. Picker dates
+remembered while a field is off also belong to just that task.
+
+From `apps/apple`, run
+`LORVEX_EDITOR_BENCH=1 script/verify_swift.sh --no-parallel --filter mountedEditorAutosave`.
+The check mounts each editor in a separate offscreen window and changes
+its draft 32 times. Verify the original content during the burst and the
+complete text in the database after the pause. Count evaluations of
+`TaskDetailView.body` and `ReviewsWorkspaceView.body` between the start
+and end markers with SwiftUI Instruments or a temporary trace. This
+measures page invalidation during input. The editor itself still updates
+and the save can update the page once typing stops.
+
+### 2026-12-15 · Seeing a busy day in Mac Calendar
+
+Day and Week show a small grip only when dragging can change the number
+of rows. Leave the whole divider available to the pointer. The grip uses
+the space already reserved at the edge so the first hour stays in place.
+Double-clicking restores three rows. The slider remains the VoiceOver
+alternative.
+
+The +N button is for reading what didn't fit. Keep its date above the
+list, distinguish events from tasks by shape, and let the names wrap.
+Short lists should end after the last item. On a busy day scroll just
+the entries, keeping the day in view.
+
+From `apps/apple`, run `LORVEX_TEST_CALENDAR_STRIP=1 script/verify_swift.sh --filter 'Calendar(AllDay|WeekGridGutter)'`.
+The pointer check sends events to an isolated Mac window. Compare both
+the stored setting and the top of the time grid. A binding that records
+a change without redrawing the grid would otherwise pass.
+
+### 2026-12-15 · A tall Mac window
+
+- A 900 pt display simulation opened at 1000 pt. The outer scene repeated
+  the two-column width even when the split had already lowered its floor.
+  Let the split own the width once the display is known. Fit an oversized
+  window when moving to a narrower display. Keep the height and the existing
+  policy for replacing the sidebar with an inspector.
+- With the window at 900 pt, two side panels left only about 42 pt per day
+  in Week. Put Unplanned Tasks below the grid when space is tight, leaving
+  about 88 pt per day. Keep its count by its title, put search on the same
+  line, and point the toolbar symbol to the actual edge. Leave at least
+  400 pt for Calendar. In a wider workspace or a short detached window the
+  list stays on the side. Day can use the side sooner than Week or Month.
+- At 840 pt the Chinese week label lost its middle. Move the complete
+  period below the title earlier, at a fixed threshold for the controls.
+  Stepping between weeks must never change which layout is used.
+
+From `apps/apple`, run `script/ui_tour_macos.sh light .build/portrait` with
+`LORVEX_TOUR_EXTRA_ARGS="-uiPreviewBehindDesktop -uiPreviewCalendarOnly -uiPreviewWindowSize 900x1100 -uiPreviewScreenWidth 900"`.
+Compare `calendar-rail`, `calendar-rail-event` and `calendar-rail-restored`.
+Repeat in dark appearance at 840 pt with `-lorvexSeedStressData -AppleLanguages (zh-Hans)`.
+Use 1180 × 720 without a screen override for the side placement. Check the
+logged frame separately from the layout rect. On the development Mac the
+600 pt content floor included another 52 pt of toolbar in the window frame.
+
+### 2026-12-15 · Scrolling past the pointer on Mac
+
+In All Tasks, a stationary pointer can cross many rows while the list
+scrolls. Keep the highlight when fingers rest on the trackpad. Once
+the list moves, hide the pointer highlight and hover-only actions until
+motion ends, including momentum and animated jumps. Highlight only the
+row the pointer lands on. Leaving the list clears that target. Selection,
+keyboard focus and the space reserved for actions stay in place.
+
+Profile a long list in SwiftUI Instruments. Move the pointer repeatedly
+across the same six rows without scrolling. Hover alone should cause no
+`LorvexTaskRow.body` updates. Then scroll down and back with the pointer
+over the list and again outside it. With multiple tasks selected, check
+that the batch controls stay quiet during motion and respond on landing.
+Try a reversal before momentum ends and switch workspaces mid-scroll.
+Check the separate Start and Defer buttons on Today. `TaskListHoverTests`
+exercises the event sequence. The offscreen `LORVEX_SCROLL_BENCH=1` run
+of `TaskScrollBenchmarks` exercises scrolling without a pointer. Use it
+as a separate baseline.
+
+### 2026-12-15 · Keep the reader’s place during refresh
+
+While scrolling All Tasks, a change to the Today briefing should leave task
+rows alone. Update the time label when a task moves and its blocked state
+when a dependency changes. The same offscreen benchmark also publishes a
+new briefing every fourth scroll step. Compare the work on those steps
+separately from ordinary scrolling. These timings measure synchronous work
+in the test window and do not measure display frame rate.
+
+In a list with more than 500 tasks, load the next page and select its last
+row. Refresh without changing the filter. Keep the expanded pages and the
+selection if the task still matches. Repeat with a new item inserted above
+the page boundary while loading more. Each task should appear once in
+its section. A different list, search, sort or priority starts at page one.
+
+### 2026-12-15 · The first scroll in All Tasks on Mac
+
+The unfiltered overview shows up to ten open tasks followed by the
+Backlog, Later and History controls. Measure this short page when it
+opens so the scroll thumb keeps its size as the last rows come into view.
+Keep the same container when a section opens. Create its rows on demand.
+Single lists, filters and searches can start with hundreds of open tasks
+and still need on-demand layout from the first row.
+
+Use a short window and a mix of one- and two-line titles. Scroll to History
+and back, then expand Backlog and use End, Up, Home and Return. The task
+that opens should match the focused row even across the section boundary.
+Compare the preview and expanded runs of `TaskScrollBenchmarks` and check
+initial layout cost alongside scroll times. Only the collapsed preview
+has a known height throughout the first pass.
+
+### 2026-12-15 · Keep the same task in view on refresh
+
+After scrolling partway into All Tasks, a new task above the visible ones
+moved the text by a full row. In a 700 × 390 pt offscreen Mac window a
+65 pt insertion moved the reading area down 65 pt in the folded preview.
+Within a long section, let the lazy stack keep the text still as SwiftUI
+refines its height estimate.
+
+In the preview, track the first visible task that survives the update
+and measure how far it moved. A scroll position bound to an ID alone
+did not hold the measured stack still. Correcting the offset alone worked on
+instant updates but missed animated ones. Apply a change to the leading
+rows in one step so their movement and the offset correction coincide.
+An update further down the list can still animate. At the top show the
+new task. A reorder or width change should not pull the list to a new row.
+
+Run `TaskScrollBenchmarks.readingPosition` with `LORVEX_SCROLL_BENCH=1`.
+It changes the in-memory task array using the workspace row animation and
+also checks the instant update. The visible title band matched the original
+after insertion and removal in both previews, the expanded queue and a
+single list. Save the windows with `LORVEX_TEST_TASK_ROW_CAPTURES` for
+inspection. This checks settled positions, not live sync or frame pacing.
+
+### 2026-12-15 · Scrolling and keyboard focus on Mac
+
+When a trackpad scrolls past a task, keep the keyboard focus where the
+person left it. Only a keyboard jump needs to track its destination as
+the row enters the viewport. In the folded preview, remember which tasks
+precede and include the first visible row for the next change to the task
+order. Crossing a row boundary alone should leave the stack untouched.
+
+Run the offscreen scroll and keyboard checks serially with
+`LORVEX_TEST_TASK_NAVIGATION_FOCUS=1 LORVEX_SCROLL_BENCH=1 bash script/verify_swift.sh --no-parallel --filter 'macTaskNavigationFocusFollowsSelection|TaskScrollBenchmarks'`.
+Scroll back and forth before inserting a task. Check reading position
+after both insertion and removal. Compare the folded preview and expanded
+Backlog separately. On a Mac, also scroll under the pointer with a trackpad,
+then use End, Up, Home and Return to open the focused task.
+
+### 2026-12-15 · Scrolling past the tenth task on Mac
+
+The first ten tasks and the rows under Backlog are one queue. A task
+planned for today keeps its clock range on either side of the fold.
+Read the time when the row is built. When the day advances the row
+can show its duration again.
+
+On a fast scroll each new row used to build an invisible batch button.
+Reserve the space so entering a batch leaves the text in place. Build
+the controls when there is a batch, when Today has actions or when a
+keyboard or assistive technology needs them. Keep that decision in the
+overlay. See Apple’s [keyboard navigation setting](https://developer.apple.com/documentation/appkit/nsapplication/isfullkeyboardaccessenabled)
+and [assistive technology environment](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityenabled).
+
+Run the scroll and focus checks above. In the expanded queue, compare
+the cost of a 108 pt step with 120 mixed-length tasks. Select two tasks,
+click a trailing check and verify the inspector stays closed. Check
+the time and estimate in both places with `MacTaskRowSurfaceTests`.
+When testing with Keyboard navigation enabled, Tab to the trailing
+button and press Space. Repeat after leaving a batch.
+
+### 2026-12-15 · Finding and editing a memory
+
+The original Mac list ran across the window. Each date took a line of its
+own and looked like part of the note. Give the title, note and editor a
+common reading width. Reserve the date’s place for Edit and Delete on
+hover. Keep the title, excerpt and row height still under the pointer.
+
+In the first 1320 × 780 capture the subtitle’s unconstrained height pushed
+the header and part of the sidebar behind the toolbar. Bound the subtitle
+to three lines. At 1000 × 680 the orange editing strip read as a warning
+and put Cancel far from Update. Keep the original name above the fields,
+mark its row and put both controls under the text. Update becomes available
+when the name or content changes.
+
+Run the Mac tour with `-uiPreviewBehindDesktop -uiPreviewMemoryOnly`.
+Inspect the list, a search that matches beyond 4096 characters and the
+editor. Repeat in dark appearance and Simplified Chinese. The excerpt and
+VoiceOver label should explain the match in its original spelling. On
+iPhone and iPad, check the same query in the Memory catalog. Clear the
+search and verify that the start of the note returns.
+
+### 2026-12-15 · Finding a task just added on Mac
+
+1. A task for tomorrow disappears from Today as soon as Return clears
+   the field. Filters, folded sections and an explicit list can hide a
+   successful save too. Use the shortcut’s space for a checkmark and
+   the actual destination. Keep focus and scroll position. The next
+   keystroke retires the confirmation. Local comparison images are under
+   `.build/form/quick-receipt/trial` at 304 and 610 pt.
+2. The list alone looked like a destination picker. Show the saved title
+   beside the list when both fit. Retain the full details in the help
+   text and speak the save confirmation. In dark appearance the extra
+   secondary tint made the list name hard to read. Use weight to separate
+   the title and destination at the same contrast. Compare `round2` and
+   `key` in the same folder. Set `LORVEX_RECEIPT_CAPTURES` to an output
+   directory when running `MacCaptureReceiptTests` to repeat the captures.
+
+Open the confirmation to inspect the task without clearing a filter or
+changing the active day. A separate list window has no inspector, so a row
+or a confirmation opens an editor sheet owned by that window. Close it
+and check both the changed row and the draft left in the main window.
+
+### 2026-12-15 · Returning to a list after saving on iPhone
+
+The save confirmation covered a list row for eight seconds, even after
+following the list into its tasks. Let a tap on the trailing close control
+or a deliberate swipe down clear just the confirmation. Keep the task,
+the current scroll position and any separate Undo. Open still leads to
+the saved task or batch. VoiceOver reads the destination before Open and
+keeps the confirmation available until the user acts.
+
+The first capture left a wide gap above the tab bar. At the largest text
+size the close symbol grew almost as tall as its touch target. Place the
+card nearer the bar, keep both targets at least 44 pt across and let the
+text grow independently of the symbol. Check the standard and largest
+text sizes with `TaskPlanningTests` on an iPhone. Swipe from Open and
+verify the same row stays in place. Check the spoken order and timeout
+with `CaptureVoiceOverTests`.
+
+### 2026-12-15 · Reading and selecting tasks on a narrow iPhone
+
+1. On the 390 pt iPhone 17e at the largest accessibility size the first
+   stress task took ten lines and pushed its deadline below the tab bar.
+   Removing the trailing spacer and bounding the icon column took the title
+   down to seven lines. In the first pass the circle sat above the text
+   and the overdue label broke “ago” into two pieces. Center the control on
+   the first line and keep ordinary spaces in large text. Preserve the gap
+   between Complete and the task link. At XXXL the same title fits in
+   three lines. Use the same leading edge in selection mode.
+2. The first batch layout left too little reading room for the task. In
+   German the count was clipped and two rows of icons and labels took
+   nearly half the screen. Keep the count inline at accessibility sizes.
+   From XXL use two rows of text actions with independent heights. The
+   second pass needed more height below the divider for “Wieder öffnen”.
+   Tomorrow names the day the action actually uses. Check the four labels
+   in English, German and Simplified Chinese. Compare the local simulator
+   captures in `.build/form/mobile-rows` from `batch-before` to `last`.
+
+Open All Tasks with sample and stress data. The initial screen waits
+for results before showing an empty state. Replace loading placeholders
+in place so they don't fade over real tasks. Keep the exit animation
+when completing a task. Run `TaskPlanningTests` for the title width,
+hit areas, batch actions, opening a selected task after leaving batch
+mode and keeping the first row still while clearing a save confirmation.
+
+### 2026-12-15 · Searching within a collection on iPhone
+
+On a populated list, an unmatched term showed “No Open Tasks” and
+an invitation to create one. The large title touched the screen edge.
+It still counted a hidden selection, with Complete, Tomorrow and List
+available below it.
+
+Keep the search field at the top. Name the collection above the matches.
+Show the number of results there, or the selection count once a person
+selects a match. Quote a missed query in the same search row as the Tasks
+home. Reserve the collection's empty message for unfiltered browsing.
+Offer a retry when a read fails. On iPad the right pane keeps its width
+and only prompts for a task when a row can actually open details.
+
+A selection belongs to one search. Changing or clearing the term clears
+the selection immediately, even before the search runs. Trimming spaces,
+paging and refreshing the same query keep selections that still belong.
+See the iPhone simulator attachments in `TaskPlanningTests` for
+`testChangingSearchDoesNotLeaveHiddenTasksSelected` and
+`testAllTasksHasAVisibleSearchControl`.
+
+### 2026-12-15 · Selecting habits and memories on iPhone and iPad
+
+A person could check a habit, search for another, then reset or delete both
+while seeing only one. Memory deletion had the same risk. Keep the search
+entry visible and apply the Tasks rule above. A changed query releases the
+batch. An edit or sync can also remove a match, so resolve the count and
+every action against the current results. An open detail on iPad is
+independent of these checkmarks.
+
+In selection mode the leading circle selects the row. Show a kept habit
+with a small check at the trailing edge. The normal tap-to-log ring
+returns on Done. Bring in actions with the first checkmark and retire
+them with the last. Use the same symbol-over-label layout as Tasks so
+Complete fits on a phone. Name the item before deletion, or show the
+count and up to three titles for a group. Keep the confirmation anchored
+to Delete. Exercise both catalogs in `CatalogBatchSearchTests`.
+
+### 2026-12-15 · Opening Today on a phone
+
+At 10:00 a proposed deadline for a different day occupied a full card
+before the task already on the clock. At 15:40 the morning routine
+still came before every task. At 07:45 that same routine was useful.
+
+Put a count and a link to pending decisions beside the briefing, with
+the full preview on Tasks. Keep a current task, its next appointment
+and the remaining work together. A routine can lead when it has steps
+on the day, the clock is in its two-hour window and no task has the
+primary action. Keep other habits below work. Keep the task pane in
+landscape and the list at accessibility sizes work-first.
+
+With the same sample day on a 390 pt iPhone simulator, all three
+afternoon task titles fit above the tab bar. Morning and evening still
+open on their steps. The last check-in and its undo stay in place.
+See the local captures in `.build/day264/{before,after,zh}` and
+`TodayScheduleButtonTests`. Revisit the order if someone misses a
+pending decision or has to scroll past unrelated work during a routine.
+
 ## 8. The calm page grammar
 
 Today, and the pages built after it, compose from a small grammar instead of
@@ -1168,6 +1700,46 @@ an all-day strip on a day that has an all-day event; a window too narrow for
 a 480 pt column beside it, and Today in a window of its own, move the
 schedule into the column as rows above the tasks without a time
 (`TodayPageLayout`).
+
+On iPhone and iPad a free day with work elsewhere offers **New Task for
+Today**. It opens Capture with the planner day selected. The user can
+clear it, choose another day or type a date on an individual line. The
+global plus still captures an undated task by default. **Choose Existing
+Task** appears below the primary action only when there is eligible work.
+The two targets keep separate actions so a late picker result never
+moves the primary button. Keep the inline first task form in an empty
+workspace and leave a finished day quiet.
+
+Once a task occupies Today, the top bar keeps **Plan** beside Settings.
+Use it to add another dated task or bring in work from other lists.
+A finished day keeps the same menu without another prompt in the page.
+The global Capture action keeps its independent, undated draft.
+
+A tap on a candidate plans it immediately. **Select** switches to
+checkmarks for planning several together. Keep the task title primary
+and show its list, deadline and estimate below. Count the choices at the
+bottom and show a total only when every selected task has an estimate.
+Changing the search releases the selection. **Clear** removes the checks.
+Cancel leaves the plan unchanged. Save checks eligibility in one write.
+The Undo banner covers precisely the changes that committed and yields
+to later scheduling edits. Exercise the flow from first launch in
+`TodayTaskPickerTests.testKeepPlanningAfterTheFirstTaskAndUndoTogether`.
+
+On Mac, place **Unplanned Tasks** beside the Today entry field. Open the
+choices above it, keeping the schedule, the day and the original draft in
+place. A checkbox selects work without writing. Show the count and the
+known total before committing. Cancel discards the selection. Use the
+window's Undo and Redo for the group.
+
+On both platforms the picker only adds work that would join Today.
+A started task and a task due today or overdue are already on the day,
+even without a planned date. Leave those and tasks held by the assistant
+out of the choices. Check again at save, including the logical day.
+The Calendar rail still offers undated work for explicit time placement.
+
+Check a free day with and without eligible work. Cancel or swipe away
+the untouched sheet and check that the plus still offers No Date. Save
+a task through Today and reopen the app to confirm its placement.
 
 After the briefing, the current task offers Start or Continue while the
 calendar permits work. Its next appointment opens the event independently
@@ -1277,3 +1849,601 @@ animating.
 `.spring(`, `.easeOut(`, …) passed to an animation helper or built with
 `Animation.`, so a new animation picks one of these tokens or adds a token
 here.
+
+### 2026-12-15 · Returning to a short All Tasks list
+
+Base the scroll layout on the rows shown. A saved expansion for a group
+that has since emptied should cost nothing on a return visit. Keep the
+ten-row preview measured and build each open group on demand below it.
+Leave the saved choice intact so the next task in that group appears.
+Test with Backlog open while crossing the tenth task, and with Later and
+History open while emptying and refilling each section.
+
+Compare the lazy reference and measured preview in TaskScrollBenchmarks.
+Measure both mounting and scrolling. The short queue trades some initial
+layout work for a stable scroll thumb. A long queue must stay lazy.
+
+At 866 pt with a 232 pt sidebar, the 111 pt Review picker stayed centered
+while search occasionally appeared as a 36 pt icon, then expanded to
+226.5 pt on return from the inspector. The previous width budget requested
+237 pt. Reserve the same gaps as Calendar, excluding its two action slots.
+This leaves a 221 pt search field in that window. Keep comparing the entire
+field on return, including after switching from a page without search.
+
+### 2026-12-15 · Following text through a scroll on Mac
+
+In All Tasks, follow a title across the boundary between the first ten
+tasks and Backlog. Scroll down and back. A longer list can change its
+estimated total height without moving the words under the pointer.
+Check the words themselves as well as the cost of drawing new rows.
+
+Keep the gap below quick add on the first open task. A clear spacer in
+the lazy stack counts as a short first row and can shrink the initial
+height estimate for the entire queue. In a single list, test inserting
+and removing a task above the viewport at both nine and ten rows.
+Only the default All Tasks view folds the queue after ten tasks.
+
+A task with a planned day can show that day beside a different deadline.
+Keep the product day as a date when formatting both. Share the visible
+plan with the spoken label. On Today a heading can supply the day for
+sighted readers, but VoiceOver still needs the day on each task.
+
+Read times from the task in each result. Looking them up in a second
+Today snapshot can mix two revisions of a task. It also makes every
+visible row observe changes to unrelated appointments. Mac rows place
+the plan and deadline directly in the same wrapping layout.
+
+Run the following modes separately with
+`LORVEX_SCROLL_BENCH=1 bash script/verify_swift.sh --no-parallel --filter TaskScrollBenchmarks.scrollAllTasks`.
+
+- Add `LORVEX_SCROLL_MOTION=1` to compare a band of text before and
+  after each relative step in the preview and expanded queue. The
+  image comparison adds work, so this run reports no timings.
+- Add `LORVEX_SCROLL_CLOCK=1` to advance on the main screen's display
+  callbacks. Leave the screen awake. Compare the mean of the first four
+  steps, the mean for the full run and its 95th percentile in ms. The
+  clock reports work that finished after the target time separately
+  from gaps longer than one and a half typical callback periods. Neither
+  counts visible dropped frames. The test checks travel in both directions
+  and uses the display as a clock for an offscreen window.
+- Add `LORVEX_SCROLL_TIMED=1` to the display clock run to isolate a
+  backlog of 120 timed tasks with independent deadlines. Eighty of them
+  are also scheduled for today. Compare short and long steps separately.
+- With the display clock active, also set `LORVEX_SCROLL_RESUME=1`
+  to stop for 600 ms halfway down and halfway back up a long queue.
+  The clock keeps ticking during the pause. Each `[SCROLL-START]`
+  line with a `phase` field reports the four individual step times
+  in `workMs`, their mean and how many finished late. Compare the
+  start, both resumptions and the immediate reversal. Each of those
+  steps must move in the requested direction. The short preview
+  stays continuous because it has little room to travel.
+- Add `LORVEX_SCROLL_DATES=1` to time a 120-task backlog with planned
+  days and deadlines on the same and different days. Compare repeated
+  runs on the same Mac. The test measures synchronous work in an
+  offscreen window. Check a real trackpad separately for frame pacing.
+
+In three runs per revision of the ad hoc signed debug test bundle on
+the same Apple silicon Mac, the median of the run means at 28 pt fell
+from 3.11 to 2.75 ms. At 108 pt it fell from 7.11 to 6.45 ms and the
+median of the 95th percentiles fell from 9.70 to 9.10 ms. The 390 fast
+steps included two intervals above 16.67 ms before and four after.
+Keep [#235](https://github.com/boyugou/lorvex/issues/235) open for
+the occasional long interval. Lower average work alone cannot establish
+that the hitch is gone.
+
+### 2026-12-15 · Starting a fast scroll in All Tasks
+
+Keep row bounds local to the first ten tasks in the overview. The rows
+inside Backlog, Later and History use lazy layout. Single lists and search
+results use lazy layout from the start. Exercise the transition in
+`TaskScrollBenchmarks.readingPosition`.
+
+In the dates run above, compare 108 pt steps with and without a Today
+briefing update every fourth step. The task rows stay the same.
+`[SCROLL-START]` reports milliseconds. Compare the first four steps,
+the busiest synchronous step and the longest test loop interval.
+`display` measures the call to `displayIfNeeded()`, including layout.
+`cpu` measures the main thread during the whole synchronous step.
+`intervalWork` is the work during the longest interval, which may
+also include a late wake-up. The 120 Hz budget count measures steps
+over 8.33 ms. Use a presentation trace to count visible missed frames.
+
+### 2026-12-15 · Opening a task near the bottom of a Mac list
+
+Keep the selected task in view when the inspector takes space from
+the list. Earlier titles can grow to two lines and push that task
+entirely out of the viewport. Let the inspector finish opening, then
+reveal only as much as needed. Leave an already visible selection
+in place. Yield to a person scrolling during the slide. A batch, a
+separate list window or a later resize should never pull the reader
+back to the selection.
+
+Run `LORVEX_SCROLL_BENCH=1 bash script/verify_swift.sh --no-parallel --filter taskStaysInSight`.
+The offscreen test changes the workspace from 1150 to 766 pt with
+385 pt for the list. It measures the highlight in the rendered window
+for a folded and expanded queue, then checks a middle row, a scroll
+away and a resize. In the app, also try scrolling away while the
+inspector is still arriving and selecting several tasks at once.
+
+### 2026-12-15 · Sizing a Mac task as it scrolls into view
+
+Reserve the completion target and its gap before measuring the text.
+The circle stays centered on the first 22 pt of the reading column.
+Measure the schedule at the available width first. Give the remaining
+width to the longest prefix of estimates and tags that fits in full.
+Omit the gap when no label fits. Rows without a schedule give the
+labels the whole column. Keep the same arrangement on Today, in a
+list, in search results and in the calendar rail.
+
+The list icon occupies a 12 pt square even when the list name wraps
+under the title. A single emoji uses the fitted size of the Inbox icon
+directly. Check the Inbox, a flag, a joined emoji, a system symbol and
+a custom label when changing the task type scale. Larger sidebar icons
+keep their own sizes.
+
+`MacTaskMetadataTests` checks the drop and wrap thresholds. Run
+`LORVEX_SCROLL_BENCH=1 bash script/verify_swift.sh --no-parallel --filter taskRowCompletionHitTarget`
+to click the completion target and the title separately in an offscreen
+window. Set `LORVEX_TEST_TASK_ROW_CAPTURES` to an existing directory
+to compare the rows at 300, 516, 600 and 900 pt. Compare pictures
+separately from scroll timings so capturing a bitmap adds no work
+to the steps being measured.
+
+In the separate `LORVEX_SCROLL_MOTION=1` run, setting the same capture
+directory records a failing text band as three 224 × 144, single-channel,
+8-bit grayscale buffers. Compare `.before` at the expected destination,
+`.after` at the next sample and `.later` after another 120 ms. The
+extra wait applies only after a failure. The original comparison still
+decides the test. The fixture contains only generated tasks.
+
+### 2026-12-15 · Returning from an empty search in the Mac task table
+
+Clearing a search should restore the same task, text wrapping and column
+edges. With scroll bars always visible, the table can regain 17 pt when
+the results fit in the window. Give that space to the title first.
+Spreading it across columns with different width limits can change the
+title's truncation point when the scroll bar returns.
+
+Run `LORVEX_TASK_CONTINUITY=1 bash script/verify_swift.sh --no-parallel --filter 'TaskSearchPositionTests|TaskTableLayoutTests'`.
+The search check compares all column widths and the rendered titles
+before and after an empty result. The resize check follows the selection
+and sort indicator while the window narrows and widens again.
+
+### 2026-12-15 · Writing consecutive tasks in Mac Quick Capture
+
+Keep the original editor mounted from the first keystroke through the
+receipt. Return takes the line and its interpretation together. A second
+Return on an empty field does nothing. Another line can be typed immediately.
+Show the destination as a temporary prompt, so typing through the receipt
+starts the next task and cancels dismissal. Show progress after 250 ms
+only if the user is still waiting on that write.
+
+A failed save returns to its own empty field. If the user has moved on,
+keep the failed line under Unsent drafts for this app session. Selecting it
+swaps in the failed line and preserves the current draft and both title
+choices. Leave the window open when there are drafts to recover.
+
+- First pass. Give the floating field the same Add action as All Tasks.
+  Reserve the action height before typing. In a 520 pt card, 88 synthetic
+  tags grew the original panel to 438 pt including its shadow margin.
+  Scrolling just the preview reduced the panel to 218 pt and left the
+  original-title option accessible.
+- Second pass. Use the system control background behind text and controls
+  for stable contrast over other apps. Keep the leading symbol, editor
+  and trailing action in a single row. Fit the panel from the top edge
+  immediately when a date appears or disappears. In light and dark
+  offscreen renders, the empty, plain and receipt panels measured 102 pt
+  and a date, duration and tag together measured 147 pt.
+
+Run `bash script/verify_swift.sh --no-parallel --filter 'QuickCapture|MacQuickAdd|aFailedEarlierCapture|aSecondReturn'`.
+Also type a second line during the first receipt and wait past its original
+dismissal time before pressing Return again. Verify both titles in Inbox.
+
+### 2026-12-15 · Writing a daily review on Mac
+
+Keep the first line in place while the person writes. Reserve the
+header height before Done and Saved arrive. Open each optional prompt
+independently, with the insertion point at the end. A folded answer
+keeps its text. Opening an existing entry for editing reveals every
+populated field. Keep an open editor mounted through deletion of its
+last character, so replacing a line never closes the field.
+
+- First pass. The first keystroke moved the note down 3.5 pt, and
+  opening one prompt exposed all three editors. Compare the seeded
+  previews in `.build/review247/before-day.png` and `first-day-auto.png`.
+  The prompt row keeps the choices beside the writing.
+- Second pass. On a 1060 pt page with a persistent scroll bar, the
+  note still lost 17 pt of width when more content arrived. Keep the
+  page in the same column and let the bar use the trailing margin.
+  Match the placeholder and insertion point. Show the prompt name
+  above the answer only when several prompts are open. Compare
+  `second-day-more.png` and `press-blank-click-4.png`.
+- Reading. The saved note used to sit behind two headings and the
+  rating answers ran into their questions. Lead with the prose and
+  repeat the face and battery from the writing scale beside the
+  selected words. Compare `before-saved.png` and `third-saved.png`.
+
+Run `LORVEX_JOURNAL_CLICKS=1 bash script/verify_swift.sh --no-parallel --filter DailyReviewJournalTests`
+for the offscreen prompt click, focus, folding and save checks. Repeat
+with a short window, a long note, and scroll bars set to Always.
+
+A 390 pt tall test viewport put the second prompt's insertion point
+below the screen. When an explicitly opened field takes focus, reveal
+the end of that editor in its enclosing page. Leave a field that already
+fits in place. Check the writing position with both short and tall
+windows, including switching among prompts while the page is scrolled.
+When typing adds a line at the end of a growing note, keep the new line
+in sight. Editing an earlier paragraph must keep that passage in place.
+The short and tall prompt checks cover both cases.
+
+### 2026-12-15 · Moving between periods and journal prompts on iPhone
+
+Give Calendar and Review the same native period control. In Simplified
+Chinese the shortest titles are a single character. On iPhone Air the
+original segments were 33 pt wide in both toolbars. A 56 pt minimum
+per period keeps each target distinct. The upper bound still leaves room
+for longer names. Compare the control frame before and after tapping Week
+or Month. Keep the selected period under the same finger.
+
+When the keyboard covers the rest of an entry, use the current prompt
+as the keyboard menu title. List Note, Wins, Blockers and Learnings in
+reading order. Check the current prompt. Keep Done separate so the
+person can leave the keyboard in one tap. Moving to an empty prompt
+reveals just that field, with the insertion point above the keyboard.
+Going back to a written answer must focus its existing editor.
+
+- First pass on iPhone Air. Compare the day, week and calendar controls
+  with short titles. Write past the visible lines, jump to Learnings
+  and return. Verify both edits after relaunch.
+- Second pass on iPhone SE. Check the same trip with the software
+  keyboard visible and no saved answers. Repeat with an existing
+  answer. Keep the other empty prompts folded. Check the toolbar in
+  German and Simplified Chinese.
+
+Run MobilePeriodPickerTests and the long-note and multiline cases in
+ReviewRatingTests. Capture the full simulator screen for keyboard
+controls, which can live outside the application window.
+
+### 2026-12-15 · Keeping the writing line in sight on iPhone
+
+On the daily Review page, give the prompt menu and Done their own row
+in the bottom safe area while an editor has focus. Keep the keyboard
+dismissible by dragging. The two tap targets are at least 44 pt high.
+Confine the page identifier to the scroll view so both controls retain
+their own accessibility identifiers.
+
+The editor can grow as the person writes, or the viewport can shrink
+around an existing entry. Reveal the active field by the smallest
+necessary distance in either case. Reserve a small gap below the text.
+Use the height of the scroll container, which already accounts for
+insets. Keep the chosen text size and let the field scroll internally
+when there is too little room for all its lines.
+
+- First pass on iPhone SE (3rd generation). After eleven lines the
+  keyboard covered the insertion point. Check the long-entry capture
+  and the move to Learnings with the software keyboard on screen.
+- Second pass on a saved note at its line limit. Check both ends of
+  the field against the toolbars after reopening the first paragraph.
+  Repeat at Accessibility Large. Subtracting insets twice left only
+  two lines of writing space in portrait. Using the container height
+  left about seven.
+
+The long-note test in ReviewRatingTests saves the full-screen captures
+as XCTest attachments. Inspect the cursor as well as the field bounds.
+
+### 2026-12-15 · Reading a saved entry on iPhone
+
+Keep the save confirmation in the note heading. Reserve its space while
+the draft changes and hide it from VoiceOver until the write matches the
+selected day. At accessibility sizes, give the space used by the pencil
+and checkmark to the two words. On iPhone Air, the first pass let the
+final letter of Saved wrap by itself at the largest text size. The second
+keeps Note and Saved on one line without reducing the text size.
+
+The calendar disclosure belongs with the day's other sections. Keep its
+name in the primary text color and group the number with the chevron.
+The number previously inherited a faint secondary tint from the control.
+On the same sample entry, the luminance range across the digit and its
+background went from about 1.6 to 7.0 in light appearance and 3.0 to 9.4
+in dark appearance. These are screenshot samples of that digit only.
+
+Use `ReviewCalendarTests` to open the agenda, inspect an event and move
+between days. In `ReviewRatingTests.testSaveChangeAndClearJournalRatings`,
+check that the confirmation grows with the text, stays above the editor
+and leaves the writing line in place when the keyboard is open.
+
+### 2026-12-15 · Opening Backlog without losing the reading position
+
+In a 700 × 390 pt Mac window, opening Backlog replaced the stack and
+took the reader from 350 pt down the list to the top. With Backlog
+already open, adding an eleventh task above the visible rows moved
+their titles by 65 pt. Keep the same overview stack and headers alive.
+Only the rows of the expanded group need a lazy stack.
+
+Check both directions in `TaskScrollBenchmarks.readingPosition` with
+`LORVEX_SCROLL_BENCH=1`. Opening and closing kept the offset at 350 pt.
+On insertion it went from 92 to 157 pt and back on deletion. In both
+examples the strip of visible titles matched exactly. With search,
+a single list can round its fractional restoration anchor by one display
+pixel. Compare the entire strip there too, allowing that translation
+only when clearing the search.
+
+Four alternating pairs of optimized offscreen runs used 120 sample tasks
+and a 120 Hz clock. Average the first four 108 pt steps in expanded
+All Tasks. The median across runs fell from 9.00 to 5.47 ms. Estimated
+heights gave different travel distances, so compare pauses separately.
+At 28 pt per step over the same 200 steps with planned dates, median work
+on the first downward step after a 600 ms pause was 14.02 ms before and
+14.87 ms after. Keep tracking [#235](https://github.com/boyugou/lorvex/issues/235).
+These runs measure synchronous work, not presented frames.
+
+### 2026-12-15 · Reading across the open Backlog disclosure
+
+In the Mac overview, scroll until the Backlog heading reaches the
+top of a short window. Insert a higher-priority task above the ten
+preview rows, then remove it. A task can change sides of the heading.
+Keep the titles that stayed in Backlog in place. Repeat just inside
+the lazy group and several pages down, alternating one- and two-line
+titles. Compare the text itself. An estimated offset can change even
+when the visible titles stay perfectly aligned.
+
+The disclosure ends where lazy content begins. If the reader was
+already past that new boundary, the lazy stack accounts for rows
+entering or leaving it. Add only the difference in the height above
+it. A two-line insertion of 82 pt can move a 65 pt row into Backlog,
+leaving 17 pt to account for. With the heading still in view, use
+the displacement of a surviving preview row. Check both paths in
+`TaskScrollBenchmarks.readingPosition`.
+
+For the display-clock test, run once with `LORVEX_SCROLL_RESUME=0`
+and again with `LORVEX_SCROLL_RESUME=1`. Compare movingDown against
+resumeDown and movingUp against resumeUp at matching origins. Fast
+steps travel 60 × 108 pt each way, with a midpoint of 3240 pt. Slow
+steps travel 100 × 28 pt each way, with a midpoint of 1400 pt. Check
+the origins in the log before comparing the first value of workMs.
+
+### 2026-12-15 · Correcting a sentence on iPhone and iPad
+
+Someone typing “Read tomorrow 20 min #Work” can change the day without
+retyping the sentence. Keep the list and day directly under the writing
+line as the words become recognizable. Show the resulting values there
+once. The disclosure holds other details and the cleaned title. When
+only the two controls have values, show the cleaned title directly.
+
+Choosing a different day leaves the deadline and clock alone. A clock
+needs a day. A repeating schedule determines its own first occurrence.
+Choosing the recognized value again restores automatic interpretation.
+A paste still uses the two controls as defaults for lines that omit a
+destination. Check the saved task using the receipt, then try a second
+entry to confirm it starts clean.
+
+### 2026-12-15 · Correcting a sentence on Mac
+
+In Capture, put the calendar and tray controls where the recognized day
+and list already appear. Align the title, controls and duration on one
+line when space allows. Let them wrap at smaller widths. Keep other
+facts as text. A cleared day stays reachable even if it was the only
+recognized word. Repeat schedules keep their first occurrence.
+
+The floating window closes when another window takes focus. Expand its
+month and shortcuts side by side under the entry instead. Escape closes
+the month first. In a workspace, use the existing date popover. Quick
+dates in both count from the planner's logical day.
+
+Check a typed day, a duration and a named list. Change the day, press
+Return and type again while the receipt is visible. Confirm the two
+stored tasks independently. Retry a failed line from Unsent drafts and
+check both destinations. See MacCaptureCorrectionTests.
+
+### 2026-12-15 · Choosing the next action in mobile task details
+
+The detail screen offered Start on a task that Today correctly left
+with the assistant. The status, instructions and Take Back occupied
+separate rows. Keep the status and Take Back together. Show any request
+under its own label and distinguish it from assistant context. Returning
+a task can leave an earlier assistant note intact. Keep that note below
+the planning fields during a new handoff.
+
+For personal work on a phone use Today's Start button. Make Defer and
+Someday secondary. Let the text set the width. Remove secondary symbols
+before stacking the choices and give each action a separate line at
+accessibility sizes. On a wider screen, put Complete beside a short
+title and use quieter work controls. Never compete with a reply for
+attention. See Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
+and [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables).
+
+While waiting, omit Start from the detail and the full swipe. Deliberate
+parallel work is still possible through the task row menu. Keep Pause
+available for running work. Take Back restores the personal actions.
+Check these transitions with `TodayScheduleButtonTests` and test reminders,
+blocked work, large text and German labels with `StartedTaskChecklistTests`.
+
+### 2026-12-15 · Choosing what to undo on Mac
+
+1. One Undo button forced a choice between keeping a reschedule and
+   losing useful notes. Keep the historical comparison. Add checkboxes
+   for independent fields only when more than one can be restored. Count
+   selected fields on Undo. Keep the planned day and its times together.
+2. The first result still pointed from the earlier value to the assistant's
+   value. Show only the saved values after undo, with an outcome beside
+   each field. Reserve the lock for values protected from restoration.
+
+Checked offscreen with sample data in the 570 × 480 pt Mac sheet. Local
+captures in `assistant-field-undo/` include `selected.png`, `dark.png` and
+`result.png`. Unchecking the title and pressing Undo restored the notes
+and the cross-day time block, preserving a later priority correction.
+Revisit if someone mistakes which value will remain or cannot reach the
+action with long notes. See Apple's [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles.md)
+and [Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo.md)
+guidance, consulted 2026-12-15.
+
+### 2026-12-16 · Finding Habits and Memory from Tasks
+
+With four sample lists on iPhone Air the tab bar covered Habits, and
+Memory was below the fold. Both destinations used to follow the entire
+list catalog, archived lists, and two history rows.
+
+1. Move the links next to the four smart collections. Four separate
+   capsules over two bare links looked like unrelated controls. At large
+   text sizes, the unscaled symbol column crowded the German labels.
+2. Use one group. Counts mark task filters and disclosure arrows mark the
+   two other workspaces. Give them the same scaled tiles and align each
+   column. Stack the workspace links when either name needs the width.
+   Keep both available before the first task exists.
+
+Checked the seeded and empty layouts on iPhone SE, large German text on
+iPhone Air and Simplified Chinese in dark mode on iPad. Local captures
+in `.build/hub282/` include `first.png`, `second.png`, `large2.png`,
+`small.png`, `empty.png` and `wide2.png`. Recheck if an entry moves below
+Inbox, if two targets overlap, or if a title clips. See Apple's
+[Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)
+and [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons).
+
+### 2026-12-16 · Reading a crowded Mac calendar
+
+At 1260 pt with the planning rail open, three simultaneous blocks can
+leave only a few letters per title. Keep the time grid and its drag
+targets in place. Give a populated date a disclosure beside its number,
+without moving the number off its column. The compact 1000 pt Chinese
+week mixes dates with and without disclosures.
+
+Opening the date puts timed work first, then the all-day strip. A long
+title wraps above its own time. Use the calendar and checklist marks to
+distinguish rows, with a separate status for delegated work. A shared
+scrolling list keeps the date visible for a long day, including Month
+overflow. A read-only calendar row can open details like its visible block.
+
+To reproduce, use the Mac tour with `-uiPreviewCalendarOnly`, the stress
+seed and `-uiPreviewWindowSize 1260x760`. Compare calendar and calendar-rail.
+Set `LORVEX_STRIP_CAPTURES` to an existing output directory and filter the
+Swift tests to `dayAgendaMixes` for day, hidden and crowded captures.
+
+### 2026-12-16 · Marking suggestions on Mac
+
+1. In the two-offer sheet, Dismiss sat beside Add and permanently
+   removed an offer. A mistake on the last card closed the sheet.
+   Keep each marked title in place with a minus sign, a strike and an
+   Undo button. Only the counted action in the header commits the marks.
+   Cancel clears marks without undoing a task that has already been added.
+   A revised card needs a fresh decision. Never mark by title.
+2. In the first capture the counted action made the header two points
+   taller than Done. Reserve the same height in both states. Allow the
+   actions a second line in languages where one row would truncate them.
+   The schedule preview and the assistant queue use the same verb for
+   discarding a suggestion. Distinguish that action from closing a view.
+
+Run MacSuggestionJourneyTests with LORVEX_REVIEW_CAPTURES set to a
+scratch directory. Compare offers, marked-1 and marked-2 in both
+appearances. Revisit this interaction if someone mistakes a mark for
+a completed dismissal or loses a draft by undoing one. See Apple's
+[Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo)
+and [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+guidance, checked December 16, 2026.
+
+### 2026-12-16 · Returning from a task in Schedule
+
+On iPhone, opening a meeting kept the schedule in place. Opening a task
+dismissed the sheet and discarded the plan under comparison. Keep task
+navigation inside the sheet. Expand for the editor without replacing the
+list underneath. Back returns to the same expanded sections and draft.
+Closing Schedule still discards unapplied times.
+
+Keep Undo reachable on the visible screen. In a wide iPad pane, keep
+schedule actions beside the schedule and other actions with the main
+navigation. Use one expiry timer across transitions.
+
+Check the task and event return paths in TodayScheduleButtonTests. Switch
+off Keep upcoming times, expand Current Schedule, inspect a task and go
+back. The selected preview and Use These Times should still be available.
+See Apple's [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+guidance, checked December 16, 2026.
+
+### 2026-12-16 · Reading a reply without finishing the task
+
+Take Back belongs to work still with the assistant. Once the assistant
+returns it, offer Mark as Read first and keep Hand to Assistant available.
+Opening a reply alone changes nothing. Use an open envelope to distinguish
+acknowledging the reply from completing the task. Keep the task open and
+its assistant notes intact. The handoff and its request end together.
+
+Bind each action to the task and handoff the person saw. A stale menu must
+not clear a newer request or reply. Test this after importing a competing
+change, and check the reply controls together at large text sizes.
+Run StartedTaskChecklistTests/testReturnedTaskMarksReadWithoutCompletingIt
+on a fresh simulator with TEST_RUNNER_LORVEX_READ_REPLY_FIXTURE=1.
+See Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
+and [Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus)
+guidance, checked December 16, 2026.
+
+### 2026-12-16 · Adding the first step in the Mac inspector
+
+An empty checklist used three lines of explanation before the notes:
+a heading, a field prompt and a hint. Keep the entry field at the leading
+edge of the section, with the hint available on hover. Reveal the title,
+count and progress below that field with the first saved step. Put them on
+one line when possible and let longer titles wrap. Adding or removing the
+last step must not change the position or identity of the entry field.
+Keep the draft attached to its own task when selection changes.
+
+- Round one, 1050 × 700 pt, English light. Removing the empty heading
+  and moving the hint into help exposed a second cause of movement.
+  In a 320 × 590 pt hosted inspector, submitting the first item narrowed
+  the title from 220 to 203 pt and moved the entry by 12 pt.
+- Round two. Reserve the system scroller width when bars occupy space.
+  The empty and populated states share a leading edge. Overlay scrollers
+  leave the column at full width. Check the headless Mac tour stops
+  `tasks-inspector-unplanned`, `tasks-inspector` and
+  `tasks-inspector-assistant` in English light and Chinese dark.
+  The German overlay capture checks the longer labels. The hosted
+  `checklistEntryStaysPut` test sends Return and checks the editor,
+  title width and field position. Revisit if a different task length
+  causes a reflow while typing.
+
+### 2026-12-16 · Sharing a task with assistant notes
+
+The person sharing a task from a list may never have seen its assistant
+notes. Those can survive Mark as Read or a later handoff. Keep Share and
+Mac Copy as Text (including a selection) independent of the assistant's
+state. Put **Share with Assistant Context** beside Share only when it
+adds content. The choice lasts for one share. Keep the original handoff
+request out of both texts. The person's own notes remain part of the task.
+
+Check the two choices with a returned sample task and the single action on
+an ordinary task. Revisit if the two scopes are hard to distinguish or
+someone needs to share a smaller part of the task.
+
+### 2026-12-16 · Finding an event from a phrase
+
+Two meetings can have the same name. In Calendar search, emphasize the
+matching words in the title and location. When a word is missing from
+both, show one short excerpt with the same type and field symbols as task
+search. Quote only the returned occurrence. A match on the title or place
+alone should never reveal a note. Keep the clock and date out of the
+highlighting. Give VoiceOver the excerpt once.
+
+Keep a result tied to its search and date range. On Mac, opening a result
+can refresh the timeline. Keep rows in place during that refresh. A read
+failure offers Try Again, and only a successful empty response offers
+spelling advice.
+
+Run captureCalendarSearchContexts with LORVEX_CALENDAR_MATCH_CAPTURES
+pointing to a scratch directory. The two Project meeting rows should
+explain different matches in light and dark appearance. On iPhone, run
+CalendarWeekTests.testSearchExplainsANoteMatchAndClearsItOnNewQuery.
+Revisit if a real result still requires opening several events to tell
+them apart, or a search shows content for a previous query.
+
+### 2026-12-16 · Cancel while editing a task on iPhone or iPad
+
+A swipe down already protected a changed task, but a tap on Cancel
+could silently lose a paragraph. Use the same alert for Capture and
+task editing. Name the safe way back **Keep Editing**, so a second
+Cancel never has to mean its opposite. Keep the text in place.
+
+Ask on Cancel for a changed title or note and for a new tag, including
+one still in the entry field. Unchanged text and picker-only changes
+keep a one-tap exit. A swipe still protects all unsaved changes.
+
+Check both exits with the keyboard up in TaskPlanningTests, then reopen
+the task to verify its original notes. Keep the priority-only cancel
+test. Revisit if writing is lost or someone has to confirm a clean exit.

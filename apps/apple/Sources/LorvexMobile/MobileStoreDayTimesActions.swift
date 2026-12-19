@@ -25,7 +25,8 @@ extension MobileStore {
       await adoptToday(today)
       guard isCurrent() else { return }
       let date = logicalTodayString
-      let proposal = try await core.proposeDayTimes(date: date)
+      var proposal = try await core.proposeDayTimes(date: date)
+      proposal.keepScheduledTimes(true)
       guard isCurrent(), date == logicalTodayString else { return }
       if undoOffer?.isSchedule == true { dismissUndoOffer() }
       proposedDayTimes = proposal
@@ -45,11 +46,12 @@ extension MobileStore {
     proposedDayTimes = nil
   }
 
-  /// Defer the suggestion's tasks that did not fit to tomorrow, so a full
-  /// day never ends in a dead-end "Won't fit" row. The rest of the
-  /// suggestion stays under review; with nothing placed, it closes.
-  public func moveUnscheduledSuggestionToTomorrow() async {
-    guard !isSavingDayTimes, let proposal = proposedDayTimes, !proposal.unscheduled.isEmpty else { return }
+  /// Resolve the entire remainder after confirmation. Unchecked tasks must
+  /// stay out of a later "Use These Times", which would clear their times.
+  public func moveUnscheduledSuggestionToTomorrow(from proposal: DayTimesProposal,
+    selectedIDs: Set<String>, onCommitted: @MainActor () -> Void = {}) async {
+    guard !isSavingDayTimes, let tomorrow = proposal.tomorrowKey, proposedDayTimes == proposal,
+      let subset = proposal.selectingRemainder(selectedIDs) else { return }
     isSavingDayTimes = true
     defer { isSavingDayTimes = false }
     do {
@@ -58,16 +60,24 @@ extension MobileStore {
       await presentUserFacingError(error)
       return
     }
-    let committed = await mutateTaskReturningToday(affectedIDs: proposal.unscheduled.map(\.id)) {
-      let result = try await core.deferUnscheduledTasks(in: proposal)
-      if !result.changedIDs.isEmpty { feedbackProvider.playFeedback(.taskDeferred) }
+    let committed = await mutateTaskReturningToday(affectedIDs: subset.unscheduled.map(\.id)) {
+      let result = try await core.deferUnscheduledTasks(in: subset)
+      if !result.planChanges.isEmpty {
+        offerPlanUndo(result.planChanges, message: MobileReviewCalmCopy.plannedFact(tomorrow, tomorrowKey: tomorrow),
+          isSchedule: true)
+        feedbackProvider.playFeedback(.taskDeferred)
+      }
+      onCommitted()
+      if let skipped = ReviewTaskChange.unmovedNotice(for: subset.remainderRows, changes: result.planChanges) {
+        errorMessage = skipped
+      }
       return result.snapshot
     }
     guard committed, proposedDayTimes == proposal else { return }
-    if proposal.placements.isEmpty || logicalTodayString != proposal.date {
+    if !proposal.hasSuggestedTimes || logicalTodayString != proposal.date {
       clearDayTimesProposal()
     } else {
-      proposedDayTimes?.unscheduled = []
+      proposedDayTimes?.resolveRemainder()
     }
   }
 
@@ -95,9 +105,10 @@ extension MobileStore {
     return updated
   }
 
-  public func clearDayTimes() async {
-    let date = logicalTodayString
-    await commitSchedule(.clear(date: date), date: date)
+  public func clearDayTimes(_ selection: DayTimesClear? = nil) async {
+    let review = selection ?? DayTimesClear(today: snapshot.today, date: logicalTodayString)
+    guard !review.times.isEmpty else { return }
+    await commitSchedule(.clear(review), date: review.date)
   }
 
   private func commitSchedule(_ edit: DayTimesEdit, date: String) async {

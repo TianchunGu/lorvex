@@ -5,9 +5,7 @@ import Testing
 
 @testable import LorvexApple
 
-/// The main window's columns: the window's floor is the sum of the visible
-/// columns, and a screen too narrow for all three gives the sidebar's place to
-/// the inspector.
+/// The window keeps its width when the inspector takes the sidebar’s place.
 @MainActor
 struct MainWindowLayoutTests {
   /// The visible width of a 13-inch display at a larger text size.
@@ -35,11 +33,11 @@ struct MainWindowLayoutTests {
 
     layout.inspectorDidChange(isOpen: true)
     #expect(layout.columnVisibility == .detailOnly)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1088)
+    #expect(layout.minimumContentWidth == 1000)
 
     layout.inspectorDidChange(isOpen: false)
     #expect(layout.columnVisibility == .all)
-    #expect(layout.minimumContentWidth(inspectorOpen: false) == 1000)
+    #expect(layout.minimumContentWidth == 1000)
   }
 
   @Test("On a wide screen the sidebar stays beside the inspector")
@@ -47,7 +45,34 @@ struct MainWindowLayoutTests {
     let layout = Self.layout(screenWidth: Self.wide)
     layout.inspectorDidChange(isOpen: true)
     #expect(layout.columnVisibility == .all)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1320)
+    #expect(layout.minimumContentWidth == 1000)
+  }
+
+  @Test("Widening a tiled window restores only a sidebar the inspector borrowed")
+  func resizeWhileInspecting() {
+    let layout = Self.layout(screenWidth: 1920)
+    layout.windowWidth = 1000
+    layout.windowDidAppear(inspectorOpen: true)
+    #expect(layout.columnVisibility == .detailOnly)
+    layout.screenDidChange(width: 2560, inspectorOpen: true)
+    #expect(layout.columnVisibility == .detailOnly)
+    layout.windowWidth = 1320
+    #expect(layout.columnVisibility == .all)
+    #expect(!layout.sidebarVisibilityDidChange(inspectorOpen: true))
+    layout.windowWidth = 1319
+    #expect(layout.columnVisibility == .detailOnly)
+    #expect(layout.minimumContentWidth == 1000)
+    layout.inspectorDidChange(isOpen: false)
+    #expect(layout.columnVisibility == .all)
+
+    layout.columnVisibility = .detailOnly
+    layout.inspectorDidChange(isOpen: true)
+    layout.windowWidth = 1440
+    #expect(layout.columnVisibility == .detailOnly)
+    layout.windowWidth = 768
+    layout.inspectorDidChange(isOpen: false)
+    #expect(layout.columnVisibility == .detailOnly)
+    #expect(layout.minimumContentWidth == 768)
   }
 
   @Test("A wide workspace gives a task inspector room for longer notes")
@@ -60,15 +85,35 @@ struct MainWindowLayoutTests {
     #expect(layout.taskInspectorIdealWidth == 440)
     layout.windowWidth = 1_728
     #expect(layout.taskInspectorIdealWidth == 500)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1_320)
+    #expect(layout.minimumContentWidth == 1000)
+  }
+
+  @Test("A manually widened inspector leaves room for the toolbar after a window shrinks")
+  func inspectorLimitFollowsAvailableRoom() {
+    let layout = Self.layout(screenWidth: 866)
+    layout.inspectorDidChange(isOpen: true)
+    layout.windowWidth = 866
+    #expect(layout.inspectorWidthLimit(showsTask: true) == 320)
+    #expect(layout.inspectorWidthLimit(showsTask: false) == 320)
+    layout.windowWidth = 988
+    #expect(layout.inspectorWidthLimit(showsTask: true) == 400)
+    #expect(layout.inspectorWidthLimit(showsTask: false) == 380)
+    layout.windowWidth = 1088
+    #expect(layout.inspectorWidthLimit(showsTask: true) == 500)
+    layout.screenDidChange(width: 1440, inspectorOpen: true)
+    layout.windowWidth = 1320
+    layout.sidebarWidth = 232
+    #expect(layout.inspectorWidthLimit(showsTask: true) == 500)
+    layout.sidebarWidth = 300
+    #expect(layout.inspectorWidthLimit(showsTask: true) == 432)
   }
 
   @Test("The floor never exceeds the screen, even without the sidebar")
   func floorStaysWithinTheScreen() {
-    let layout = Self.layout(screenWidth: 1024)
+    let layout = Self.layout(screenWidth: 900)
     layout.inspectorDidChange(isOpen: true)
     #expect(layout.columnVisibility == .detailOnly)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1024)
+    #expect(layout.minimumContentWidth == 900)
   }
 
   @Test("A sidebar the person hid stays hidden after the inspector closes")
@@ -80,7 +125,7 @@ struct MainWindowLayoutTests {
     layout.inspectorDidChange(isOpen: true)
     layout.inspectorDidChange(isOpen: false)
     #expect(layout.columnVisibility == .detailOnly)
-    #expect(layout.minimumContentWidth(inspectorOpen: false) == 768)
+    #expect(layout.minimumContentWidth == 768)
   }
 
   @Test("Showing the sidebar beside an open inspector closes the inspector only on a narrow screen")
@@ -117,11 +162,11 @@ struct MainWindowLayoutTests {
 
     layout.screenDidChange(width: Self.wide, inspectorOpen: true)
     #expect(layout.columnVisibility == .all)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1320)
+    #expect(layout.minimumContentWidth == 1000)
 
     layout.screenDidChange(width: Self.narrow, inspectorOpen: true)
     #expect(layout.columnVisibility == .detailOnly)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1088)
+    #expect(layout.minimumContentWidth == 1000)
   }
 
   @Test("Before the window is on a screen, all columns count as fitting and the floor is uncapped")
@@ -130,7 +175,7 @@ struct MainWindowLayoutTests {
     #expect(layout.fitsAllColumns)
     layout.inspectorDidChange(isOpen: true)
     #expect(layout.columnVisibility == .all)
-    #expect(layout.minimumContentWidth(inspectorOpen: true) == 1320)
+    #expect(layout.minimumContentWidth == 1000)
   }
 
   @Test("The width right of the sidebar counts a sidebar hidden for the inspector, not one the person hid")
@@ -192,7 +237,7 @@ struct MainWindowLayoutTests {
   /// wait never ends by itself.
   private static func slidingLayout(
     screenWidth: CGFloat = 1_728, windowWidth: CGFloat = 1_440, sidebarWidth: CGFloat = 180,
-    waits: Waits? = nil, checks: Waits? = nil
+    waits: LayoutWaits? = nil, checks: LayoutWaits? = nil
   ) -> MainWindowLayout {
     let layout = MainWindowLayout(wait: { duration in
       if let waits = duration == MainWindowLayout.inspectorSlideAllowance ? waits : checks {
@@ -212,7 +257,7 @@ struct MainWindowLayoutTests {
 
   /// A layout whose task inspector has slid in and stands open.
   private static func layoutWithOpenTaskInspector(
-    waits: Waits? = nil, checks: Waits? = nil
+    waits: LayoutWaits? = nil, checks: LayoutWaits? = nil
   ) -> MainWindowLayout {
     let layout = slidingLayout(waits: waits, checks: checks)
     layout.inspectorDidChange(isOpen: true)
@@ -393,8 +438,8 @@ struct MainWindowLayoutTests {
     #expect(widths(open, open: false) == Self.closing)
   }
 
-  @Test("While the window grows to fit the inspector the workspace follows its pane, and the next slide starts from the window's new width")
-  func aWindowGrowingForTheInspectorIsFollowed() {
+  @Test("While the person widens the window during opening the workspace follows its pane, and the next slide starts from the window's new width")
+  func resizingDuringOpeningFollowsThePane() {
     // 1200 points hold the sidebar and the workspace, and not the inspector
     // as well.
     let layout = Self.slidingLayout(windowWidth: 1_200, sidebarWidth: 232)
@@ -451,7 +496,7 @@ struct MainWindowLayoutTests {
 
   @Test("A slide no frame ends is over after the allowance")
   func slidesEndAfterTheAllowance() async {
-    let waits = Waits()
+    let waits = LayoutWaits()
     let layout = Self.slidingLayout(waits: waits)
     layout.inspectorDidChange(isOpen: true)
     #expect(await waits.started(1))
@@ -468,7 +513,7 @@ struct MainWindowLayoutTests {
 
   @Test("The allowance of a slide that another has replaced ends nothing")
   func aLaterSlideOutlivesAnEarlierAllowance() async {
-    let waits = Waits()
+    let waits = LayoutWaits()
     let layout = Self.layoutWithOpenTaskInspector(waits: waits)
     layout.inspectorDidChange(isOpen: false)
     #expect(await waits.started(2))
@@ -610,7 +655,7 @@ struct MainWindowLayoutTests {
 
   @Test("A view that makes the inspector's binding is updated each time the split view is asked again")
   func makingTheBindingReadsTheCountOfRepeatedRequests() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let layout = Self.slidingLayout(checks: checks)
     // A split view that never shows the inspector.
     layout.readWorkspaceSplit = { (Self.frame(workspace: Self.splitWidth), true) }
@@ -688,7 +733,7 @@ struct MainWindowLayoutTests {
   @Test("Where an opening's end cannot be told ahead, a workspace's width beside the inspector is what the inspector's ideal width leaves")
   func theWorkspacesWidthBesideAnInspectorWhoseEndIsNotKnown() {
     // 1200 points hold the sidebar and the workspace and not the inspector
-    // as well: the window grows for it, and a task's inspector opens at 320.
+    // as well: the person widens the window, and a task's inspector opens at 320.
     let layout = Self.slidingLayout(windowWidth: 1_200, sidebarWidth: 232)
     #expect(widths(layout, open: true) == nil)
     // 968 points right of the sidebar, and 1088 once the window has grown.
@@ -749,7 +794,7 @@ struct MainWindowLayoutTests {
   @Test("An opening that gives a workspace no widths ends at the width its view shows, not at the width it was expected to open at")
   func anOpeningWithoutWidthsEndsAtItsViewsWidth() {
     // 1200 points hold the sidebar and the workspace, and not the inspector
-    // as well. In the 1320 points the window grows to, a task inspector's
+    // as well. In the 1320 points the person chooses, a task inspector's
     // ideal width is 372 points, and the split view gives it 320.
     let layout = Self.slidingLayout(windowWidth: 1_200)
     layout.inspectorDidChange(isOpen: true)
@@ -780,7 +825,7 @@ struct MainWindowLayoutTests {
 
   @Test("While the inspector slides the layout reads the split view at each interval, and the slide ends on what it reads where no frame was reported")
   func aSlideEndsOnWhatTheLayoutReads() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let split = SplitNow(Self.frame(workspace: 900, inspector: 358, end: 492))
     let layout = Self.slidingLayout(checks: checks)
     layout.readWorkspaceSplit = { split.read }
@@ -802,7 +847,7 @@ struct MainWindowLayoutTests {
 
   @Test("A split view that has not begun to hide the inspector is asked again at each interval, until it has")
   func aSplitViewThatDoesNotFollowIsAskedAgain() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let split = SplitNow(Self.frame(workspace: Self.besideTask, inspector: 492, end: 492))
     let layout = Self.layoutWithOpenTaskInspector(checks: checks)
     layout.readWorkspaceSplit = { split.read }
@@ -844,7 +889,7 @@ struct MainWindowLayoutTests {
 
   @Test("Where the width a closing began at was not read, a narrower column shows nothing, and the split view counting the inspector as hidden tells that it follows")
   func aClosingWhoseFirstWidthWasNotReadGoesByTheSplitViewsCount() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let layout = Self.layoutWithOpenTaskInspector(checks: checks)
     layout.inspectorDidChange(isOpen: false)
     // Read only from now on.
@@ -863,7 +908,7 @@ struct MainWindowLayoutTests {
 
   @Test("A split view that has not begun to show the inspector is asked again, and one that shows its column is not")
   func aSplitViewThatDoesNotShowTheInspectorIsAskedAgain() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let split = SplitNow(Self.frame(workspace: Self.splitWidth))
     let layout = Self.slidingLayout(checks: checks)
     layout.readWorkspaceSplit = { split.read }
@@ -882,7 +927,7 @@ struct MainWindowLayoutTests {
 
   @Test("Nothing is read or asked without a split view to read, nor once the slide is over")
   func nothingIsAskedWithoutASplitViewOrAfterTheSlide() async {
-    let checks = Waits()
+    let checks = LayoutWaits()
     let unread = Self.slidingLayout(checks: checks)
     unread.inspectorDidChange(isOpen: true)
     #expect(await checks.started(1))
@@ -971,43 +1016,4 @@ private final class SplitNow {
   }
 
   var read: (layout: MainWindowLayout.WorkspaceSplitLayout, showsTask: Bool)? { (layout, true) }
-}
-
-/// Stands in for one of the layout's waits: each wait goes on until the test
-/// ends it.
-@MainActor
-private final class Waits {
-  private var waiters: [CheckedContinuation<Void, Never>] = []
-  private var ended = 0
-  private var returned = 0
-
-  /// Suspends until the test ends this wait.
-  func wait() async {
-    await withCheckedContinuation { waiters.append($0) }
-    returned += 1
-  }
-
-  /// Whether `count` waits are going, polled for up to two seconds.
-  func started(_ count: Int) async -> Bool {
-    for _ in 0..<100 {
-      if waiters.count == count { return true }
-      try? await Task.sleep(for: .milliseconds(20))
-    }
-    return false
-  }
-
-  /// Ends the earliest wait still going, and returns once the code that
-  /// waited has run on from it; false if it has not within two seconds.
-  func endNext() async -> Bool {
-    guard !waiters.isEmpty else { return false }
-    waiters.removeFirst().resume()
-    ended += 1
-    for _ in 0..<400 {
-      // The wait returns and its caller runs on in one turn of the main
-      // actor, so a turn that sees the wait returned comes after both.
-      if returned == ended { return true }
-      try? await Task.sleep(for: .milliseconds(5))
-    }
-    return false
-  }
 }

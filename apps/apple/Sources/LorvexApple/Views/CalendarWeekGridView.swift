@@ -339,15 +339,13 @@ struct CalendarWeekGridView: View {
 
         // Empty-slot interaction overlay sits BEHIND the event blocks in
         // z-order so blocks catch their own taps / drags first; empty-area
-        // hits fall through to this layer. Tap → create-at-hour with default
-        // 60-min duration; drag → create-with-custom-duration. Drag has
+        // hits fall through to this layer. A tap fits the draft into the gap. A drag
+        // creates a block with an explicit duration. Drag has
         // `minimumDistance: 6` so taps still fire the simple-create handler.
         Color.clear
           .contentShape(Rectangle())
           .onTapGesture { location in
-            let minutes = minuteOfDay(forY: location.y)
-            let hourSnapped = (minutes / 60) * 60
-            createAt(day.date, hourSnapped, 60)
+            createInGap(on: day, atY: location.y)
           }
           .gesture(createGesture(for: day, dayIndex: dayIndex))
 
@@ -489,78 +487,18 @@ struct CalendarWeekGridView: View {
           set: { if !$0 { overflowPopoverDayID = nil } }
         )
       ) {
-        overflowPopover(blocks: hidden, taskBlocks: hiddenTasks)
+        CalendarDayAgenda(
+          date: headerAccessibilityLabel(day.date),
+          rows: CalendarDayAgenda.timedRows(day: day.dayKey, events: hidden, tasks: hiddenTasks),
+          selectEvent: { event in
+            overflowPopoverDayID = nil
+            selectEvent(event)
+          },
+          openTask: { task in
+            overflowPopoverDayID = nil
+            openTask(task)
+          })
       }
     }
   }
-
-  private func overflowPopover(
-    blocks: [CalendarGridTimedBlock], taskBlocks: [CalendarGridTaskBlock]
-  ) -> some View {
-    VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-      Text(LocalizedStringResource("calendar.overflow.title", defaultValue: "Hidden events", table: "Localizable", bundle: LorvexL10n.bundle))
-        .font(LorvexDesign.Typography.primaryEmphasis)
-      ForEach(taskBlocks.sorted { $0.startMin < $1.startMin }) { block in
-        Button {
-          overflowPopoverDayID = nil
-          openTask(block.task)
-        } label: {
-          HStack(spacing: LorvexDesign.Spacing.s) {
-            Circle()
-              .fill(LorvexDesign.Palette.accent)
-              .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-              Text(userContent: block.task.title)
-                .font(LorvexDesign.Typography.secondaryText)
-                .lineLimit(1)
-              Text(lorvexClockRangeLabel(startMinutes: block.startMin, endMinutes: block.endMin))
-                .font(LorvexDesign.Typography.tertiaryText)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: LorvexDesign.Spacing.s)
-          }
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-          calendarTimedTaskAccessibilityLabel(
-            title: block.task.title, startMinutes: block.startMin, endMinutes: block.endMin))
-      }
-      ForEach(blocks.sorted { $0.startMin < $1.startMin }) { block in
-        Button {
-          overflowPopoverDayID = nil
-          selectEvent(block.event)
-        } label: {
-          HStack(spacing: LorvexDesign.Spacing.s) {
-            Circle()
-              .fill(eventColor(block.event))
-              .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-              Text(userContent: block.event.title)
-                .font(LorvexDesign.Typography.secondaryText)
-                .lineLimit(1)
-              // The block's own time: its range, or for one day of an event
-              // that runs past midnight its start or "Until 1:30 AM".
-              Text(block.rangeLabel ?? block.timeLabel ?? "")
-                .font(LorvexDesign.Typography.tertiaryText)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: LorvexDesign.Spacing.s)
-            if block.event.editable {
-              Image(systemName: "pencil")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            }
-          }
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!block.event.editable)
-        .accessibilityLabel(calendarEventAccessibilityLabel(block.event))
-      }
-    }
-    .padding(LorvexDesign.Spacing.m)
-    .frame(width: 260, alignment: .leading)
-  }
-
 }

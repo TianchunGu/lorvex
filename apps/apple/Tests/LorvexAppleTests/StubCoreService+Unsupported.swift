@@ -7,6 +7,9 @@ import Testing
 func unsupportedStubCoreOperation() -> LorvexCoreError { .unsupportedOperation("stub") }
 
 extension StubCoreService {
+  func dismissTaskSuggestions(ids: Set<String>) async throws {
+    try await preview.dismissTaskSuggestions(ids: ids)
+  }
   func resolveTaskSuggestion(id: String, decision: TaskSuggestionDecision) async throws -> LorvexTask? {
     try await preview.resolveTaskSuggestion(id: id, decision: decision)
   }
@@ -379,8 +382,8 @@ extension StubCoreService {
   func previewAssistantEdit(id: String) async throws -> AssistantTaskEdit {
     try await preview.previewAssistantEdit(id: id)
   }
-  func undoAssistantEdit(_ reviewed: AssistantTaskEdit) async throws -> UndoAIChangeResult? {
-    try await preview.undoAssistantEdit(reviewed)
+  func undoAssistantEdit(_ reviewed: AssistantTaskEdit, fields: Set<String>?) async throws -> UndoAIChangeResult? {
+    try await preview.undoAssistantEdit(reviewed, fields: fields)
   }
   func undoAIChange(changelogID: String) async throws -> UndoAIChangeResult {
     try await preview.undoAIChange(changelogID: changelogID)
@@ -389,8 +392,16 @@ extension StubCoreService {
     if let taskDelegationError { throw taskDelegationError }
     return try await preview.delegateTask(id: id, request: request)
   }
+  func delegateReviewedTask(_ reviewed: LorvexTask, request: String?) async throws -> LorvexTask {
+    if let taskDelegationError { throw taskDelegationError }
+    return try await preview.delegateReviewedTask(reviewed, request: request)
+  }
   func returnDelegatedTask(id: LorvexTask.ID, result: String?) async throws -> LorvexTask {
     try await preview.returnDelegatedTask(id: id, result: result)
+  }
+  func clearReviewedTaskDelegation(_ reviewed: LorvexTask) async throws -> LorvexTask {
+    if let taskDelegationError { throw taskDelegationError }
+    return try await preview.clearReviewedTaskDelegation(reviewed)
   }
   func clearTaskDelegation(id: LorvexTask.ID) async throws -> LorvexTask {
     if let taskDelegationError { throw taskDelegationError }
@@ -451,7 +462,8 @@ extension StubCoreService {
   func batchMoveTasks(ids: [LorvexTask.ID], toListID listID: LorvexList.ID) async throws
     -> TaskBatchMoveResult
   {
-    throw unsupportedStubCoreOperation()
+    guard forwardsBatchMoves else { throw unsupportedStubCoreOperation() }
+    return try await preview.batchMoveTasks(ids: ids, toListID: listID)
   }
   func batchDeferTasks(ids: [LorvexTask.ID], until date: Date, reason: String?, note: String?)
     async throws -> TaskBatchLifecycleResult

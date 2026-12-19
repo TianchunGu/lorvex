@@ -54,6 +54,9 @@ final class ReviewRatingTests: XCTestCase {
     XCTAssertTrue(editedNote.contains("Leave room for a walk."))
     let saved = app.descendants(matching: .any).matching(identifier: "review.daily.saved").firstMatch
     XCTAssertTrue(saved.waitForExistence(timeout: 8))
+    XCTAssertEqual(saved.label, "Saved")
+    let standardHeight = saved.frame.height
+    XCTAssertGreaterThan(standardHeight, 0)
     XCTAssertTrue(app.keyboards.firstMatch.exists)
     XCTAssertEqual(note.frame.minY, beforeSave, accuracy: 1)
     launchReview(app)
@@ -88,6 +91,9 @@ final class ReviewRatingTests: XCTestCase {
     launchReview(app)
     expectRating("Great", in: mood)
     expectRating("Select", in: energy)
+    XCTAssertTrue(saved.waitForExistence(timeout: 8))
+    XCTAssertGreaterThan(saved.frame.height, standardHeight)
+    XCTAssertLessThanOrEqual(saved.frame.maxY, note.frame.minY)
     XCTAssertGreaterThanOrEqual(energy.frame.minY, mood.frame.maxY)
     for _ in 0..<4 where !energy.isHittable { app.swipeUp() }
     capture(app, "Two controls at accessibility text size")
@@ -176,6 +182,95 @@ final class ReviewRatingTests: XCTestCase {
       XCTAssertTrue(todayRow.waitForExistence(timeout: 8))
       XCTAssertFalse(start.exists)
     }
+  }
+
+  @MainActor func testSwitchJournalFieldsWhileWritingALongNote() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    launchReview(app)
+    let summary = app.textFields["review.daily.summary"]
+    XCTAssertTrue(summary.waitForExistence(timeout: 12))
+    let unused = ["wins", "blockers"].filter { !app.textFields["review.daily.\($0)"].exists }
+    summary.tap()
+    let intro = String(UUID().uuidString.prefix(6))
+    app.typeText(intro + String(repeating: "\nOne line.", count: 10))
+    let menu = app.buttons["review.daily.fieldMenu"]
+    XCTAssertTrue(menu.waitForExistence(timeout: 5))
+    let done = app.buttons["review.daily.keyboardDone"]
+    captureWithKeyboard("Long entry with keyboard")
+    XCTAssertGreaterThanOrEqual(menu.frame.height, 44)
+    XCTAssertGreaterThanOrEqual(done.frame.height, 44)
+    XCTAssertLessThanOrEqual(summary.frame.maxY, menu.frame.minY - 4)
+    XCTAssertGreaterThanOrEqual(summary.frame.minY, app.segmentedControls["review.mode.picker"].frame.maxY)
+    menu.tap()
+    let learnings = app.buttons["review.daily.jump.learnings"]
+    XCTAssertTrue(learnings.waitForExistence(timeout: 4), app.debugDescription)
+    captureWithKeyboard("Prompt menu")
+    learnings.tap()
+    let field = app.textFields["review.daily.learnings"]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    let answer = String(UUID().uuidString.prefix(6))
+    app.typeText(answer)
+    expectJournalText(field, contains: answer)
+    XCTAssertTrue(app.keyboards.firstMatch.exists)
+    XCTAssertTrue(field.isHittable)
+    captureWithKeyboard("Writing below a long entry")
+    menu.tap()
+    app.buttons["review.daily.jump.summary"].tap()
+    let secondNote = String(UUID().uuidString.prefix(6))
+    app.typeText(secondNote)
+    expectJournalText(summary, contains: secondNote)
+    menu.tap()
+    app.buttons["review.daily.jump.learnings"].tap()
+    let secondAnswer = String(UUID().uuidString.prefix(6))
+    app.typeText(secondAnswer)
+    expectJournalText(field, contains: secondAnswer)
+    app.buttons["review.daily.keyboardDone"].tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    launchReview(app)
+    expectJournalText(summary, contains: intro)
+    expectJournalText(summary, contains: secondNote)
+    expectJournalText(field, contains: answer)
+    expectJournalText(field, contains: secondAnswer)
+    for name in unused { XCTAssertFalse(app.textFields["review.daily.\(name)"].exists) }
+
+    // Reopen an existing paragraph near the top. Its editor may already
+    // be at the line limit and will not grow when text is inserted.
+    summary.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.04)).tap()
+    XCTAssertTrue(menu.waitForExistence(timeout: 5))
+    let revision = String(UUID().uuidString.prefix(6))
+    app.typeText(revision)
+    expectJournalText(summary, contains: revision)
+    captureWithKeyboard("Editing the first line after relaunch")
+    XCTAssertLessThanOrEqual(summary.frame.maxY, menu.frame.minY - 4)
+    XCTAssertGreaterThanOrEqual(summary.frame.minY, app.segmentedControls["review.mode.picker"].frame.maxY)
+    // Drag down beside the text on a phone with a software keyboard.
+    // A hardware keyboard can leave an entire keyplane offscreen in the accessibility tree.
+    let keyboard = app.keyboards.firstMatch
+    if UIDevice.current.userInterfaceIdiom == .phone && keyboard.frame.intersects(app.frame) {
+      let origin = app.coordinate(withNormalizedOffset: .zero)
+      let start = origin.withOffset(CGVector(dx: 14, dy: menu.frame.minY - 60))
+      let end = origin.withOffset(CGVector(dx: 14, dy: app.frame.height - 4))
+      start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    } else {
+      done.tap()
+    }
+    XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+  }
+
+  @MainActor private func captureWithKeyboard(_ name: String) {
+    // The menu and keyboard can be hosted outside the app window.
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  @MainActor private func expectJournalText(_ field: XCUIElement, contains text: String) {
+    let predicate = NSPredicate(format: "exists == true AND value CONTAINS %@", text)
+    XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: field)], timeout: 6), .completed)
   }
 
   @MainActor func testFinishMultilineJournalWithoutLeavingReview() throws {
