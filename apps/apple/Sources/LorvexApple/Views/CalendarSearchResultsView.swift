@@ -40,7 +40,8 @@ struct CalendarSearchResultsView: View {
   }
 
   private var loadKey: ReloadKey {
-    let scope = Scope(query: store.trimmedSearchText, duplicates: store.calendarDuplicateGrouping.rawValue,
+    let scope = Scope(
+      query: store.trimmedSearchText, duplicates: store.calendarDuplicateGrouping.rawValue,
       today: store.logicalTodayDateString)
     return ReloadKey(scope: scope, timeline: store.calendarTimelineLoadToken, retry: retry)
   }
@@ -83,14 +84,17 @@ struct CalendarSearchResultsView: View {
     case nil:
       ProgressView().controlSize(.small)
     case .failed:
-      Button(String(localized: "common.try_again", defaultValue: "Try Again",
-        table: "Localizable", bundle: LorvexL10n.bundle)) {
+      Button(
+        String(
+          localized: "common.try_again", defaultValue: "Try Again",
+          table: "Localizable", bundle: LorvexL10n.bundle)
+      ) {
         response = nil
         retry &+= 1
       }
     case .loaded(let days):
       if days.isEmpty {
-        LorvexEmptyStatePanel(model: emptyState)
+        WorkspaceSearchMiss(query: store.trimmedSearchText) { store.searchText = "" }
       } else {
         results(days)
       }
@@ -174,29 +178,5 @@ struct CalendarSearchResultsView: View {
     calendar.isDate(date, equalTo: Date(), toGranularity: .year)
       ? LorvexDateFormatters.string(date, template: "MMMd", timeZone: calendar.timeZone)
       : LorvexDateFormatters.string(date, dateStyle: .medium, timeZone: calendar.timeZone)
-  }
-
-  private var emptyState: LorvexEmptyStateModel {
-    LorvexEmptyStateModel(
-      title: String(
-        format: String(
-          localized: "calendar.search.empty_title", defaultValue: "No Results for “%@”",
-          table: "Localizable", bundle: LorvexL10n.bundle),
-        store.trimmedSearchText),
-      message: String(
-        localized: "calendar.search.empty_message",
-        defaultValue: "Check the spelling or try a different search.",
-        table: "Localizable", bundle: LorvexL10n.bundle),
-      systemImage: "magnifyingglass",
-      tint: .secondary,
-      action: LorvexEmptyStateAction(
-        title: String(
-          localized: "common.clear_search", defaultValue: "Clear Search", table: "Localizable",
-          bundle: LorvexL10n.bundle),
-        systemImage: "xmark.circle"
-      ) {
-        store.searchText = ""
-      }
-    )
   }
 }

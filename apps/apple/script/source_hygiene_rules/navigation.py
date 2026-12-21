@@ -64,8 +64,6 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), 'defaultValue: "View Options"'),
     ('absent', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), 'defaultValue: "Options"'),
     ('absent', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), '.labelsHidden()'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), '.buttonStyle(WorkspaceToolbarButtonStyle())'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), 'Text(label)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), '.help(label)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), '.accessibilityLabel(label)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), 'Label(\n        selectionActionsLabel,'),
@@ -77,7 +75,7 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), 'struct WorkspaceHeaderIdentity<Accessory: View>: View'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), '.accessibilityIdentifier(accessibilityIdentifier)'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), 'Plan surfaces should not each tune their own title font'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), '.font(LorvexDesign.Typography.screenTitle)'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), '.font(LorvexDesign.Typography.screenTitle'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), '.frame(minWidth: 240, idealWidth: 360, maxWidth: 560, alignment: .leading)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), 'struct WorkspaceHeaderActionStyle: ViewModifier'),
     ('absent', ('file', 'Sources/LorvexApple/Views/WorkspaceTaskColumn.swift'), 'func workspaceHeaderActionStyle() -> some View'),
@@ -137,7 +135,7 @@ RULES = [
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceComponents.swift'), '.accessibilityIdentifier("tasks.initialLoading")'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceComponents.swift'), '"tasks.loading.title"'),
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceComponents.swift'), 'WorkspaceTaskDisclosureHeader('),
-    ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'tint: .secondary'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceSearchMiss.swift'), '.foregroundStyle(.secondary)'),
     ('absent', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceComponents.swift'), 'DisclosureGroup(isExpanded:'),
     # --- macOSTaskWorkspaceIsOneFlatListOnTwoColumns ---
     ('contains', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceComponents.swift'), 'struct TaskOpenRows: View'),
@@ -171,8 +169,8 @@ RULES = [
     ('absent', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), 'LorvexFlowLayout('),
     ('absent', ('file', 'Sources/LorvexApple/Views/TasksWorkspaceHeader.swift'), '.frame(minWidth: 240, idealWidth: 360, maxWidth: 560, alignment: .leading)'),
     ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'LorvexEmptyStatePanel('),
-    ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'var tasksEmptyState: LorvexEmptyStateModel?'),
-    ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'LorvexEmptyStatePanel(model: tasksEmptyState)'),
+    ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'var priorityEmptyState: LorvexEmptyStateModel?'),
+    ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'LorvexEmptyStatePanel(model: priorityEmptyState)'),
     ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'LorvexEmptyStateAction('),
     ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'store.searchText = ""'),
     ('contains', ('join', ['Sources/LorvexApple/Views/TasksWorkspaceView.swift', 'Sources/LorvexApple/Views/TasksWorkspaceState.swift']), 'store.taskWorkspacePriorityFilter = nil'),
@@ -227,8 +225,8 @@ RULES = [
     # The Inbox is the list every task falls back to; the catalog card (More
     # menu and context menu) and the sidebar row's context menu leave out
     # Archive and Delete for it, as the iPhone list menu does.
-    ('contains', ('file', 'Sources/LorvexApple/Views/ListCatalogRow.swift'), '    if !list.isInbox {\n      Divider()'),
-    ('contains', ('file', 'Sources/LorvexApple/Views/SidebarListSection.swift'), 'if !list.isInbox {\n                        Divider()'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/ListCatalogRow.swift'), 'if !list.isInbox { Divider()'),
+    ('contains', ('file', 'Sources/LorvexApple/Views/SidebarListSection.swift'), 'if !list.isInbox { Divider()'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceSelectableTaskRow.swift'), 'if isBatchSelected'),
     ('contains', ('file', 'Sources/LorvexApple/Views/WorkspaceSelectableTaskRow.swift'), '.fill(.tint.opacity(0.035))'),
     ('absent', ('file', 'Sources/LorvexApple/Views/WorkspaceSelectableTaskRow.swift'), 'HStack(alignment: .top'),

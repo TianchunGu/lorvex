@@ -6,6 +6,28 @@ everyday commands are in `apps/apple/CLAUDE.md`; this page holds the detail
 behind them. Commands run from `apps/apple`; `$S` stands for a scratch
 directory outside the repository.
 
+## Swift style
+
+Run `script/swift_style.py` for the same read-only source check as the static
+tier. Run `script/swift_style.py --fix` to apply layout across both packages,
+then inspect the diff. Use the selected Xcode toolchain (the initial pass used
+Swift 6.4.4). The two-space, 120-column configuration leaves syntax rewrite
+rules off. The formatter skips the files pinned by the v1 backup contract.
+Running the formatter recursively over the repository would change locked
+sources and include downloaded dependencies.
+
+SwiftLint checks both production trees, including frozen sources. Its five
+rules catch forced casts and tries, repeated conditions and dictionary keys,
+and lost notification observer tokens. Tests use throwing fixtures, so only
+the formatter checks them. The first run fetches the pinned portable macOS
+release from GitHub. The script verifies its archive and executable and reuses
+the binary under `.build/tools` until that cache is cleaned. When updating
+the pin, check both hashes, exercise each rule on a failing example, and
+run the gate against both packages. Neither tool runs on each Xcode build.
+
+To skip the initial layout commit in local blame output, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` from the repository root.
+
 ## Builds and tests
 
 - The **LorvexMobileUITests** scheme in the generated Xcode project checks the
@@ -35,12 +57,9 @@ directory outside the repository.
   under SwiftPM. Check iOS code with `script/ios_sim_build.sh` and watchOS code
   with `script/watch_sim_build.sh`.
 - Run the full `swift test -j 4` before every commit that touches Swift.
-  Source-pin tests (for example `MobileRegularLayoutParityTests`,
-  `MobileViewEntrypointTests`, `MacHitTargetSourceTests`) and
-  `script/verify_source_hygiene.py` match literal source fragments and file
-  names, and a `--filter` run skips them. Before rewording or deleting a line in
-  a view, search `Tests/` and the hygiene script for it, and update them in the
-  same commit.
+  Some source checks still depend on file names and source fragments. The
+  Python hygiene gate folds Swift line wraps. Prefer testing the behavior
+  directly when changing an implementation. Run the full suite before pushing.
 - `--filter` matches type and function names, never a `@Suite("display name")`.
 - Gate on the test command's own exit code, never on a `grep` of its log.
 - A language server's background index (an editor's, or one an agent starts
@@ -73,9 +92,11 @@ directory outside the repository.
   types; `#expect(try await …)` prints `<not evaluated>` on failure. A test
   using `UndoManager` sets `groupsByEvent = false` and groups explicitly. A
   test that would reach live EventKit injects `authorizationStatusProvider`.
-- `script/verify_static_gates.sh` runs every static gate (Python gates, their
-  unit tests, the schema embed check, the public-safety scan) in about 30
-  seconds, builds and launches nothing, and is the check before each push.
+- Before pushing, run `script/verify_static_gates.sh`. It inspects the evaluated
+  SwiftPM manifest and runs the MCP helper against a temporary database,
+  building the helper if needed. Run it separately from Swift tests to avoid
+  waiting for the same build directory. Reserve `script/verify_all.sh` for
+  an isolated machine because that also launches the app on its managed store.
 
 ## Probe suites
 
@@ -100,7 +121,7 @@ throwaway probe `ZZ<Topic>Tests.swift` and delete it afterward; never overwrite
 | `ZZTwoWritersContentionProbeTests` | two services on one on-disk database, as the app and the MCP host are two processes on one file, writing and reading at the same time (updates, long batch creates, preferences, exports): no write may fail with a busy error, none may be lost, and `integrity_check` must stay `ok` | `CONTENTION_RUN=1` (required), `CONTENTION_ROUNDS`, `CONTENTION_SHARED=1` (one service, as a baseline) |
 | `ZZMCPToolFuzzProbeTests` | every MCP tool with schema-generated hostile arguments | `MCPFUZZ_RUN=1` (required), `MCPFUZZ_SEED`, `MCPFUZZ_ROUNDS`, `MCPFUZZ_ONLY=a,b`, `MCPFUZZ_SHOW` with `MCPFUZZ_SHOW_FILE`; modes `MCPFUZZ_HOSTS=1`, `MCPFUZZ_RECUR=1`, `MCPFUZZ_PARITY=1`, `MCPFUZZ_HABITS=1` |
 | `ZZMarkdownDepthProbeTests` | deeply nested markdown | `PROBE_KIND=quote\|dash\|ordered\|emph\|quotedash\|spawn`, `PROBE_N` |
-| `ZZReviewDraftProbeTests`, `ZZStaleSelectedProbeTests` | review drafts; stale selected task | `REVIEW_PROBE`; `STALE_PROBE`, `REOPEN_PROBE` |
+| `ZZStaleSelectedProbeTests` | stale selected task | `STALE_PROBE`, `REOPEN_PROBE` |
 | `ZZScratchRenderTests`, `ZZTimeChipRenderProbeTests`, `ZZDropProbeTests`, `ZZWeekGridDropProbeTests` | view renders and synthetic drops | `LORVEX_SCRATCH_DIR` |
 
 Notes:

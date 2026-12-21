@@ -45,7 +45,6 @@ struct MobileTodayPage: View {
   /// Opens the schedule sheet on layouts without a standing schedule pane.
   let openSchedule: (() -> Void)?
   let chooseTask: () -> Void
-  let stripSegments: [LorvexDayStrip.Segment]
   let appointment: MobileTodayAppointment?
   let openEvent: (CalendarTimelineEvent) -> Void
 
@@ -59,7 +58,7 @@ struct MobileTodayPage: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   /// Insets for the rows drawn on the page ground rather than in a card: the
-  /// header, the strip, and the well line up with the cards' edges.
+  /// header and the well line up with the cards' edges.
   private static let groundInsets = EdgeInsets(
     top: LorvexDesign.Spacing.xs, leading: 0, bottom: LorvexDesign.Spacing.xs, trailing: 0)
 
@@ -74,14 +73,9 @@ struct MobileTodayPage: View {
           groundEdge
           Group {
             header
-            if openSchedule == nil, !stripSegments.isEmpty {
-              LorvexDayStrip(segments: stripSegments, nowMinutes: nowMinutes,
-                range: store.todayStripRange(for: stripSegments))
-                .padding(.vertical, LorvexDesign.Spacing.s)
-                .accessibilityIdentifier("today.strip")
-            }
             if openSchedule != nil, let appointment, joinedAppointment == nil,
-              appointment.phase != .next || nextTask == nil {
+              appointment.phase != .next || nextTask == nil
+            {
               MobileTodayAppointmentRow(appointment: appointment, day: store.logicalTodayString, open: openEvent)
             }
             if let overbooked = page.overbooked {
@@ -93,7 +87,7 @@ struct MobileTodayPage: View {
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        // The header, strip, and well introduce the list under them, so the
+        // The header and well introduce the list under them, so the
         // list follows closer than the gap between two cards.
         .mobileListSectionSpacing(LorvexDesign.Spacing.m)
       }
@@ -108,8 +102,12 @@ struct MobileTodayPage: View {
             taskRow(item)
               .environment(\.lorvexFeaturedTask, true)
               .listRowSeparator(.hidden, edges: .bottom)
-            MobileTodayWorkAction(store: store, item: item, cue: workCue, showsCountdown: joinedAppointment == nil && nextTask == nil)
-              .listRowInsets(EdgeInsets(top: 0, leading: LorvexDesign.Spacing.l,
+            MobileTodayWorkAction(
+              store: store, item: item, cue: workCue, showsCountdown: joinedAppointment == nil && nextTask == nil
+            )
+            .listRowInsets(
+              EdgeInsets(
+                top: 0, leading: LorvexDesign.Spacing.l,
                 bottom: LorvexDesign.Spacing.m, trailing: LorvexDesign.Spacing.l))
             if let task = nextTask, let time = task.time, let next = workCue.upcoming {
               MobileTodayAgendaLink(
@@ -121,7 +119,8 @@ struct MobileTodayPage: View {
               }
               .accessibilityIdentifier("today.work.nextTask")
             } else if let joinedAppointment, let next = workCue.upcoming {
-              MobileTodayAppointmentRow(appointment: joinedAppointment, day: store.logicalTodayString,
+              MobileTodayAppointmentRow(
+                appointment: joinedAppointment, day: store.logicalTodayString,
                 minutesAway: next.minutesAway, open: openEvent)
             }
           }
@@ -163,9 +162,12 @@ struct MobileTodayPage: View {
     .suggestionReview(store: store, selection: $suggestion)
     .sheet(isPresented: Binding(get: { planningDay != nil }, set: { if !$0 { planningDay = nil } })) {
       if let day = planningDay, let tomorrow = LorvexDateFormatters.ymdUTCAddingDays(day, days: 1),
-        let load = page.overbooked {
-        MobileReviewTomorrowPlan(store: store, dayKey: tomorrow, tasks: load.planningRows,
-          todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id))) { chosen, committed in
+        let load = page.overbooked
+      {
+        MobileReviewTomorrowPlan(
+          store: store, dayKey: tomorrow, tasks: load.planningRows,
+          todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id))
+        ) { chosen, committed in
           await store.moveTodayOverflow(chosen, on: day, tomorrow: tomorrow, onCommitted: committed)
         }
       }
@@ -196,9 +198,18 @@ struct MobileTodayPage: View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       LorvexDayHeading(
         date: MobileTodayCalmCopy.dateLine(logicalDay: store.logicalTodayString),
-        facts: MobileTodayCalmCopy.facts(page.facts, workIsStated: page.overbooked != nil,
+        page: page,
+        facts: MobileTodayCalmCopy.facts(
+          page.facts, workIsStated: page.overbooked != nil,
           hasCalendarEntries: !store.todayScheduleEvents.isEmpty),
-        nowMinutes: nowMinutes)
+        nowMinutes: nowMinutes,
+        missingEstimate: String(
+          localized: "task_detail.picker.no_length", defaultValue: "No Estimate", table: "Localizable",
+          bundle: MobileL10n.bundle),
+        delegated: MobileTaskDisplayText.delegation(.withAssistant),
+        done: MobileTodayCalmCopy.done,
+        shortEvents: MobileCalendarCounts.label(events: page.remainingMeetings, tasks: 0),
+        open: { id in store.openTaskRouteOnCurrentStack(id) })
       let briefing = LorvexCalmToday.briefing(from: store.snapshot.today.briefing)
       if briefing != nil || !store.reviewCards.isEmpty {
         briefingView(briefing)
@@ -224,7 +235,8 @@ struct MobileTodayPage: View {
             .foregroundStyle(.primary)
             .lorvexLineClamp(
               dynamicTypeSize.isAccessibilitySize ? 2 : 4,
-              isClamped: !showsFullBriefing, hidesText: $briefingHidesText)
+              isClamped: !showsFullBriefing, hidesText: $briefingHidesText
+            )
             .accessibilityIdentifier("today.briefing")
           if briefingHidesText {
             Button {
@@ -289,7 +301,8 @@ struct MobileTodayPage: View {
 
   private var joinedAppointment: MobileTodayAppointment? {
     guard portion == .whole, openSchedule != nil, let appointment, appointment.phase == .next,
-      workCue?.upcoming?.destination == .event(appointment.event.id) else { return nil }
+      workCue?.upcoming?.destination == .event(appointment.event.id)
+    else { return nil }
     return appointment
   }
 
@@ -299,8 +312,10 @@ struct MobileTodayPage: View {
         taskRow(item)
         if let workCue, workCue.taskID == item.id, case .reviewConflict(let event) = workCue.action {
           Label {
-            Text(String(localized: "today.work.conflict", defaultValue: "Overlaps \(event)",
-              table: "Localizable", bundle: MobileL10n.bundle))
+            Text(
+              String(
+                localized: "today.work.conflict", defaultValue: "Overlaps \(event)",
+                table: "Localizable", bundle: MobileL10n.bundle))
           } icon: {
             Image(systemName: "calendar")
           }
@@ -365,7 +380,8 @@ struct MobileTodayPage: View {
   // MARK: Habits
 
   private func routine(_ catalog: HabitCatalogSnapshot) -> some View {
-    TodayHabitRoutine(catalog: catalog, day: store.logicalTodayString, nowMinutes: nowMinutes,
+    TodayHabitRoutine(
+      catalog: catalog, day: store.logicalTodayString, nowMinutes: nowMinutes,
       checkIn: { _ = await store.checkInHabit($0, on: store.logicalTodayString) },
       undoOne: { await store.undoOneHabitCheckIn($0) },
       skip: { _ = await store.toggleHabitSkip($0) }
@@ -401,7 +417,11 @@ struct MobileTodayPage: View {
     }
     if leads { remainingWork(items) }
     if separateGrid {
-      Section { otherHabits(habits) } header: { habitsHeader }
+      Section {
+        otherHabits(habits)
+      } header: {
+        habitsHeader
+      }
     }
   }
 
@@ -436,7 +456,9 @@ struct MobileTodayPage: View {
   private var habitsHeader: some View {
     // Habits has no place in the iPhone tab bar, so it opens on Today's own
     // stack with a back button to the day.
-    Button { store.routePath.append(.workspace(.habits)) } label: {
+    Button {
+      store.routePath.append(.workspace(.habits))
+    } label: {
       HStack(spacing: LorvexDesign.Spacing.xxs) {
         Text(MobileTodayCalmCopy.habitsLabel)
         Image(systemName: "chevron.forward")
@@ -510,7 +532,9 @@ struct MobileTodayPage: View {
     Button(MobileTodayCalmCopy.openDetails, systemImage: "pencil") { editHabit(habit) }
     if habit.offersResetToday {
       Button(
-        String(localized: "habits.detail.reset", defaultValue: "Reset Today", table: "Localizable", bundle: MobileL10n.bundle),
+        String(
+          localized: "habits.detail.reset", defaultValue: "Reset Today", table: "Localizable", bundle: MobileL10n.bundle
+        ),
         systemImage: "arrow.counterclockwise"
       ) {
         Task { await store.uncompleteHabit(habit) }

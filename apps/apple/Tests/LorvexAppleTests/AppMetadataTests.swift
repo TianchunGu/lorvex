@@ -49,7 +49,7 @@ func appMetadataMatchesAppleDistributionIdentity() {
   #expect(AppMetadata.appGroupIdentifier == "group.com.lorvex.apple")
   #expect(AppMetadata.cloudKitContainerIdentifier == "iCloud.com.lorvex.apple")
   #expect(AppMetadata.marketingVersion == "1.0.7")
-  #expect(AppMetadata.buildVersion == "245")
+  #expect(AppMetadata.buildVersion == "251")
   // Derived, not a third literal: the marketing and build values are pinned
   // above, so a build bump must not require editing a duplicate of them here.
   #expect(
@@ -132,8 +132,9 @@ func publicContactURLsPointAtLorvexAppNotGitHub() {
 @Test
 func assistantGuideUsesTheAppLanguage() {
   for language in AppLanguage.selectable {
-    #expect(LorvexWebLinks.assistantGuide(language: language)
-      == "https://lorvex.app/\(language.rawValue)/mcp/")
+    #expect(
+      LorvexWebLinks.assistantGuide(language: language)
+        == "https://lorvex.app/\(language.rawValue)/mcp/")
   }
   #expect(!LorvexWebLinks.assistantGuide(language: .system).contains("/system/"))
 }

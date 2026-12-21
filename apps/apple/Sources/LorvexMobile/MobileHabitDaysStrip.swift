@@ -36,10 +36,13 @@ struct MobileHabitDaysStrip: View {
     } label: {
       HStack(spacing: LorvexDesign.Spacing.s) {
         Image(systemName: "calendar")
-        Text(selected.isToday
-          ? String(localized: "habits.detail.today", defaultValue: "Today", table: "Localizable", bundle: MobileL10n.bundle)
-          : LorvexDateFormatters.string(selected.date, template: "EEEMMMd", timeZone: .gmt))
-          .fixedSize(horizontal: false, vertical: true)
+        Text(
+          selected.isToday
+            ? String(
+              localized: "habits.detail.today", defaultValue: "Today", table: "Localizable", bundle: MobileL10n.bundle)
+            : LorvexDateFormatters.string(selected.date, template: "EEEMMMd", timeZone: .gmt)
+        )
+        .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
         Image(systemName: "chevron.up.chevron.down").imageScale(.small)
       }
@@ -62,6 +65,9 @@ struct MobileHabitDaysStrip: View {
               .foregroundStyle(Color.primary.opacity(0.72))
             Text(LorvexDateFormatters.dayNumber(day.date, timeZone: .gmt))
               .font(.body.weight(active || day.isToday ? .bold : .regular).monospacedDigit())
+              .foregroundStyle(active ? LorvexDesign.Palette.card : Color.primary)
+              .frame(minWidth: 32, minHeight: 32)
+              .background(active ? Color.primary : .clear, in: Circle())
             mark(day)
               .font(.caption.weight(.bold))
               .frame(minHeight: 16)
@@ -70,13 +76,6 @@ struct MobileHabitDaysStrip: View {
           .padding(.horizontal, LorvexDesign.Spacing.xs)
           .padding(.vertical, LorvexDesign.Spacing.s)
           .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
-          .background {
-            if active {
-              RoundedRectangle(cornerRadius: LorvexDesign.Radius.m, style: .continuous)
-                .fill(LorvexDesign.Palette.accent.opacity(0.12))
-                .strokeBorder(LorvexDesign.Palette.accent, lineWidth: 1.5)
-            }
-          }
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -111,7 +110,8 @@ extension MobileHabitDay {
 
   var reading: String {
     if skipped {
-      return String(localized: "habits.detail.heatmap.legend.skipped", defaultValue: "Skipped",
+      return String(
+        localized: "habits.detail.heatmap.legend.skipped", defaultValue: "Skipped",
         table: "Localizable", bundle: MobileL10n.bundle)
     }
     return "\(count.formatted()) / \(target.formatted())"

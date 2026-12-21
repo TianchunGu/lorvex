@@ -219,9 +219,11 @@ struct MobileAccessibilityStructureTests {
   @Test("decorative glyphs are not read")
   func decorativeGlyphsAreHidden() throws {
     let moved = try Self.source("Sources/LorvexCore/Support/LorvexReviewMovedList.swift")
-    #expect(Self.follows(".accessibilityHidden(true)", "Image(systemName: \"checkmark.circle.fill\")", in: moved, within: 300))
-    let habit = try Self.source("Sources/LorvexMobile/MobileHabitDetailPanel.swift")
-    #expect(Self.follows(".accessibilityHidden(true)", "Image(systemName: \"sparkles\")", in: habit, within: 200))
+    #expect(
+      Self.follows(".accessibilityHidden(true)", "Image(systemName: \"checkmark.circle.fill\")", in: moved, within: 300)
+    )
+    let tile = try Self.source("Sources/LorvexMobile/MobileIconTile.swift")
+    #expect(Self.follows(".accessibilityHidden(true)", "Image(systemName:", in: tile, within: 240))
   }
 
   @Test("a selectable task row's checkbox is not read, and each select button carries the label")
@@ -261,7 +263,9 @@ struct MobileAccessibilityStructureTests {
   @Test("the facts line is static text and the review's section action has a full-size tap target")
   func factsLineAndSectionAction() throws {
     let facts = try Self.source("Sources/LorvexCore/Support/LorvexFactsLine.swift")
-    #expect(Self.follows(".accessibilityAddTraits(.isStaticText)", ".accessibilityElement(children: .ignore)", in: facts, within: 100))
+    #expect(
+      Self.follows(
+        ".accessibilityAddTraits(.isStaticText)", ".accessibilityElement(children: .ignore)", in: facts, within: 100))
     let list = try Self.source("Sources/LorvexCore/Support/LorvexReviewTaskList.swift")
     #expect(list.contains(".padding(.vertical, -Self.actionTapPadding)"))
     #expect(list.contains("actionTapPadding: CGFloat = 13"))
@@ -273,10 +277,12 @@ struct MobileAccessibilityStructureTests {
   func capturePreviewLineWrapsAtAccessibilitySizes() throws {
     let preview = try Self.source("Sources/LorvexMobile/MobileCapturePreview.swift")
     for label in ["Text(preview.addsLine)", "Text(userContent: result.title)", "Text(userContent: word.label)"] {
-      #expect(Self.follows(".fixedSize(horizontal: false, vertical: true)", label, in: preview, within: 200), "\(label)")
+      #expect(
+        Self.follows(".fixedSize(horizontal: false, vertical: true)", label, in: preview, within: 200), "\(label)")
     }
     #expect(!preview.contains(".lineLimit("))
-    #expect(Self.follows("Toggle(", ".accessibilityRepresentation", in: preview, within: 100))
+    #expect(preview.contains("Toggle(isOn: $keepsOriginalTitle)"))
+    #expect(preview.contains(".toggleStyle(.switch)"))
   }
 
   // MARK: Tap targets
@@ -473,12 +479,9 @@ struct MobileAccessibilityStructureTests {
     let panel = try Self.source("Sources/LorvexMobile/MobileHabitDetailPanel.swift")
     // A bordered button at the regular size is 34 pt tall; the large size is a thumb-sized target.
     #expect(Self.follows(".controlSize(.large)", "private func completeAction", in: panel, within: 1100))
-    #expect(Self.follows(".controlSize(.large)", "private var editAction", in: panel, within: 500))
-    // Keep infrequent actions visually secondary without shrinking their targets.
-    // HabitDayTests also checks the rendered height of both controls.
-    #expect(Self.follows(".tint(.primary)", "private var archiveAction", in: panel, within: 400))
-    #expect(Self.follows(".mobileDeleteConfirmation(", "private var deleteAction", in: panel, within: 650))
-    #expect(Self.follows(".controlSize(.large)", "private var archiveAction", in: panel, within: 400))
-    #expect(Self.follows(".controlSize(.large)", "private var deleteAction", in: panel, within: 400))
+    for control in ["editAction", "moreActions"] {
+      #expect(Self.follows(".frame(minWidth: 44, minHeight: 44)", "private var " + control, in: panel, within: 1150))
+    }
+    #expect(Self.follows(".mobileDeleteConfirmation(", "private var moreActions", in: panel, within: 1400))
   }
 }

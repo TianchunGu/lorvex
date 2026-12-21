@@ -32,10 +32,14 @@ struct MobileCalendarColumnHeaders: View {
         let spokenDay = MobileCalendarDayName.spoken(
           day.date, isToday: day.dayKey == todayKey, calendar: calendar)
         if let onOpenDay {
-          Button { onOpenDay(day.date) } label: { label(for: day) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(spokenDay)
-            .accessibilityAddTraits(.isButton)
+          Button {
+            onOpenDay(day.date)
+          } label: {
+            label(for: day)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(spokenDay)
+          .accessibilityAddTraits(.isButton)
         } else {
           // The weekday and the date are one stop that names the day, so a
           // swipe reads the columns left to right rather than every weekday
@@ -162,7 +166,7 @@ struct MobileCalendarAllDayStrip: View {
   }
 
   private func rows(hasContent: Bool) -> some View {
-    let spanRows = pageWidth > gutterWidth && columns.count > 1 ? MobileCalendarAllDaySpans.rows(in: columns) : []
+    let spanRows = pageWidth > gutterWidth && columns.count > 1 ? CalendarAllDaySpans.rows(in: columns) : []
     let spansByColumn = spanRows.joined().reduce(into: [Int: Set<String>]()) { result, span in
       for column in span.columns {
         result[column, default: []].insert(span.event.id)
@@ -190,7 +194,7 @@ struct MobileCalendarAllDayStrip: View {
     .frame(minHeight: 24)
   }
 
-  private func spanRow(_ spans: [MobileCalendarAllDaySpans.Span]) -> some View {
+  private func spanRow(_ spans: [CalendarAllDaySpans.Span]) -> some View {
     let dayWidth = (pageWidth - gutterWidth) / CGFloat(columns.count)
     return HStack(spacing: 0) {
       ForEach(Array(spans.enumerated()), id: \.element.id) { index, span in
@@ -349,8 +353,10 @@ struct MobileCalendarAllDayStrip: View {
     )
     .accessibilityValue(
       isOverdue
-        ? String(localized: "calendar.task.overdue", defaultValue: "Overdue", table: "Localizable", bundle: MobileL10n.bundle)
-        : "")
+        ? String(
+          localized: "calendar.task.overdue", defaultValue: "Overdue", table: "Localizable", bundle: MobileL10n.bundle)
+        : ""
+    )
     .accessibilityAction { onTapTask(task) }
     .accessibilityAction(named: Text(toggleLabel)) { onToggleTask(task) }
     .accessibilityIdentifier("mobileCalendar.allDayTask")
@@ -372,14 +378,14 @@ struct MobileCalendarAllDayStrip: View {
           .font(compact ? LorvexDesign.CalendarMetrics.compactBlockText : LorvexDesign.Typography.tertiaryText)
       }
     }
-      .padding(.horizontal, compact ? LorvexDesign.Spacing.xs : LorvexDesign.Spacing.sm)
-      .padding(.vertical, LorvexDesign.Spacing.xxs)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
-      .overlay(alignment: .leading) {
-        Rectangle().fill(color).frame(width: 2).clipShape(
-          RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
-      }
+    .padding(.horizontal, compact ? LorvexDesign.Spacing.xs : LorvexDesign.Spacing.sm)
+    .padding(.vertical, LorvexDesign.Spacing.xxs)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
+    .overlay(alignment: .leading) {
+      Rectangle().fill(color).frame(width: 2).clipShape(
+        RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
+    }
   }
 
   /// An all-day event reads as one ("All day event Offsite"); a timed event of
@@ -403,7 +409,8 @@ struct MobileCalendarAllDayStrip: View {
       formatter.dateStyle = .medium
       formatter.timeStyle = .none
       let start = PlannedDayBridge.displayDate(forLogicalDay: event.startDate, timeZone: calendar.timeZone) ?? day.date
-      let end = PlannedDayBridge.displayDate(forLogicalDay: event.lastOccupiedDay, timeZone: calendar.timeZone) ?? last.date
+      let end =
+        PlannedDayBridge.displayDate(forLogicalDay: event.lastOccupiedDay, timeZone: calendar.timeZone) ?? last.date
       return [label, formatter.string(from: start, to: end)].joined(separator: ", ")
     }
     return MobileCalendarBlockLabel.appendingDay(label, of: columns.count > 1 ? day.date : nil, calendar: calendar)
@@ -445,37 +452,14 @@ struct MobileCalendarHourGutter: View {
 
   let calendar: Calendar
   let gutterWidth: CGFloat
+  let clock: LorvexProductDayClock?
   let hourHeight: CGFloat
   let anchorHour: Int
 
   var body: some View {
-    let labels = LorvexDateFormatters.hourLabels(timeZone: calendar.timeZone)
-    VStack(spacing: 0) {
-      ForEach(0..<24, id: \.self) { hour in
-        Text(labels[hour])
-          .font(LorvexDesign.Typography.tertiaryText).foregroundStyle(.secondary)
-          .frame(width: gutterWidth - Self.labelInset, height: hourHeight, alignment: .topTrailing)
-          .modifier(MobileDayAnchorModifier(hour: hour, anchorHour: anchorHour))
-      }
-    }
-    .frame(width: gutterWidth)
-  }
-}
-
-enum MobileDayScrollAnchor: Hashable {
-  case hour(Int)
-
-  /// The margin above the hours' scroll content, so the hour scrolled to the
-  /// top keeps its label and the blocks that start on it clear of the divider
-  /// over the grid.
-  static let topClearance: CGFloat = 10
-}
-
-/// Tags the chosen gutter row as the scroll anchor.
-struct MobileDayAnchorModifier: ViewModifier {
-  let hour: Int
-  let anchorHour: Int
-  func body(content: Content) -> some View {
-    if hour == anchorHour { content.id(MobileDayScrollAnchor.hour(anchorHour)) } else { content }
+    LorvexCalendarHourScale(
+      labels: LorvexDateFormatters.hourLabels(timeZone: calendar.timeZone),
+      width: gutterWidth, inset: Self.labelInset, hourHeight: hourHeight,
+      clock: clock, anchorHour: anchorHour)
   }
 }

@@ -51,10 +51,10 @@ struct MobileTaskActionSection: View {
       Section {
         ViewThatFits(in: .horizontal) {
           if !dynamicTypeSize.isAccessibilitySize {
-            HStack(spacing: LorvexDesign.Spacing.l) {
+            HStack(spacing: LorvexDesign.Spacing.s) {
               buttons(choices, symbols: true)
             }.fixedSize(horizontal: true, vertical: false)
-            HStack(spacing: LorvexDesign.Spacing.m) {
+            HStack(spacing: LorvexDesign.Spacing.s) {
               buttons(choices, symbols: false)
             }.fixedSize(horizontal: true, vertical: false)
           }
@@ -64,8 +64,10 @@ struct MobileTaskActionSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(isMutating)
-        .listRowInsets(EdgeInsets(top: 0, leading: LorvexDesign.Spacing.s,
-          bottom: 0, trailing: LorvexDesign.Spacing.s))
+        .listRowInsets(
+          EdgeInsets(
+            top: 0, leading: 0, bottom: 0, trailing: 0)
+        )
         .listRowBackground(Color.clear)
       } footer: {
         if isHeldUp == true && choices.contains(.start) {
@@ -117,9 +119,10 @@ struct MobileTaskActionSection: View {
       Button {
         Task { await markSomeday() }
       } label: {
-        secondaryLabel(String(
-          localized: "task_detail.tile.someday", defaultValue: "Someday", table: "Localizable",
-          bundle: MobileL10n.bundle), symbol: "moon", symbols: symbols)
+        secondaryLabel(
+          String(
+            localized: "task_detail.tile.someday", defaultValue: "Someday", table: "Localizable",
+            bundle: MobileL10n.bundle), symbol: "moon", symbols: symbols)
       }
       .buttonStyle(LorvexTileButtonStyle())
       .accessibilityIdentifier("task.detail.moveToSomeday")
@@ -137,12 +140,16 @@ struct MobileTaskActionSection: View {
     _ title: String, symbol: String, symbols: Bool, perform: @escaping () async -> Void
   ) -> some View {
     if emphasizesWork {
-      Button { Task { await perform() } } label: {
+      Button {
+        Task { await perform() }
+      } label: {
         Label(title, systemImage: symbol)
       }
       .buttonStyle(LorvexWorkButtonStyle())
     } else {
-      Button { Task { await perform() } } label: {
+      Button {
+        Task { await perform() }
+      } label: {
         secondaryLabel(title, symbol: symbol, symbols: symbols)
       }
       .buttonStyle(LorvexTileButtonStyle())
@@ -168,7 +175,10 @@ struct MobileTaskActionSection: View {
     }
     .font(LorvexDesign.Typography.secondaryText.weight(.medium))
     .modifier(ActionContrast())
-    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+    .padding(.horizontal, LorvexDesign.Spacing.m)
+    .padding(.vertical, LorvexDesign.Spacing.xs)
+    .frame(minWidth: 44, minHeight: 44)
+    .background(LorvexDesign.Palette.card, in: Capsule())
     .contentShape(Rectangle())
   }
 }
@@ -204,8 +214,10 @@ struct MobileTaskDelegationActions: View {
       .font(.subheadline.weight(.medium))
       .buttonStyle(.borderless)
       .disabled(isMutating)
-      .listRowInsets(EdgeInsets(top: 0, leading: LorvexDesign.Spacing.m,
-        bottom: 0, trailing: LorvexDesign.Spacing.m))
+      .listRowInsets(
+        EdgeInsets(
+          top: 0, leading: LorvexDesign.Spacing.m,
+          bottom: 0, trailing: LorvexDesign.Spacing.m))
     }
   }
 
@@ -218,7 +230,10 @@ struct MobileTaskDelegationActions: View {
         Text(MobileTaskActionCopy.delegationAction(action))
           .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: fillsRow ? .infinity : nil, minHeight: dynamicTypeSize.isAccessibilitySize ? 52 : 44, alignment: .leading)
+      .frame(
+        maxWidth: fillsRow ? .infinity : nil, minHeight: dynamicTypeSize.isAccessibilitySize ? 52 : 44,
+        alignment: .leading
+      )
       .contentShape(Rectangle())
     }
     .accessibilityIdentifier("task.detail.\(action.identifier)")

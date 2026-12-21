@@ -68,6 +68,11 @@ day, works through Today's list, and drives keyboard-first workflows.
   Unplanned Tasks column (⌥⌘U) while a window shows the Calendar. An event or
   task on the week and month grids opens its context menu on a right-click; a
   month day also offers Create Event. ✅
+- On the Mac Week and Month grids a continuous all-day event spans the
+  dates it occupies on each visible week. Arrows at the ends signal that it
+  continues beyond the row. Select anywhere on the strip to open the event.
+  Drop a task on it to plan for the date under the pointer. Week clears the
+  task's time in the all-day area. Month keeps its time. ✅
 - The Calendar day and week grids draw the day's timed tasks on the clock: each
   task's saved time sits in the day's lanes beside the calendar's events, in
   the accent tint (the block the clock is inside on today gets a heavier rail;
@@ -198,18 +203,12 @@ deep editing. Tab-first with `NavigationStack`.
   one undoable "Plan Task" action. A toolbar toggle shows a rail of the open
   tasks with no planned day beside the grid; each row drags onto a time, a day's
   all-day row, or a month cell. ✅
-- Today is one list read top to bottom: the date and a line of facts, the
-  day's briefing when the assistant wrote one (`set_daily_briefing`), in the
-  system face under the sparkles glyph — the same line the widgets show under
-  their title — and the day strip, which opens the schedule sheet (calendar
-  holds and the day's timed tasks). Then the list: started tasks first, then
-  the rest in the canonical order, with no section headers, the day's habits
-  as rings, and Done, which folds on request. Every task row swipes and
-  long-presses as it does anywhere in the app. On a phone on its side the page
-  is two lists side by side, the brief (date and facts, briefing, day strip)
-  on the left and the task list with the habits and Done on the right, each
-  scrolling on its own, so the first tasks are in view as the page opens; the
-  strip still opens the schedule sheet. ✅
+- Today opens with the date and a tappable summary of the remaining work.
+  The event count sits outside that button. The assistant's optional briefing
+  and the current or next appointment lead into the tasks, habits, and Done.
+  Open the full day from Schedule in the toolbar. On its side a phone can
+  show the brief and the tasks beside each other, with independent scrolling.
+  Task rows keep the same swipe and long-press actions as in lists. ✅
 - Habits are listed by what is open. A habit pinned to weekdays rests on
   its other days; a monthly habit appears from its day of the month until it
   is done; a times-per-week habit stays until the week's quota is met. Each
@@ -266,7 +265,7 @@ larger canvas, not stretch the phone.
 - The same tab bar as iPhone (Today, Calendar, Tasks, Review, +), drawn as the
   floating bar at the top of the window. ✅
 - Today places the schedule beside tasks when both columns have room. Narrow
-  windows and accessibility text sizes open Schedule from the day strip. The
+  windows and accessibility text sizes open Schedule from the toolbar. The
   pane and sheet share timed tasks, calendar events, suggestions, and the
   actions to suggest or clear times. The sheet and task draft stay open
   through window size changes. ✅
