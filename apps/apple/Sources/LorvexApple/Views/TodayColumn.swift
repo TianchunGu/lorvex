@@ -46,7 +46,8 @@ struct TodayColumn: View {
           task: item.task, store: store, isBlocked: item.task.status.isActive && store.isBlocked(item.task),
           timeLabel: item.time.map { TodayCalmCopy.timeRange(start: $0.lowerBound, end: $0.upperBound) },
           timeIsRunning: item.isRunning, chips: Self.chips(for: item), workCue: content.workCue,
-          isFeatured: true)
+          isFeatured: true
+        )
         .padding(.top, LorvexDesign.Spacing.m)
         .id(item.id)
       }
@@ -60,8 +61,9 @@ struct TodayColumn: View {
       if showsSchedule {
         TodayScheduleSection(
           store: store, rows: content.schedule, nowMinutes: nowMinutes, workCue: content.workCue,
-          items: Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
-          .padding(.top, LorvexDesign.Spacing.l)
+          items: Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        )
+        .padding(.top, LorvexDesign.Spacing.l)
       } else if content.schedulePlacement == .besideColumn, let proposal = store.proposedDayTimes {
         TodaySuggestedTimesSection(
           store: store, proposal: proposal, dayRows: content.schedule, undoManager: undoManager
@@ -99,9 +101,12 @@ struct TodayColumn: View {
     .reduceMotionAnimation(LorvexDesign.Motion.standard, value: page)
     .sheet(isPresented: Binding(get: { planningDay != nil }, set: { if !$0 { planningDay = nil } })) {
       if let day = planningDay, let tomorrow = LorvexDateFormatters.ymdUTCAddingDays(day, days: 1),
-        let load = page.overbooked {
-        TodayTomorrowPlanSheet(store: store, dayKey: tomorrow, tasks: load.planningRows,
-          todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id))) { chosen, committed in
+        let load = page.overbooked
+      {
+        TodayTomorrowPlanSheet(
+          store: store, dayKey: tomorrow, tasks: load.planningRows,
+          todayRemaining: load.freeMinutes - load.workMinutes, suggestedIDs: Set(load.candidates.map(\.id))
+        ) { chosen, committed in
           await store.moveTodayOverflow(chosen, on: day, undoManager: undoManager, onCommitted: committed)
         }
       }
@@ -113,7 +118,8 @@ struct TodayColumn: View {
   }
 
   private func routine(_ catalog: HabitCatalogSnapshot) -> some View {
-    TodayHabitRoutine(catalog: catalog, day: store.logicalTodayDateString, nowMinutes: nowMinutes,
+    TodayHabitRoutine(
+      catalog: catalog, day: store.logicalTodayDateString, nowMinutes: nowMinutes,
       checkIn: { await store.checkInHabit($0, on: store.logicalTodayDateString) },
       undoOne: { await store.adjustHabitCompletion($0, delta: -1) },
       skip: { await store.toggleHabitSkip($0) }
@@ -130,8 +136,14 @@ struct TodayColumn: View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       LorvexDayHeading(
         date: TodayCalmCopy.dateLine(logicalDay: store.logicalTodayDateString),
-        facts: TodayCalmCopy.facts(page.facts, workIsStated: page.overbooked != nil),
-        nowMinutes: nowMinutes)
+        page: page, facts: TodayCalmCopy.facts(page.facts, workIsStated: page.overbooked != nil),
+        nowMinutes: nowMinutes,
+        missingEstimate: String(
+          localized: "task_detail.picker.no_length", defaultValue: "No Estimate", table: "Localizable",
+          bundle: LorvexL10n.bundle),
+        delegated: TaskDisplayText.delegation(.withAssistant),
+        done: TodayCalmCopy.doneTitle,
+        open: { id in store.selectOnlyTodayTask(id) })
       if let briefing = LorvexCalmToday.briefing(from: store.today.briefing) {
         briefingView(briefing)
           .padding(.top, LorvexDesign.Spacing.s)
@@ -200,7 +212,8 @@ struct TodayColumn: View {
               : TodayCalmCopy.timeRange(start: time.lowerBound, end: time.upperBound)
           },
           timeIsRunning: item.isRunning,
-          chips: Self.chips(for: item))
+          chips: Self.chips(for: item)
+        )
         .id(item.id)
       }
     }
@@ -312,7 +325,9 @@ struct TodayQuickAdd: View {
       HStack(spacing: LorvexDesign.Spacing.m) {
         capture
         if !choosing && hasChoices {
-          Button { choosing = true } label: {
+          Button {
+            choosing = true
+          } label: {
             ViewThatFits(in: .horizontal) {
               Label(CalendarPlanRailCopy.title, systemImage: "tray.full")
                 .fixedSize()
@@ -339,7 +354,9 @@ struct TodayQuickAdd: View {
       hasChoices = page?.tasks.isEmpty != true
       if !hasChoices { choosing = false }
       #if DEBUG
-        if hasChoices, LorvexUIPreview.isActive && CommandLine.arguments.contains("-uiPreviewTodayChoices") { choosing = true }
+        if hasChoices, LorvexUIPreview.isActive && CommandLine.arguments.contains("-uiPreviewTodayChoices") {
+          choosing = true
+        }
       #endif
     }
   }
@@ -355,7 +372,8 @@ struct TodayQuickAdd: View {
       claimFocus: store.claimQuickAddFocus,
       openTask: store.inspectRelatedTask, store: store
     ) { line in
-      await store.createInlineTask(line.text, destination: .today, keepOriginalTitle: line.keepOriginal, corrections: line.corrections)
+      await store.createInlineTask(
+        line.text, destination: .today, keepOriginalTitle: line.keepOriginal, corrections: line.corrections)
     }
     .frame(maxWidth: .infinity)
   }

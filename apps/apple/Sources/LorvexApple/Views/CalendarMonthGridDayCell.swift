@@ -1,7 +1,7 @@
 import LorvexCore
 import SwiftUI
 
-private enum CalendarMonthGridDayCellMetrics {
+enum CalendarMonthGridDayCellMetrics {
   static let cellPadding: CGFloat = 5
   static let dayNumberSize: CGFloat = 20
   /// A chip's height: one line of tertiary text plus its vertical padding.
@@ -41,7 +41,7 @@ struct CalendarMonthGridDayCell: View {
   let store: AppStore
   let day: CalendarMonthGridDay
   let isToday: Bool
-  let maxVisibleChips: Int
+  let chips: CalendarMonthWeekPlan.Cell
   let eventColor: (CalendarTimelineEvent) -> Color
   let onSelectEvent: (CalendarTimelineEvent) -> Void
   let onEditEvent: (CalendarTimelineEvent) -> Void
@@ -66,14 +66,21 @@ struct CalendarMonthGridDayCell: View {
   }
 
   var body: some View {
-    let chips = CalendarMonthGridModel.chips(for: day, maxVisible: maxVisibleChips)
+    let metrics = CalendarMonthGridDayCellMetrics.self
     VStack(alignment: .leading, spacing: CalendarMonthGridDayCellMetrics.chipSpacing) {
       dayNumber
-      ForEach(chips.visible) { entry in
-        chipRow(entry)
+      ForEach(chips.entries.indices, id: \.self) { index in
+        Group {
+          if let entry = chips.entries[index] {
+            chipRow(entry)
+          } else {
+            Color.clear.accessibilityHidden(true)
+          }
+        }
+        .frame(height: metrics.chipHeight)
       }
-      if chips.overflowCount > 0 {
-        overflowChip(count: chips.overflowCount)
+      if chips.overflow > 0 {
+        overflowChip(count: chips.overflow)
       }
       Spacer(minLength: 0)
     }
@@ -105,7 +112,9 @@ struct CalendarMonthGridDayCell: View {
       guard !ids.isEmpty else { return false }
       onDropTasks(ids)
       return true
-    } isTargeted: { isDropTargeted = $0 }
+    } isTargeted: {
+      isDropTargeted = $0
+    }
     .popover(isPresented: $isOverflowPresented) {
       overflowPopover
     }
@@ -192,14 +201,16 @@ struct CalendarMonthGridDayCell: View {
           .font(LorvexDesign.Typography.tertiaryText)
           .foregroundStyle(LorvexDesign.Palette.overdue)
           .accessibilityLabel(
-            String(localized: "task_detail.pill.overdue", defaultValue: "Overdue", table: "Localizable", bundle: LorvexL10n.bundle))
+            String(
+              localized: "task_detail.pill.overdue", defaultValue: "Overdue", table: "Localizable",
+              bundle: LorvexL10n.bundle))
       }
     }
-      .padding(.horizontal, LorvexDesign.Spacing.xs)
-      .padding(.vertical, LorvexDesign.Spacing.hairline)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .lorvexCalendarTaskSurface(
-        isDone: isDone, cornerRadius: CalendarMonthGridDayCellMetrics.chipCornerRadius)
+    .padding(.horizontal, LorvexDesign.Spacing.xs)
+    .padding(.vertical, LorvexDesign.Spacing.hairline)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .lorvexCalendarTaskSurface(
+      isDone: isDone, cornerRadius: CalendarMonthGridDayCellMetrics.chipCornerRadius)
   }
 
   /// An event's chip: its title and `time` (``LorvexCalendarStripLabel``) on
@@ -210,7 +221,9 @@ struct CalendarMonthGridDayCell: View {
       .padding(.horizontal, LorvexDesign.Spacing.xs)
       .padding(.vertical, LorvexDesign.Spacing.hairline)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: CalendarMonthGridDayCellMetrics.chipCornerRadius))
+      .background(
+        color.opacity(0.18), in: RoundedRectangle(cornerRadius: CalendarMonthGridDayCellMetrics.chipCornerRadius)
+      )
       .overlay(alignment: .leading) {
         Rectangle()
           .fill(color)
@@ -221,11 +234,7 @@ struct CalendarMonthGridDayCell: View {
 
   private func overflowChip(count: Int) -> some View {
     Button(action: onShowOverflow) {
-      Text(verbatim: "+" + count.formatted(.number.locale(LorvexClockFormat.displayLocale)))
-        .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, LorvexDesign.Spacing.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
+      CalendarOverflowLabel(count: count)
     }
     .buttonStyle(.plain)
     .opacity(day.isCurrentMonth ? 1 : 0.55)
@@ -233,7 +242,8 @@ struct CalendarMonthGridDayCell: View {
       String(
         localized: "calendar.overflow.more_events.a11y",
         defaultValue: "\(count) more events",
-        table: "Localizable", bundle: LorvexL10n.bundle))
+        table: "Localizable", bundle: LorvexL10n.bundle)
+    )
     .accessibilityIdentifier("calendar.month.day.\(day.dayKey).overflow")
   }
 
@@ -283,7 +293,8 @@ extension View {
   fileprivate func openingAndDraggable(
     _ task: LorvexTask, open: @escaping (LorvexTask) -> Void
   ) -> some View {
-    let base = self
+    let base =
+      self
       .contentShape(Rectangle())
       .onTapGesture { open(task) }
       .calendarPointingHandCursor()

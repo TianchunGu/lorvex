@@ -217,16 +217,19 @@ calendar. To remove a chosen day, tap its name and choose **No Date**.
 A time needs a day, so “Call at 3pm” uses today unless you pick another day.
 The planned day leaves the deadline alone.
 
+When Lorvex recognizes details, check the title it will save just below
+the list and day. For example, “Read tomorrow 20 min” shows “Read” with
+a duration of 20 minutes. Tap the list or day to change it. A repeating
+task shows its first occurrence and schedule in place of the day picker.
+
 Paste one task per line to use the same choices for several tasks. A day,
 repeat schedule, or list written into a line takes precedence for that line.
 For example, with **Tomorrow** selected, “Buy paper” goes on tomorrow's plan
-and “Print tickets today” stays on today's. For one task the preview shows
-the details read from the title in place of the corresponding controls.
-Tap those details to check the exact title that will be saved. With multiple
-lines, tap the task count to check each title, list and schedule before adding
-the tasks. Blank lines are skipped.
-Turn on **Keep title as typed** to keep those words and use just your
-manual choices.
+and “Print tickets today” stays on today's. Tap the task count to check
+each title, list and schedule. Blank lines are skipped.
+
+Turn on **Keep title as typed** to keep the words in each title and use
+only your manual choices.
 
 On iPhone and iPad, the confirmation includes the task’s list and any
 saved work date, time slot or deadline. Tap **Open** to see the task on the
@@ -3245,8 +3248,11 @@ above.
 The **Today** workspace is your day in one list, read top to bottom, with the
 day's schedule beside it where the window has room:
 
-- The date, one line of facts (tasks left, meetings, planned time, and what is
-  done), and the assistant's briefing when it wrote one
+- The date, remaining tasks and timed events, and the assistant's briefing
+  when it wrote one. Choose the task count below the date to see how much
+  time each task contributes. For a 9–10 AM task at 9:40 AM, that is 20
+  minutes. Tasks without an estimate or a time still appear. Choose any
+  row to open the task and adjust its plan.
 - When today holds more estimated work than the free working time you have
   left, one line says so and offers to move the least urgent tasks that do not
   fit to tomorrow
@@ -3507,7 +3513,14 @@ entry at a time. Lowering the goal preserves counts you already recorded.
 
 Choose **Skip** on an empty day to set it aside. **Undo Skip** restores
 the empty day. Recording a check-in also clears that day's skip. The
-**Progress** section always shows your progress through today.
+**Progress** section measures through today, even when you select another
+date. On the first day of a daily habit, the next milestone appears below
+the check-in controls. The charts appear once you record a check-in or
+skip a day. Tap **Add Reminder** to choose a time.
+
+Tap **Edit** beside the habit name to change its schedule. Open **More**
+(…) to archive the habit or delete it. Deleting a habit also removes its
+history. Lorvex asks you to confirm before deleting.
 
 On Mac, iPhone and iPad, **Last 30 Days** shows how many scheduled
 check-ins you made out of those due. For example, if you create a daily
@@ -3796,6 +3809,12 @@ Below the lists, tasks are grouped by status, including Someday, Completed
 and Cancelled. Tags start with **#** in search results. **Load More** fetches
 the next page of tasks. Archived items stay out of these results. To narrow
 the search, first open a list or collection and use its own search field.
+
+On Mac, press **⌘F** in a list to search its tasks. If nothing matches,
+choose **Search All Tasks** to keep the same words and look across lists.
+With a priority filter on, choose **Show All Priorities** to try the current
+list first. **Clear Search** removes just the words. If you started writing a
+task in the list, its draft stays there when you widen the search.
 
 The search field in All Tasks (⌘F on the Mac), the command palette, and the
 assistant's `search_tasks` tool share one search. It ignores capitals and
@@ -4606,7 +4625,7 @@ re-index, use **Task → Refresh (⌘R)** on macOS.
 | ⌘N | New task (focuses the quick-add field) |
 | ⌥⌘N | Quick Capture: the small capture window over the current app |
 | ⌘K | Command Palette: find a task, a habit, or an event, go somewhere, or capture |
-| ⌘F | Find: focus the search field in All Tasks, Memory, or Calendar; from any other workspace, open All Tasks and focus its search field |
+| ⌘F | Find: focus the search field in Tasks, Memory, Calendar, or the Review journal. From other workspaces, open All Tasks and focus its search field |
 | ⌘1 | Today |
 | ⌘2 | Calendar |
 | ⌘3 | All Tasks |

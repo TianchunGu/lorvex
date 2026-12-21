@@ -26,6 +26,7 @@
     }
 
     static func includesWorkspace(_ selection: SidebarSelection) -> Bool {
+      if CommandLine.arguments.contains("-uiPreviewTasksOnly") { return selection == .tasks }
       if CommandLine.arguments.contains("-uiPreviewReviewsOnly") { return selection == .reviews }
       if CommandLine.arguments.contains("-uiPreviewHabitsOnly") { return selection == .habits }
       if CommandLine.arguments.contains("-uiPreviewMemoryOnly") { return selection == .memory }
@@ -49,8 +50,9 @@
 
     @MainActor static func logTourSize(_ name: String) {
       guard let window = tourWindow else { return }
-      print("LORVEX_UI_PREVIEW_SIZE=\(name) frame=\(window.frame.size)"
-        + " layout=\(window.contentLayoutRect.size) minimum=\(window.contentMinSize)")
+      print(
+        "LORVEX_UI_PREVIEW_SIZE=\(name) frame=\(window.frame.size)"
+          + " layout=\(window.contentLayoutRect.size) minimum=\(window.contentMinSize)")
     }
   }
 

@@ -62,7 +62,8 @@ struct TaskNotesCompositionTests {
     }
 
     func compose(in editor: NSTextView) {
-      editor.setMarkedText("zhongwen", selectedRange: NSRange(location: 8, length: 0),
+      editor.setMarkedText(
+        "zhongwen", selectedRange: NSRange(location: 8, length: 0),
         replacementRange: NSRange(location: editor.string.utf16.count, length: 0))
     }
 
@@ -122,13 +123,14 @@ struct TaskNotesCompositionTests {
     fixture.type("/intro", in: editor)
     activate(original)
     #expect(spy.opened == [original])
-    try await Task.sleep(for: .milliseconds(300))
-    #expect(address() == "https://example.org/guide/intro")
+    let edited = "https://example.org/guide/intro"
+    #expect(try await waitForUIState { address() == edited })
     #expect(editor.selectedRange().location == editor.string.utf16.count)
     editor.undoManager?.undo()
-    try await Task.sleep(for: .milliseconds(300))
     #expect(editor.string == source)
-    #expect(address() == "https://example.org/guide")
+    activate(try #require(URL(string: edited)))
+    #expect(spy.opened == [original])
+    #expect(try await waitForUIState { address() == original.absoluteString })
     fixture.store.selectTaskFromList(fixture.second.id)
     try await fixture.settle()
     let second = try fixture.notesEditor()

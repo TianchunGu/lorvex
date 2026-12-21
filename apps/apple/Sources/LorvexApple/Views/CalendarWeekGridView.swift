@@ -208,13 +208,14 @@ struct CalendarWeekGridView: View {
       // Measured as one, so the all-day strip knows how many rows leave the
       // time grid its minimum.
       VStack(spacing: 0) {
-        if !hidesEmptyAllDayStrip || columns.contains(where: { !$0.allDayEvents.isEmpty || !$0.scheduledTasks.isEmpty }) {
+        if !hidesEmptyAllDayStrip || columns.contains(where: { !$0.allDayEvents.isEmpty || !$0.scheduledTasks.isEmpty })
+        {
           allDayStrip(columns, cap: cap)
           allDayDivider(columns, cap: cap)
         }
         LorvexScrollView {
           HStack(alignment: .top, spacing: 0) {
-            hourGutter()
+            hourGutter(showsToday: columns.contains { isToday($0.date) })
             ForEach(Array(columns.enumerated()), id: \.element.id) { index, day in
               dayColumn(day, dayIndex: index, totalDays: columns.count)
                 // Draw the column separator as a trailing overlay rather than an
@@ -231,6 +232,7 @@ struct CalendarWeekGridView: View {
             }
           }
           .frame(height: totalHeight)
+          .padding(.top, LorvexCalendarHourScale.topClearance(hourHeight: hourHeight))
         }
         // No scroller on the time axis. While one is shown the scroll view
         // narrows its content, so the seven day columns shrink under a header
@@ -290,7 +292,9 @@ struct CalendarWeekGridView: View {
           }
         }
       }
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: { height in
         allDayMeasured(sharedHeight: height)
       }
     }
@@ -330,7 +334,7 @@ struct CalendarWeekGridView: View {
         // interaction overlays) is not rebuilt every 60 seconds. Today gets the
         // red live now-line; adjacent days get a faint guide at the same
         // time-of-day for cross-column reading.
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+        TimelineView(.everyMinute) { context in
           if let minutes = productClock.nowMinutes(at: context.date) {
             nowLine(minutes: minutes, isToday: isToday(day.date))
           }
@@ -367,10 +371,10 @@ struct CalendarWeekGridView: View {
               )
             if max(bounds.bottom - bounds.top, 4) > 18 {
               Text(lorvexClockRangeLabel(startMinutes: startMin, endMinutes: startMin + span))
-              .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
-              .foregroundStyle(.tint)
-              .padding(.horizontal, LorvexDesign.Spacing.xs)
-              .padding(.vertical, LorvexDesign.Spacing.hairline)
+                .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
+                .foregroundStyle(.tint)
+                .padding(.horizontal, LorvexDesign.Spacing.xs)
+                .padding(.vertical, LorvexDesign.Spacing.hairline)
             }
           }
           .frame(height: max(bounds.bottom - bounds.top, 4))
@@ -403,7 +407,7 @@ struct CalendarWeekGridView: View {
           // Today's dot draws above every block, which rise to zIndex 2 while
           // selected or dragged, so one that spans the current time never
           // covers it; the line itself runs under them.
-          TimelineView(.periodic(from: .now, by: 60)) { context in
+          TimelineView(.everyMinute) { context in
             if let minutes = productClock.nowMinutes(at: context.date) {
               nowDot(minutes: minutes)
             }
@@ -480,7 +484,8 @@ struct CalendarWeekGridView: View {
         String(
           localized: "calendar.overflow.more_events.a11y",
           defaultValue: "\(hidden.count + hiddenTasks.count) more events",
-          table: "Localizable", bundle: LorvexL10n.bundle))
+          table: "Localizable", bundle: LorvexL10n.bundle)
+      )
       .popover(
         isPresented: Binding(
           get: { overflowPopoverDayID == day.id },

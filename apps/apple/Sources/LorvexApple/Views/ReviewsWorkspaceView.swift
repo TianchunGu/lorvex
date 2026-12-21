@@ -11,7 +11,7 @@ enum ReviewMode: String, CaseIterable, Hashable {
 struct ReviewsWorkspaceView: View {
   @Bindable var store: AppStore
   @Environment(WorkspaceToolbarContext.self) private var toolbarContext: WorkspaceToolbarContext?
-  var windowQuery: String?
+  var windowQuery: Binding<String>?
   @Binding var mode: ReviewMode
   @State private var dailyReviewEditorFocused = false
   @State private var toolbarLayout = WorkspaceToolbarLayout(workspace: .reviews)
@@ -47,7 +47,8 @@ struct ReviewsWorkspaceView: View {
               guard let visit = weekVisit, mode == .weekly else { return }
               await store.selectReviewDay(visit.day) {
                 guard weekVisit == visit, visit.week == weekEnding, mode == .weekly,
-                  windowQuery != nil || store.selection == .reviews else { return }
+                  windowQuery != nil || store.selection == .reviews
+                else { return }
                 mode = .daily
               }
               if !Task.isCancelled, mode == .weekly, weekVisit == visit { weekVisit = nil }
@@ -66,9 +67,11 @@ struct ReviewsWorkspaceView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
-        ReviewJournalBrowser(store: store, query: query, opened: { mode = .daily },
-          editorFocus: { dailyReviewEditorFocused = $0 })
-          .id(query)
+        ReviewJournalBrowser(
+          store: store, query: query, clearSearch: clearSearch, opened: { mode = .daily },
+          editorFocus: { dailyReviewEditorFocused = $0 }
+        )
+        .id(query)
       }
     }
     .background(WorkspaceToolbarOwner(layout: toolbarLayout, isPresented: query.isEmpty))
@@ -81,8 +84,14 @@ struct ReviewsWorkspaceView: View {
       // The stored getter captures this view's Binding value at registration.
       toolbarLayout.reviewMode = Binding(get: { mode }, set: chooseMode)
     }
-    .navigationTitle(String(localized: "sidebar.item.reviews", defaultValue: "Review", table: "Localizable", bundle: LorvexL10n.bundle))
+    .navigationTitle(
+      String(localized: "sidebar.item.reviews", defaultValue: "Review", table: "Localizable", bundle: LorvexL10n.bundle)
+    )
     .toolbar {
+      // Removing the date controls must not move the field under the pointer.
+      if #available(macOS 26, *), !query.isEmpty {
+        ToolbarSpacer(.flexible)
+      }
       if query.isEmpty {
         ReviewsWorkspaceToolbar(
           store: store,
@@ -162,8 +171,16 @@ struct ReviewsWorkspaceView: View {
     mode = destination
   }
 
+  func clearSearch() {
+    if let windowQuery {
+      windowQuery.wrappedValue = ""
+    } else {
+      store.searchText = ""
+    }
+  }
+
   private var query: String {
-    (windowQuery ?? store.searchText).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    (windowQuery?.wrappedValue ?? store.searchText).split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 }
 
@@ -179,14 +196,16 @@ private struct DailyReviewAutosave: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    let key = mode == .daily
+    let key =
+      mode == .daily
       ? DraftKey(day: store.dailyReviewEditorDate, values: store.dailyReviewDraftValues)
       : nil
     content.task(id: key) {
       guard let key, store.selectedReviewDayIsEditable else { return }
       try? await Task.sleep(for: .milliseconds(1200))
       guard !Task.isCancelled, store.dailyReviewEditorDate == key.day, store.selectedReviewDayIsEditable,
-        !store.dailyReviewDraftMatchesLoaded else { return }
+        !store.dailyReviewDraftMatchesLoaded
+      else { return }
       await store.saveDailyReviewDraft()
     }
   }

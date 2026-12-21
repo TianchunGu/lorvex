@@ -11,7 +11,10 @@ struct MobileCaptureOption: View {
 
   var body: some View {
     HStack(spacing: LorvexDesign.Spacing.s) {
-      MobileIconTile(icon: icon, fallback: fallback, tint: tint, size: 26)
+      Image(systemName: LorvexSymbol.name(for: icon, fallback: fallback))
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(tint)
+        .accessibilityHidden(true)
       Text(userContent: title)
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.primary)
@@ -22,6 +25,9 @@ struct MobileCaptureOption: View {
         .foregroundStyle(Color.primary.opacity(0.72))
         .accessibilityHidden(true)
     }
+    .padding(.horizontal, LorvexDesign.Spacing.m)
+    .padding(.vertical, LorvexDesign.Spacing.s)
+    .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: LorvexDesign.Spacing.l, style: .continuous))
     .frame(minHeight: 44)
     .contentShape(Rectangle())
   }
@@ -47,7 +53,9 @@ struct MobileCaptureDayButton: View {
   }
 
   var body: some View {
-    Button { editing = true } label: {
+    Button {
+      editing = true
+    } label: {
       if formRow {
         LabeledContent {
           HStack(spacing: LorvexDesign.Spacing.s) {
@@ -59,7 +67,8 @@ struct MobileCaptureDayButton: View {
         }
         .contentShape(Rectangle())
       } else {
-        MobileCaptureOption(title: day == nil && !replacesDay ? label : value, fallback: "calendar",
+        MobileCaptureOption(
+          title: day == nil && !replacesDay ? label : value, fallback: "calendar",
           tint: day == nil ? .secondary : LorvexDesign.Palette.accent)
       }
     }
@@ -76,8 +85,10 @@ struct MobileCaptureDayButton: View {
             Spacer()
             Button(MobileTaskFieldCopy.done) { editing = false }
           }
-          LorvexFlowLayout(spacing: LorvexDesign.Spacing.s,
-            lineSpacing: LorvexDesign.Spacing.s, fillsWidth: true) {
+          LorvexFlowLayout(
+            spacing: LorvexDesign.Spacing.s,
+            lineSpacing: LorvexDesign.Spacing.s, fillsWidth: true
+          ) {
             quickDay(MobileCaptureCopy.today, offset: 0)
             quickDay(MobileCaptureCopy.tomorrow, offset: 1)
             if selection != nil && !hasTime {
@@ -86,13 +97,15 @@ struct MobileCaptureDayButton: View {
             }
           }
           #if os(iOS)
-            MobileOptionalDayGrid(title: label,
+            MobileOptionalDayGrid(
+              title: label,
               selection: day.map { PlannedDayBridge.displayDate(forStorageDate: $0, timeZone: calendar.timeZone) },
-              calendar: calendar) { picked in
-                choose(picked.map { PlannedDayBridge.storageDate(forLocalInstant: $0, timeZone: calendar.timeZone) })
-              }
-              .frame(maxWidth: 380)
-              .frame(maxWidth: .infinity)
+              calendar: calendar
+            ) { picked in
+              choose(picked.map { PlannedDayBridge.storageDate(forLocalInstant: $0, timeZone: calendar.timeZone) })
+            }
+            .frame(maxWidth: 380)
+            .frame(maxWidth: .infinity)
           #endif
           Text(MobileTaskFieldCopy.doOnHint)
             .font(.footnote)

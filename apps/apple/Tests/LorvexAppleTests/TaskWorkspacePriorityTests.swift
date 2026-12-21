@@ -22,8 +22,9 @@ func taskWorkspacePriorityFindsRowsBeyondFirstPageAndClearsInsideList() async th
 
   // A peer inserted a dated task before the old cursor, but the change
   // notification has not arrived. Page two now repeats page one's last id.
-  let inserted = try await core.createTask(.init(
-    title: "Report cover", listID: list.id, priority: .p1, dueDate: Date()))
+  let inserted = try await core.createTask(
+    .init(
+      title: "Report cover", listID: list.id, priority: .p1, dueDate: Date()))
   let oldBoundary = try #require(store.taskWorkspaceOpenTasks.last)
   let shifted = try await store.taskWorkspacePage(
     status: .open, filter: store.taskWorkspaceLoadSignature, offset: AppStore.taskWorkspacePageLimit)
@@ -45,7 +46,7 @@ func taskWorkspacePriorityFindsRowsBeyondFirstPageAndClearsInsideList() async th
   store.taskWorkspacePriorityFilter = .p2
   await store.loadTaskWorkspace()
   #expect(store.taskWorkspaceAllTasks.isEmpty)
-  let action = try #require(TasksView(store: store).tasksEmptyState?.action)
+  let action = try #require(TasksView(store: store).priorityEmptyState?.action)
   action.handler()
   #expect(store.taskWorkspacePriorityFilter == nil)
   #expect(store.taskWorkspaceListScopeID == list.id)
@@ -63,9 +64,10 @@ func taskWorkspacePriorityScheduledPagesSkipNonmatchesAndResumeAtNextMatch() asy
   for day in 1...9 {
     let isMatch = [3, 5, 6, 8].contains(day)
     let date = try #require(Calendar.current.date(byAdding: .day, value: day, to: start))
-    let task = try await core.createTask(.init(
-      title: day == 2 ? "Other" : "Report", listID: day == 4 ? nil : list.id,
-      priority: isMatch || day == 2 || day == 4 ? .p3 : .p1, availableFrom: date))
+    let task = try await core.createTask(
+      .init(
+        title: day == 2 ? "Other" : "Report", listID: day == 4 ? nil : list.id,
+        priority: isMatch || day == 2 || day == 4 ? .p3 : .p1, availableFrom: date))
     if isMatch { expected.append(task.id) }
   }
   let store = AppStore(core: core)

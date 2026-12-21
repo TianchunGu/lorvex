@@ -108,7 +108,8 @@ struct MobileStoreTaskDetailView: View {
       }
     }
     .sheet(item: $handoffTask) { reviewed in
-      TaskHandoffSheet(task: reviewed, action: MobileTaskActionCopy.delegationAction(.handToAssistant)) { request, committed in
+      TaskHandoffSheet(task: reviewed, action: MobileTaskActionCopy.delegationAction(.handToAssistant)) {
+        request, committed in
         await store.handOffReviewedTask(reviewed, request: request, onCommitted: committed)
       }
       .mobileCompactEditorSheetPresentation(cardHeight: 310, allowsExpansion: false)
@@ -116,7 +117,7 @@ struct MobileStoreTaskDetailView: View {
     .sheet(isPresented: editSheetIsPresented) {
       if let draft = Binding(unwrapping: $editDraft) {
         MobileTaskEditSheet(
-          draft: draft,
+          draft: draft, today: store.logicalTodayPickerDate,
           isSaving: isMutating,
           tagSuggestions: tagSuggestions,
           searchDependencyCandidates: searchDependencyCandidates,

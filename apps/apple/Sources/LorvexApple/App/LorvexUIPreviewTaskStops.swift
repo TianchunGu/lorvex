@@ -2,14 +2,40 @@
   import LorvexCore
 
   extension LorvexUIPreview {
+    @MainActor
+    static func emitSearchStops(store: AppStore, query: String) async {
+      for selection in [SidebarSelection.tasks, .calendar, .reviews, .memory] {
+        store.selection = selection
+        if selection == .reviews {
+          try? await Task.sleep(for: .seconds(1))
+          await emitStop("reviews-before-search")
+        }
+        if selection == .tasks, let list = tourList(in: store) {
+          store.setTaskWorkspaceListScope(list.id)
+          store.searchText = query
+          try? await Task.sleep(for: .seconds(2))
+          await emitStop("list-miss")
+          store.setTaskWorkspaceListScope(nil)
+        }
+        store.searchText = query
+        try? await Task.sleep(for: .seconds(2))
+        await emitStop("\(selection.rawValue)-miss")
+        store.searchText = ""
+      }
+    }
+
     /// Sample work outside Today so both the closed and expanded picker
     /// can be checked without touching a personal workspace.
     @MainActor
     static func seedTodayChoices(store: AppStore) async {
       let day = store.logicalTodayDateString
-      for (index, entry) in [("Check the venue shortlist", 20), ("Send the invitation", 10), ("Order lunch", 15)].enumerated() {
-        _ = try? await store.core.createTask(.init(title: entry.0, estimatedMinutes: entry.1,
-          dueDate: PlannedDayBridge.storageDate(forLogicalDay: day, addingDays: index + 1)))
+      for (index, entry) in [("Check the venue shortlist", 20), ("Send the invitation", 10), ("Order lunch", 15)]
+        .enumerated()
+      {
+        _ = try? await store.core.createTask(
+          .init(
+            title: entry.0, estimatedMinutes: entry.1,
+            dueDate: PlannedDayBridge.storageDate(forLogicalDay: day, addingDays: index + 1)))
       }
       await store.refresh()
     }

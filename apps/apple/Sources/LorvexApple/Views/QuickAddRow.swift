@@ -63,9 +63,10 @@ struct QuickAddRow: View {
       if current.hasDetails || draft.keepsOriginalTitle {
         QuickAddCaptureOptions(
           reading: current, corrections: $draft.corrections, keepsOriginalTitle: $draft.keepsOriginalTitle,
-          previewLimit: QuickAddRowMetrics.previewLimit)
-          .padding(.leading, QuickAddRowMetrics.previewLeading)
-          .transition(.opacity)
+          previewLimit: QuickAddRowMetrics.previewLimit
+        )
+        .padding(.leading, QuickAddRowMetrics.previewLeading)
+        .transition(.opacity)
       }
       if !draft.unsent.isEmpty {
         CaptureDraftMenu(lines: draft.unsent) { line in
@@ -108,21 +109,23 @@ struct QuickAddRow: View {
 
   private var field: some View {
     HStack(spacing: WorkspaceTaskColumns.markerSpacing) {
-      Image(systemName: "plus.circle.fill")
-        .imageScale(.large)
+      Image(systemName: "plus")
         .font(LorvexDesign.Typography.primaryText.weight(.semibold))
         .foregroundStyle(LorvexDesign.Palette.accent)
-        .frame(width: WorkspaceTaskColumns.markerWidth)
+        .frame(width: WorkspaceTaskColumns.markerWidth, height: WorkspaceTaskColumns.markerWidth)
+        .background(LorvexDesign.Palette.accent.opacity(isFocused ? 0.16 : 0.09), in: Circle())
         .accessibilityHidden(true)
 
-      TextField(placeholder, text: $draft.title, selection: $selection,
-        prompt: Text(verbatim: placeholder).foregroundColor(LorvexDesign.Palette.taskMetadata))
-        .textFieldStyle(.plain)
-        .font(LorvexDesign.Typography.primaryText)
-        .focused($isFocused)
-        .onSubmit(submitTitle)
-        .lorvexSingleLine($draft.title)
-        .accessibilityIdentifier("workspace.quickAdd.field")
+      TextField(
+        placeholder, text: $draft.title, selection: $selection,
+        prompt: Text(verbatim: placeholder).foregroundColor(LorvexDesign.Palette.taskMetadata)
+      )
+      .textFieldStyle(.plain)
+      .font(LorvexDesign.Typography.primaryText)
+      .focused($isFocused)
+      .onSubmit(submitTitle)
+      .lorvexSingleLine($draft.title)
+      .accessibilityIdentifier("workspace.quickAdd.field")
 
       if canAdd {
         CaptureSubmitButton(action: submitTitle)
@@ -135,7 +138,10 @@ struct QuickAddRow: View {
           .foregroundStyle(.secondary)
           .padding(.horizontal, LorvexDesign.Spacing.sm)
           .padding(.vertical, LorvexDesign.Spacing.xxs)
-          .background(LorvexDesign.Palette.insetFill, in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
+          .overlay {
+            RoundedRectangle(cornerRadius: LorvexDesign.Radius.s)
+              .strokeBorder(LorvexDesign.Palette.separator, lineWidth: 0.5)
+          }
           .accessibilityHidden(true)
       }
     }
@@ -143,9 +149,11 @@ struct QuickAddRow: View {
   }
 
   private func confirmation(_ receipt: InlineCaptureDraft.Receipt) -> some View {
-    let open = String(localized: "calendar.task.open", defaultValue: "Open Task",
+    let open = String(
+      localized: "calendar.task.open", defaultValue: "Open Task",
       table: "Localizable", bundle: LorvexL10n.bundle)
-    let message = receipt.listName.map { AppStore.captureToastMessage(count: 1, listName: $0) }
+    let message =
+      receipt.listName.map { AppStore.captureToastMessage(count: 1, listName: $0) }
       ?? receipt.task.title
     return Button {
       draft.dismissReceipt()
