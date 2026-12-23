@@ -100,6 +100,8 @@ device.
     cutting a build for each one, so a new build number means something
     changed for the person installing it. A narrower instruction from the
     controlling session takes precedence.
+    [Preserve pending App Store submissions](docs/release.md#preserve-pending-app-store-submissions)
+    on each platform unless the owner explicitly approves that withdrawal.
 15. **The main app is the sole CloudSync owner on each device.** Only the
     macOS or iOS/iPadOS main app may construct or run
     `CloudSyncController`. MCP, widgets, App Intents, watchOS,
@@ -190,13 +192,12 @@ implementation or fetching another file.
    (dead code, stale comments, unused imports).
 6. **Read the documentation before using an unfamiliar API:** Apple's for
    SwiftUI and AppKit, the MCP specification and the swift-sdk's for MCP.
-7. **Prefer a behavior test to a source pin.** `verify_source_hygiene.py`
-   holds literal lines of source that must or must not appear in a file. Add
-   one only for a rule about the source itself (a banned API, a required
-   modifier). Behavior belongs in a test that runs the code and survives a
-   refactor; a pinned line breaks on every reword. When a refactor meets a pin
-   that only restates the implementation, delete the pin instead of rewording
-   it.
+7. **Prefer a behavior test to a source pin.** `source_hygiene_rules.py` holds
+   the few rules about the source itself (a banned API, a modifier another one
+   needs), for a whole tree where possible. Behavior, layout and wording belong
+   in a test that runs or draws the code and survives a refactor. When a
+   refactor meets a pin that only restates the implementation, delete the pin
+   instead of rewording it.
 8. **Fix the whole class, or file it.** When a bug's cause can recur
    elsewhere, search both apps for every instance and fix them in the same
    change. An instance left unfixed, and any defect noticed along the way,

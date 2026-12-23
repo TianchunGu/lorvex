@@ -122,7 +122,7 @@ func tasksTableDueCellTintsADueSoonDayLikeTheListRows() throws {
   let cell = try #require(source.range(of: "private struct TaskTableDueCell: View"))
   let body = String(source[cell.lowerBound...].prefix(1_600))
   #expect(body.contains("task.isDueSoon(timeZone: productTimeZone)"))
-  #expect(body.contains("isDueSoon ? AnyShapeStyle(LorvexDesign.Palette.dueSoon)"))
+  #expect(body.contains("LorvexDesign.Palette.textTint(LorvexDesign.Palette.dueSoon)"))
 }
 
 /// The task inspector tints its Due row and shows its Overdue pill only while
@@ -265,4 +265,16 @@ func dayOffsetCountsLocalDays() throws {
   // 00:30 on Sep 30 in Auckland is still Sep 29 in UTC.
   let earlyWednesday = try #require(ISO8601DateFormatter().date(from: "2026-09-29T11:30:00Z"))
   #expect(PlannedDayBridge.dayOffset(from: earlyWednesday, toStorageDate: stored, timeZone: auckland) == -1)
+}
+
+/// Chile's clocks go forward at midnight, so Sep 6 starts at 01:00 there: the
+/// day before it is still one day away.
+@Test
+func dayOffsetCountsADayThatStartsLate() throws {
+  let santiago = try #require(TimeZone(identifier: "America/Santiago"))
+  let stored = try #require(LorvexDateFormatters.ymdUTC.date(from: "2026-09-06"))
+  let saturdayNoon = try #require(ISO8601DateFormatter().date(from: "2026-09-05T16:00:00Z"))
+  #expect(PlannedDayBridge.dayOffset(from: saturdayNoon, toStorageDate: stored, timeZone: santiago) == 1)
+  let sundayNoon = try #require(ISO8601DateFormatter().date(from: "2026-09-06T15:00:00Z"))
+  #expect(PlannedDayBridge.dayOffset(from: sundayNoon, toStorageDate: stored, timeZone: santiago) == 0)
 }

@@ -170,7 +170,7 @@ enum ApplyLww {
   ) throws {
     guard envelope.operation == .upsert,
       let table = createdAtFloorTable(for: envelope.entityType),
-      case .object(let map)? = JSONValue.parse(envelope.payload),
+      case .object(let map)? = ParsedPayload.read(envelope.payload),
       case .string(let createdAt)? = map["created_at"]
     else { return }
     try foldCreatedAtFloor(
@@ -252,7 +252,7 @@ enum ApplyLww {
     }
     do {
       return try String.fetchOne(
-        db, sql: "SELECT version FROM \(loc.table) WHERE \(loc.whereClause)",
+        db.cachedStatement(sql: "SELECT version FROM \(loc.table) WHERE \(loc.whereClause)"),
         arguments: StatementArguments(loc.pkValues))
     } catch { throw ApplyError.lift(error) }
   }
@@ -564,7 +564,7 @@ enum ApplyFk {
       throw ApplyError.db("invalid FK preflight target (\(table), \(pkCol))")
     }
     do {
-      return try Int.fetchOne(db, sql: sql, arguments: [pkVal]) != nil
+      return try Int.fetchOne(db.cachedStatement(sql: sql), arguments: [pkVal]) != nil
     } catch { throw ApplyError.lift(error) }
   }
 }

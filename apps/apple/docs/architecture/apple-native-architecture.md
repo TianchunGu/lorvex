@@ -305,7 +305,7 @@ as Lorvex's primary write interface.
   protocol's data types (`Tool`, `Value`, `CallTool`, `Initialize`). Why, and
   the rules for each protocol: `../../../../docs/decisions/mcp-protocol-layer.md`.
 
-- It exposes 125 tools spanning tasks, day planning, lists, habits, calendar,
+- It exposes 126 tools spanning tasks, day planning, lists, habits, calendar,
   reviews, memory, and system diagnostics. `script/expected_mcp_tools.py` is the
   authoritative tool-name set, and `script/verify_mcp_tool_catalog.py` enforces
   that the typed definition registry matches it. The same definitions drive
@@ -369,7 +369,9 @@ WidgetKit Extension
 
 The UI observes core state through explicit snapshots and refreshes. All app-
 process core writes schedule a coalesced in-process `DatabaseChangeSignal` after
-commit, so independent main/detached stores see each other's changes. A
+commit, so independent main/detached stores see each other's changes. The signal
+names the tables the writes changed, and a store reads again only the surfaces
+that show them (`LocalChangeScope`). A
 completed sync pass separately posts one origin-tagged in-process signal when
 its applied-kind set is non-empty: detached stores converge while the
 already-reconciled originating store ignores that notification and does not

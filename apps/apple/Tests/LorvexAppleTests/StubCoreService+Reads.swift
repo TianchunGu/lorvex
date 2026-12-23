@@ -60,7 +60,7 @@ extension StubCoreService {
     try await preview.planUnscheduledTasks(ids: ids, on: day)
   }
 
-  func parkReviewTaskInSomeday(id: LorvexTask.ID) async throws -> LorvexTask? {
+  func parkReviewTaskInSomeday(id: LorvexTask.ID) async throws -> TaskBatchLifecycleResult? {
     try await preview.parkReviewTaskInSomeday(id: id)
   }
 
@@ -73,6 +73,12 @@ extension StubCoreService {
 
   func moveTodayOverflow(_ tasks: [ReviewTaskSummary], on day: String) async throws -> [ReviewTaskChange] {
     try await preview.moveTodayOverflow(tasks, on: day)
+  }
+
+  func rescheduleTasks(
+    _ ids: [LorvexTask.ID], to destination: ReviewTaskDestination
+  ) async throws -> TaskBatchLifecycleResult {
+    try await preview.rescheduleTasks(ids, to: destination)
   }
 
   func restoreReviewTasks(_ changes: [ReviewTaskChange], undo: Bool) async throws {

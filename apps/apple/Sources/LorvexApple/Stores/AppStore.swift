@@ -78,6 +78,11 @@ final class AppStore {
       }
     }
   }
+  /// The selected task when it was opened by name from another task or a
+  /// suggestion (``inspectRelatedTask(_:)``) and may be on no row of the
+  /// workspace; nil once the selection moves.
+  var relatedInspectionTaskID: LorvexTask.ID?
+
   var selectedTaskID: LorvexTask.ID? {
     didSet {
       persistSelectedTaskID()
@@ -86,6 +91,7 @@ final class AppStore {
       // are handed to the store first.
       if selectedTaskID != oldValue {
         inspectorSelectionDidMove()
+        relatedInspectionTaskID = nil
         saveTaskDraftLeftBehind(for: oldValue)
       }
       if selectedTaskID == nil {
@@ -242,6 +248,8 @@ final class AppStore {
   /// rather than staying invisible until the next unrelated trigger. Any number
   /// of mid-flight triggers collapse into a single rerun.
   @ObservationIgnored let refreshFlight = RefreshSingleFlight<Void>()
+  /// What the next pass of ``refreshFlight`` reads.
+  @ObservationIgnored var nextLocalPass: LocalRefresh?
 
   /// Serializes reminder reads, notification replacement, and delivery receipts.
   @ObservationIgnored let reminderReplanFlight = RefreshSingleFlight<Void>()
@@ -330,6 +338,10 @@ final class AppStore {
   // MARK: - Diagnostics (single property; kept flat)
 
   var runtimeDiagnostics: RuntimeDiagnosticsSnapshot?
+
+  /// Whether Settings, the one place that shows the diagnostics, is open. No
+  /// other read of a refresh takes as long, so only then does a refresh make it.
+  @ObservationIgnored var showsRuntimeDiagnostics = false
 
   /// Mirrors `AppSettingsStore.badgeEnabled`. When true, the app-icon badge
   /// is updated to the overdue/due-today task count after each refresh.

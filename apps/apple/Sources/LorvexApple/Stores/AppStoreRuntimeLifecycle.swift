@@ -19,6 +19,7 @@ extension AppStore {
       Task { [weak self] in await self?.observeEventKitChanges() },
       Task { [weak self] in await self?.observeNotificationActionErrors() },
       Task { [weak self] in await self?.observeAppActivation() },
+      Task { [weak self] in await self?.observeIntentHandoffs() },
       Task { [weak self] in await self?.observeDatabaseChangeSignal() },
       Task { [weak self] in await self?.observeCloudKitAccountChanges() },
       Task { [weak self] in await self?.observeCalendarDayChange() },
@@ -104,9 +105,11 @@ extension AppStore {
       // need that signal, but refreshing the origin again would perform a second
       // sync cycle for the same commit.
       if let origin = notification.object as? AppStore, origin === self { continue }
+      let scope = DatabaseChangeSignal.changedTables(in: notification)
+        .flatMap(LocalChangeScope.init(changedTables:))
       Task { @MainActor [weak self] in
         guard let self, !self.isLocalFactoryResetRunning else { return }
-        await self.refreshLocalSurfaces()
+        await self.refreshAfterDatabaseChange(scope)
         await self.runLocalRetentionMaintenance()
         if self.cloudSyncMode == .live, !self.isDataImportRunning {
           await self.cloudSyncController?.scheduleLocalChanges()
@@ -124,13 +127,26 @@ extension AppStore {
     let stream = NotificationCenter.default.notifications(
       named: NSApplication.didBecomeActiveNotification)
     for await _ in stream {
+      // Go to what a shortcut or control asked for before the reads below,
+      // and look again after them: its request can land just after activation.
+      await applyPendingIntentHandoff()?.value
       // iCloud may have become usable while the app was in the background
       // (signed in, network back); re-evaluate an unavailable controller.
       if case .unavailable = await cloudSyncController?.state {
         await handleCloudKitAccountChange()
       }
       await refresh()
+      await applyPendingIntentHandoff()?.value
     }
+  }
+
+  /// Goes where a shortcut asks when Lorvex is already frontmost, so no
+  /// activation follows. Runs for the app's lifetime via
+  /// `startLifetimeObserversIfNeeded`.
+  func observeIntentHandoffs() async {
+    let stream = NotificationCenter.default.notifications(
+      named: LorvexIntentHandoffStore.didStoreNotification)
+    for await _ in stream { await applyPendingIntentHandoff()?.value }
   }
 
   /// Starts an async loop that listens for `EKEventStoreChanged` notifications
@@ -297,7 +313,7 @@ extension AppStore {
       // some surfaces from the pre-apply state. Reloading next to it could let
       // its older reads land after newer ones, so arm one trailing pass of the
       // same single-flight instead; that pass re-reads every surface.
-      refreshFlight.requestRerun()
+      requestLocalPassRerun(.everything)
     } else if let domains = InboundReloadScope.domains(for: report.inbound.appliedEntityTypes) {
       // A bounded set of domains reloads selectively: a habits-only push
       // re-reads habits, not the task workspace, lists, calendar, or reviews.
@@ -358,11 +374,11 @@ extension AppStore {
   func refresh() async {
     guard !isLocalFactoryResetRunning else { return }
     guard !isRefreshing else {
-      refreshFlight.requestRerun()
+      requestLocalPassRerun(.everything)
       if isCloudSyncCycleRunning { cloudSyncCycleFlight.requestRerun() }
       return
     }
-    await refreshFlight.run(body: { await performLocalRefresh() })
+    await runLocalPass(.everything)
     await runRefreshSyncTail()
   }
 
@@ -372,7 +388,7 @@ extension AppStore {
   /// when coalesced; destructive or multi-record workflows use this variant so
   /// their shared busy fence covers the trailing pass as well.
   func refreshAndWaitForLatest() async {
-    await refreshFlight.run(body: { await performLocalRefresh() })
+    await runLocalPass(.everything)
     await runRefreshSyncTail()
   }
 
@@ -382,7 +398,7 @@ extension AppStore {
   /// ``refresh()`` would end by waiting on it.
   func refreshLocalSurfaces() async {
     guard !isLocalFactoryResetRunning else { return }
-    await refreshFlight.run(body: { await performLocalRefresh() })
+    await runLocalPass(.everything)
   }
 
   /// The network half of a refresh, run after the local pass has released
@@ -399,7 +415,7 @@ extension AppStore {
   /// Reads and publishes every local surface. Performs no network work, so an
   /// offline or slow-network launch shows on-disk data immediately, and it
   /// never waits on the CloudSync operation gate.
-  private func performLocalRefresh() async {
+  func performLocalRefresh() async {
     let signpost = LorvexSignpost.begin(.refreshTotal)
     defer {
       LorvexSignpost.end(signpost)
@@ -439,7 +455,6 @@ extension AppStore {
       // back to the current value rather than aborting the whole refresh.
       async let loadedArchivedLists = try? core.loadArchivedLists()
       async let loadedHabits = core.loadHabits(date: date)
-      async let loadedRuntimeDiagnostics = try? core.loadRuntimeDiagnostics()
 
       // Merge fresh values into the untouched fields of the daily-review draft.
       let loadedEntry = try await loadedDailyReview
@@ -479,7 +494,7 @@ extension AppStore {
       await loadAllHabitStats()
       await reloadArchivedHabitsIfLoaded()
       await reloadSelectedHabitDetailIfLoaded()
-      runtimeDiagnostics = await loadedRuntimeDiagnostics
+      await reloadRuntimeDiagnosticsIfShown()
       // Memory is loaded lazily when its workspace first opens. Once loaded it
       // is part of the store's live surface and must participate in a database-
       // change refresh too; otherwise an MCP/App-Intent edit leaves an already-

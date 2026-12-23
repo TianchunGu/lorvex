@@ -124,12 +124,46 @@ reusing one HLC produce the deterministic byte-max join of the local and
 remote mutations as a contender and return the `resolveEqualVersionCollision`
 repair obligation: the consuming transaction mints a strict-successor HLC,
 applies the contender (which may carry the remote content), and re-emits the
-canonical result. Promotion paths may explicitly accept equal versions where
+canonical result. A child whose parent is deleted here is the exception: the
+parent's delete marked it deleted at the child's own version, so seeing the
+child's write again is not a second mutation and stays dropped. Promotion paths may explicitly accept equal versions where
 needed to replay a retained forward-compatible payload.
 
 Whenever local state wins a meaningful contest, `sync_conflict_log` records the
 winner version, loser version/device/payload where permitted, timestamp, and a
 typed resolution name. Conflict logs are local diagnostics, not synced state.
+
+## Edits of one record on two devices
+
+Lists, habits, tags, checklist items, daily reviews and habit check-ins carry
+one version for the whole record. On its own that would let the newer copy
+replace the older one, so a list renamed on one device and recolored on another
+would lose one of the two changes. `ConcurrentEdits` prevents it without a
+change to the wire: the device-local table `sync_shared_records` keeps the
+fields iCloud was last known to hold for each record, taken from every record
+the zone delivers or accepts.
+
+When a record arrives from another device while this device still has an unsent
+edit of it, both are compared with those fields. The newer version is the
+starting point, and each group of fields that only the older one changed is
+copied into it. Fields that describe one thing move together (a habit's cadence
+and goal). A field both sides changed follows the newer version. The result goes
+out through `resolveEqualVersionCollision` at a version above both, so for every
+other device, whatever its app version, it is an ordinary newer record. A save
+refused because the zone holds an older edit takes the same path (`.resave`).
+
+The check-ins of a day are a count, so what each side added is added up, up to
+the habit's goal. Reviews and check-ins are identified by their day, and two
+devices can each create one; both then count as edits of an empty record.
+
+One record replaces the other as before when the received record was written by
+this device itself, when either side is not newer than the shared fields, and
+when a newer app's record or fields are held for that kind.
+
+Limits: a check-in whose reply was lost, and that another device built on before
+this one fetched it, can be counted twice, up to the goal; and an edit that was
+waiting to be sent when the app was updated to this table still follows the
+newer version.
 
 ## Repair obligations
 
@@ -150,8 +184,8 @@ persisted:
   records. Re-emit every canonical task/reminder/day-root snapshot and
   dependency tombstone.
 - `resolveEqualVersionCollision`: two different semantic mutations reused one
-  HLC. Apply the deterministic join at a freshly minted strict successor and
-  enqueue the resulting canonical state.
+  HLC, or two devices edited one record. Apply the deterministic join at a
+  freshly minted strict successor and enqueue the resulting canonical state.
 
 Each obligation names the entity kinds its repair may mutate, so the caller's
 reload/report surface covers every derived write rather than only the
@@ -171,6 +205,57 @@ The re-emit's fresh HLC can, in a one-round-trip window, overwrite a peer's
 subsequent genuine edit that lands between the omitting envelope's version and
 the re-emit's version — an accepted low-frequency trade-off with no cheap
 mitigation.
+
+A re-emit skips a row that holds a future-authored record: the held record
+decides that row after the upgrade. Repairs of task lineage and calendar cleanup
+skip it too, so one held row cannot roll back the page that touched it.
+
+## A delete that loses to a later edit
+
+Deleting a task, tag, habit or calendar event also deletes what is attached to
+it: the deleting device sends a delete for each child it knows and then the
+parent's, and a device that applies the parent's delete drops the children it
+has. When another device edited the parent later, the edit wins, but its upsert
+carries only the parent. `OutlivedDelete` puts the children back, and each
+device does the part it can:
+
+- **The device whose newer parent wins** skips the child deletes that belong to
+  the losing one (same author, stamped at most five seconds before it, in the
+  same page) and sends its children again at a new version. This also runs when
+  a save meets the older delete on the server (`.resave`).
+- **The device that deleted the parent** rebuilds the children it deleted with
+  it from the delete records its outbox still holds, at the first version above
+  the parent's delete. That beats every trace of the delete and loses to
+  anything another device wrote to the child since.
+- **A device that only applied the delete** removes the tombstones it derived
+  from it. It cannot rebuild what it dropped or discarded, and CloudKit does
+  not deliver those records a second time, so it sets the `refetchRequired`
+  checkpoint and the transport fetches the whole zone again. A tag's delete
+  removes its task links without a trace, so for a tag it always asks.
+
+The children are restored after the whole page and the pending inbox have
+applied, so a newer copy that arrived with the parent is not replaced.
+
+Limits: the deleting device can rebuild children only while its outbox keeps
+the deletes (seven days); a child the user deleted within five seconds before
+deleting its parent comes back with the parent; and a child that is sent again
+can replace an edit of the same child that a third device has not sent yet.
+
+## Next occurrence of a repeating task
+
+Completing or skipping an occurrence creates its successor on the device that
+does it. Two devices can do that for the same occurrence before they sync, so
+the rows they create must be the same rows:
+
+- the successor's id derives from the occurrence and its series, and the ids of
+  its copied checklist items and reminders derive from the successor and the
+  copied row (`TaskRecurrenceSuccessorID`);
+- a new successor takes its content, lifecycle and archive clocks from the
+  occurrence as it was before the completion. It only repeats what that
+  occurrence held, so work already done on the other device's copy, such as
+  completing or renaming it, wins the merge;
+- its schedule clock is the completion's own, so the later completion's date is
+  kept. A date another task of the series already holds is passed over.
 
 ## Durable pending inbox
 
@@ -272,6 +357,12 @@ When an ordinary envelope addresses an alias source:
   fields, and then runs target tombstone, LWW, and FK gates;
 - a delete is dropped. A delete authored against a stale loser identity must
   never be translated into deletion of the winner.
+
+The delete of a merged record can also arrive in an earlier page than its alias.
+Its children were dropped by then, although they belong to the winner. When the
+alias lands and the winner is live, `OutlivedDelete.recoverChildren` removes the
+derived tombstones and asks for the whole zone again; the alias then maps the
+children to the winner.
 
 Forward-compatible payload shadows follow the same alias path. The shadow that
 belongs to the selected content participant moves to the winner as one complete
@@ -426,6 +517,7 @@ winner without mislabeling remote content as local intent.
   `ApplyEnvelopeFlow.swift`
 - Permanent aliases: `EntityRedirect.swift`, `ApplyRedirect.swift`
 - Aggregate merges: `AggregateMergeEngine.swift`
+- Edits of one record on two devices: `ConcurrentEdits.swift`
 - Deferred work: `PendingInboxDrain.swift`
 - Full-resync backfill: `FullResyncBackfill.swift`
 - Transport: `apps/apple/Sources/LorvexCloudSync/CloudSyncController*.swift`

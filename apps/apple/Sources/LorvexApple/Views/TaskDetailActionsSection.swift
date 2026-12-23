@@ -113,7 +113,7 @@ extension TaskDetailView {
   private var deferButton: some View {
     TaskDeferMenu(
       store: store,
-      onDefer: { date in Task { await store.deferSelectedTask(until: date) } }
+      onDefer: { date in Task { await store.deferSelectedTask(until: date, undoManager: undoManager) } }
     ) {
       InspectorActionChip(
         systemImage: "clock.arrow.circlepath",
@@ -203,7 +203,7 @@ extension TaskDetailView {
       TaskDeferMenu(
         store: store,
         onDefer: { date in
-          Task { await store.deferSelectedTask(until: date) }
+          Task { await store.deferSelectedTask(until: date, undoManager: undoManager) }
         }
       ) {
         Label(
@@ -214,7 +214,7 @@ extension TaskDetailView {
       .accessibilityIdentifier("task.detail.defer")
 
       TaskSnoozeMenu(
-        store: store,
+        store: store, task: task,
         onSnooze: { date in
           Task { await store.snoozeSelectedTask(until: date) }
         }
@@ -230,7 +230,7 @@ extension TaskDetailView {
 
       if store.selectedTaskCanMarkSomeday {
         Button {
-          Task { await store.markSelectedTaskSomeday() }
+          Task { await store.markSelectedTaskSomeday(undoManager: undoManager) }
         } label: {
           Label(
             String(

@@ -53,6 +53,9 @@ public struct TaskRecordCreateSpec: Sendable {
   public var createdAt: String?
   public var completedAt: String?
   public var checklistTexts: [String]
+  /// Reminder times in the forms `add_task_reminder` accepts.
+  public var reminders: [String]
+  public var recurrence: TaskRecurrenceRule?
 
   public init(
     reference: String, originalID: String? = nil, title: String, notes: String = "",
@@ -61,7 +64,7 @@ public struct TaskRecordCreateSpec: Sendable {
     plannedTime: Range<Int>? = nil,
     availableFrom: Date? = nil, tags: [String]? = nil, dependsOn: [String]? = nil,
     status: LorvexTask.Status? = nil, createdAt: String? = nil, completedAt: String? = nil,
-    checklistTexts: [String] = []
+    checklistTexts: [String] = [], reminders: [String] = [], recurrence: TaskRecurrenceRule? = nil
   ) {
     self.reference = reference
     self.originalID = originalID
@@ -81,16 +84,9 @@ public struct TaskRecordCreateSpec: Sendable {
     self.createdAt = createdAt
     self.completedAt = completedAt
     self.checklistTexts = checklistTexts
+    self.reminders = reminders
+    self.recurrence = recurrence
   }
-}
-
-/// Per-row outcome of ``LorvexNativeImportServicing/batchCreateTaskRecords(_:)``,
-/// in input order. A failed row carries its spec's `reference` and the error
-/// that rolled its savepoint back; the surrounding transaction and the other
-/// rows are unaffected.
-public enum TaskRecordCreateOutcome: Sendable {
-  case created(LorvexTask)
-  case failed(reference: String, error: any Error)
 }
 
 /// Exact row-version witness returned when a portable task restore starts or
@@ -228,17 +224,12 @@ public protocol LorvexNativeImportServicing: Sendable {
     creationWitness: ImportedTaskRecordCreationWitness
   ) async throws -> ImportedTaskRecordFinalizeResult
 
-  /// Create every spec'd task record — id-preserving import or plain create,
-  /// plus its requested lifecycle transition, historical timestamps, and initial
-  /// checklist — in ONE `BEGIN IMMEDIATE` transaction with one SAVEPOINT per
-  /// row. A bad row rolls back only its own savepoint and is reported in its
-  /// outcome; the other rows still land. Because the whole batch is one
-  /// transaction, a keyed MCP call's durable idempotency claim is exact: a crash
-  /// before commit applies nothing and frees the key, a crash after commit
-  /// applied everything. Outcomes are returned in input order.
-  func batchCreateTaskRecords(
-    _ specs: [TaskRecordCreateSpec]
-  ) async throws -> [TaskRecordCreateOutcome]
+  /// Create one task record — id-preserving import or plain create, plus its
+  /// requested lifecycle transition, historical timestamps, and initial
+  /// checklist — in one `BEGIN IMMEDIATE` transaction. A refused record throws
+  /// out of that transaction, so nothing of it lands and a keyed MCP call's
+  /// idempotency claim is given back with it: the same key works for a retry.
+  func createTaskRecord(_ spec: TaskRecordCreateSpec) async throws -> LorvexTask
 
   /// Restore an exported task's exact lifecycle state after all task identities
   /// and dependency edges have materialized. This import-only funnel preserves a

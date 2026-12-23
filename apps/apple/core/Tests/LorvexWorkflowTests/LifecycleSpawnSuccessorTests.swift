@@ -14,7 +14,7 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
 
   // MARK: - test seeders
 
-  private struct SeedTask {
+  struct SeedTask {
     var id: String
     var title: String = "Seed"
     var status: String = "open"
@@ -35,7 +35,7 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
     var createdAt: String = "2026-01-01T00:00:00Z"
   }
 
-  private func seedTask(_ writer: any DatabaseWriter, _ t: SeedTask) throws {
+  func seedTask(_ writer: any DatabaseWriter, _ t: SeedTask) throws {
     let terminal = t.status == "completed" || t.status == "cancelled"
     let rolloverState =
       t.recurrenceRolloverState
@@ -86,13 +86,13 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
   /// A store whose product time zone is UTC, so the day a `now` instant falls
   /// on does not depend on the machine's zone. A test of another zone sets it
   /// with ``seedTimezonePreference(_:_:)``.
-  private func freshStore() throws -> LorvexStore {
+  func freshStore() throws -> LorvexStore {
     let store = try WorkflowTestSupport.freshStore()
     try seedTimezonePreference(store.writer, "UTC")
     return store
   }
 
-  private func seedTimezonePreference(
+  func seedTimezonePreference(
     _ writer: any DatabaseWriter, _ ianaName: String
   ) throws {
     try writer.write { db in
@@ -105,7 +105,7 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
     }
   }
 
-  private func seedActiveReminder(
+  func seedActiveReminder(
     _ writer: any DatabaseWriter, id: String, taskId: String, reminderAt: String
   ) throws {
     try writer.write { db in
@@ -118,7 +118,7 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
     }
   }
 
-  private func runCompletion(
+  func runCompletion(
     _ store: LorvexStore, taskId: String, now: String, version: String
   ) throws -> CompletionLifecycleTransitionResult {
     try store.writer.write { db in
@@ -127,7 +127,7 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
     }
   }
 
-  private func runReopen(
+  func runReopen(
     _ store: LorvexStore, taskId: String, oldStatus: TaskStatus, now: String,
     version: String
   ) throws -> ReopenLifecycleTransitionResult {
@@ -700,6 +700,40 @@ final class LifecycleSpawnSuccessorTests: XCTestCase {
     let r = try XCTUnwrap(row)
     XCTAssertEqual(r[0] as String, "2026-04-13")
     XCTAssertEqual(r[1] as String?, "2026-04-10")
+  }
+
+  /// Working on one occurrence a day late says nothing about the next one: it
+  /// is planned for no day of its own, so it shows on the day it is due.
+  func testPostponedOccurrenceDoesNotDelayTheNextOne() throws {
+    let store = try freshStore()
+    try seedTask(
+      store.writer,
+      SeedTask(
+        id: "late-task", title: "Late",
+        dueDate: "2026-04-06",
+        plannedDate: "2026-04-07",
+        canonicalOccurrenceDate: "2026-04-06",
+        recurrence: #"{"FREQ":"DAILY","INTERVAL":1}"#,
+        recurrenceGroupId: "grp-late",
+        createdAt: "2026-03-30T00:00:00Z"))
+    try store.writer.write { db in
+      try db.execute(sql: "UPDATE tasks SET available_from = '2026-04-07' WHERE id = 'late-task'")
+    }
+    let result = try runCompletion(
+      store, taskId: "late-task",
+      now: "2026-04-07T18:00:00Z",
+      version: "0000000000000_0000_0000000000000050")
+    let succId = try XCTUnwrap(result.spawnedSuccessorId)
+    let row = try store.writer.read { db in
+      try Row.fetchOne(
+        db,
+        sql: "SELECT due_date, planned_date, available_from FROM tasks WHERE id = ?1",
+        arguments: [succId])
+    }
+    let r = try XCTUnwrap(row)
+    XCTAssertEqual(r[0] as String, "2026-04-08")
+    XCTAssertNil(r[1] as String?)
+    XCTAssertNil(r[2] as String?)
   }
 
   func testSpawnWithoutPlannedDateLeavesNull() throws {

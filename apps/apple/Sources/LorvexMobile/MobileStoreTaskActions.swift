@@ -37,24 +37,28 @@ extension MobileStore {
 
   @discardableResult
   public func completeTask(_ id: LorvexTask.ID) async -> Bool {
+    var before: [LorvexTask] = []
     let didMutate = await mutateTaskReturningToday(id: id) {
-      try await core.completeTask(id: id)
+      before = await core.tasksBeforeFinishing([id])
+      return try await core.completeTask(id: id)
     }
     if didMutate {
       feedbackProvider.playFeedback(.taskCompleted)
-      offerReopenUndo(ids: [id], message: MobileUndoCopy.completed)
+      offerReopenUndo(ids: [id], before: before, message: MobileUndoCopy.completed)
     }
     return didMutate
   }
 
   @discardableResult
   public func cancelTask(_ id: LorvexTask.ID) async -> Bool {
+    var before: [LorvexTask] = []
     let result = await mutateTaskReturningToday(id: id) {
-      try await core.cancelTask(id: id)
+      before = await core.tasksBeforeFinishing([id])
+      return try await core.cancelTask(id: id)
     }
     if result {
       feedbackProvider.playFeedback(.taskCancelled)
-      offerReopenUndo(ids: [id], message: MobileUndoCopy.cancelled)
+      offerReopenUndo(ids: [id], before: before, message: MobileUndoCopy.cancelled)
     }
     return result
   }
@@ -117,39 +121,47 @@ extension MobileStore {
   /// Move a task to the product day `days` days after today.
   @discardableResult
   public func deferTask(_ id: LorvexTask.ID, byDays days: Int) async -> Bool {
-    let didMutate = await mutateTaskReturningToday(id: id) {
-      try await core.deferTask(id: id, until: storageDate(daysFromToday: days))
+    await rescheduleTasks([id], to: .day(try dayKey(daysFromToday: days)))
+  }
+
+  /// Moves `ids` to a day or to Someday, and offers to take the move back.
+  private func rescheduleTasks(
+    _ ids: [LorvexTask.ID], to makeDestination: @autoclosure () throws -> ReviewTaskDestination
+  ) async -> Bool {
+    var offer: (changes: [ReviewTaskChange], message: String)?
+    let didMutate = await mutateTaskReturningToday(id: ids.count == 1 ? ids[0] : nil, affectedIDs: ids) {
+      let destination = try makeDestination()
+      let moved = try await core.rescheduleTasks(ids, to: destination)
+      offer = (moved.planChanges, MobileReviewCalmCopy.moved(to: destination, tomorrow: try dayKey(daysFromToday: 1)))
+      return moved.snapshot
     }
     if didMutate {
       feedbackProvider.playFeedback(.taskDeferred)
+      if let offer, !offer.changes.isEmpty { offerPlanUndo(offer.changes, message: offer.message) }
     }
     return didMutate
   }
 
   /// Park an open task in the GTD Someday/Maybe bucket (`status = 'someday'`),
   /// leaving its list and dates intact. Mirrors the macOS "Move to Someday"
-  /// action and the MCP `set_task_someday` tool; reversed via ``reopenTask(_:)``.
+  /// action and the MCP `set_task_someday` tool.
   @discardableResult
   public func markTaskSomeday(_ id: LorvexTask.ID) async -> Bool {
-    let didMutate = await mutateTaskReturningTask(id: id) {
-      try await core.markTaskSomeday(id: id)
-    }
-    if didMutate {
-      feedbackProvider.playFeedback(.taskDeferred)
-    }
-    return didMutate
+    await rescheduleTasks([id], to: .someday)
   }
 
   @discardableResult
   public func completeTasks(_ ids: [LorvexTask.ID]) async -> Bool {
     let uniqueIDs = stableUniqueTaskIDs(ids)
     guard !uniqueIDs.isEmpty else { return false }
+    var before: [LorvexTask] = []
     let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs) {
-      try await core.batchCompleteTasks(ids: uniqueIDs).snapshot
+      before = await core.tasksBeforeFinishing(uniqueIDs)
+      return try await core.batchCompleteTasks(ids: uniqueIDs).snapshot
     }
     if didMutate {
       feedbackProvider.playFeedback(.taskCompleted)
-      offerReopenUndo(ids: uniqueIDs, message: MobileUndoCopy.completed)
+      offerReopenUndo(ids: uniqueIDs, before: before, message: MobileUndoCopy.completed)
     }
     return didMutate
   }
@@ -171,13 +183,7 @@ extension MobileStore {
   public func deferTasksToTomorrow(_ ids: [LorvexTask.ID]) async -> Bool {
     let uniqueIDs = stableUniqueTaskIDs(ids)
     guard !uniqueIDs.isEmpty else { return false }
-    let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs) {
-      try await core.batchDeferTasks(ids: uniqueIDs, until: storageDate(daysFromToday: 1))
-    }
-    if didMutate {
-      feedbackProvider.playFeedback(.taskDeferred)
-    }
-    return didMutate
+    return await rescheduleTasks(uniqueIDs, to: .day(try dayKey(daysFromToday: 1)))
   }
 
   func stableUniqueTaskIDs(_ ids: [LorvexTask.ID]) -> [LorvexTask.ID] {
@@ -185,16 +191,13 @@ extension MobileStore {
     return ids.filter { seen.insert($0).inserted }
   }
 
-  /// The product day `days` days after today as a storage-frame date. This
-  /// stays stable when the iPhone's current zone differs from the synced
-  /// product zone.
-  private func storageDate(daysFromToday days: Int) throws -> Date {
-    guard
-      let date = PlannedDayBridge.storageDate(forLogicalDay: logicalTodayString, addingDays: days)
-    else {
+  /// The product day `days` days after today. This stays stable when the
+  /// iPhone's current zone differs from the synced product zone.
+  private func dayKey(daysFromToday days: Int) throws -> String {
+    guard let key = LorvexDateFormatters.ymdUTCAddingDays(logicalTodayString, days: days) else {
       throw LorvexCoreError.unsupportedOperation("Couldn't compute the deferred day.")
     }
-    return date
+    return key
   }
 
   /// The row actions for task `id` (``MobileTaskRowActions``). `afterSuccess`

@@ -3,8 +3,8 @@ import GRDB
 
 /// Entry point for the SQLite-backed Apple core store.
 ///
-/// Wraps a GRDB `DatabaseQueue`/`DatabasePool` and applies the authoritative
-/// SQLite schema verbatim at open time. The schema is supplied by the caller as
+/// Wraps a GRDB `DatabasePool` (a `DatabaseQueue` in memory) and applies the
+/// authoritative SQLite schema verbatim at open time. The schema is supplied by the caller as
 /// a DDL string (read from the root `schema/schema.sql` in production) so this
 /// module has no embedded second copy of the schema. The packaged Apple app
 /// supplies its byte-verified resource copy of the canonical Apple authority.
@@ -20,8 +20,19 @@ public final class LorvexStore: @unchecked Sendable {
   /// notice; the renamed file is never deleted, so the data stays recoverable.
   public private(set) var recovery: DatabaseRecovery?
 
+  private var readerSuspension: ReaderSuspension?
+
+  /// The tables changed through this store since someone last asked.
+  public let changedTables = ChangedTables()
+
   private init(writer: any DatabaseWriter) {
     self.writer = writer
+    writer.add(transactionObserver: changedTables, extent: .databaseLifetime)
+  }
+
+  private convenience init(pool: DatabasePool) {
+    self.init(writer: pool)
+    readerSuspension = ReaderSuspension(pool: pool)
   }
 
   /// Describes a one-time quarantine performed at open time: the original
@@ -227,7 +238,7 @@ public final class LorvexStore: @unchecked Sendable {
     DatabaseQuarantine.markerURL(for: url)
   }
 
-  /// Single open attempt: create the queue and apply the schema, with no
+  /// Single open attempt: create the pool and apply the schema, with no
   /// recovery. The public `open` wraps this with quarantine-and-retry.
   ///
   /// When `managed` is true this also runs the managed-only post-open
@@ -260,18 +271,30 @@ public final class LorvexStore: @unchecked Sendable {
     // which the sync pipeline classifies as transient and retries. Hosts that
     // never post the notification are unaffected.
     config.observesSuspensionNotifications = true
+    // Every synced record is applied inside a savepoint, and SQLite writes the
+    // pages a savepoint may have to restore to a temporary file. Memory holds
+    // them without the disk writes.
+    config.prepareDatabase { try $0.execute(sql: "PRAGMA temp_store = MEMORY") }
     registerSearchFunctions(in: &config)
+    // A read past this count waits on a semaphore, which does not raise the
+    // priority of the reads it waits for: with GRDB's default of five, a screen
+    // could wait for background work. The pool opens a connection only when all
+    // the open ones are in use.
+    config.maximumReaderCount = 12
     try checkAvailability?()
-    let queue = try DatabaseQueue(path: url.path, configuration: config)
-    // DatabaseQueue registers its observers at the end of initialization. If
-    // suspension was posted during that window, the new queue missed it.
+    // A pool, so a read runs beside the write or the long read another part of
+    // the app has open: a backup or a page of synced records takes a good part
+    // of a second, and a person opening a task must not wait for it.
+    let pool = try DatabasePool(path: url.path, configuration: config)
+    // The pool registers its observers at the end of initialization. If
+    // suspension was posted during that window, the new pool missed it.
     try checkAvailability?()
     try applySchema(
-      queue, sql: schemaSQL, schemaChecksum: schemaChecksum, migrations: migrations,
+      pool, sql: schemaSQL, schemaChecksum: schemaChecksum, migrations: migrations,
       managed: managed)
     if managed {
-      try verifyManagedCompleteness(queue)
-      try ensureInboxListRow(queue)
+      try verifyManagedCompleteness(pool)
+      try ensureInboxListRow(pool)
     }
     // Seed planner statistics for this long-lived connection: mask 0x10002
     // makes `PRAGMA optimize` run ANALYZE on every table that has none yet, so
@@ -279,8 +302,8 @@ public final class LorvexStore: @unchecked Sendable {
     // instead of compiled-in defaults. Subsequent refreshes ride the retention
     // sweep's plain `PRAGMA optimize` step. Best-effort: statistics improve
     // plans but are never required for correctness.
-    try? queue.write { db in try db.execute(sql: "PRAGMA optimize=0x10002") }
-    return LorvexStore(writer: queue)
+    try? pool.write { db in try db.execute(sql: "PRAGMA optimize=0x10002") }
+    return LorvexStore(pool: pool)
   }
 
   /// Open an in-memory store. Primarily for tests; `:memory:` databases are not
@@ -487,18 +510,39 @@ public final class LorvexStore: @unchecked Sendable {
   /// caller routes it straight into recovery.
   ///
   /// `quick_check` is the page-structure integrity scan (far cheaper than the
-  /// full `integrity_check`; it skips per-index and FTS content re-validation),
-  /// bounded to a single reported failure. It runs on every managed open, so its
-  /// cost scales with the database; on a corruption hit it self-heals through the
+  /// full `integrity_check`; it skips per-index content re-validation), bounded
+  /// to a single reported failure. It runs on every managed open, so its cost
+  /// scales with the database; on a corruption hit it self-heals through the
   /// same quarantine-and-recreate path a `SQLITE_CORRUPT` open-throw already uses.
+  ///
+  /// SQLite also checks the FTS5 search indexes here. An index holds nothing of
+  /// its own, so a damaged one is rebuilt from its rows and the check runs again:
+  /// setting the whole database aside for it would lose every task to repair a
+  /// search.
   static func verifyManagedCompleteness(_ writer: any DatabaseWriter) throws {
-    try writer.read { db in
+    try writer.writeWithoutTransaction { db in
       try requireLoadBearingTables(db)
-      let result = try String.fetchOne(db, sql: "PRAGMA quick_check(1)")
-      if let result, result != "ok" {
-        throw SchemaIncomplete(missingTables: [], integrityFailure: result)
+      var rebuildable = searchIndexTables
+      while let failure = try String.fetchOne(db, sql: "PRAGMA quick_check(1)"), failure != "ok" {
+        guard let index = damagedSearchIndex(in: failure), rebuildable.remove(index) != nil,
+          (try? db.execute(sql: "INSERT INTO \(index)(\(index)) VALUES('rebuild')")) != nil
+        else {
+          throw SchemaIncomplete(missingTables: [], integrityFailure: failure)
+        }
       }
     }
+  }
+
+  static let searchIndexTables: Set<String> = ["tasks_fts", "tasks_fts_trigram", "calendar_events_fts"]
+
+  /// The search index a `quick_check` failure names; nil for a failure of
+  /// anything else. SQLite words it differently from version to version, as in
+  /// "malformed inverted index for FTS5 table main.tasks_fts" and
+  /// "fts5: checksum mismatch for table "tasks_fts"".
+  private static func damagedSearchIndex(in failure: String) -> String? {
+    guard failure.localizedCaseInsensitiveContains("fts5") else { return nil }
+    return failure.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)
+      .first(where: searchIndexTables.contains)
   }
 
   /// Throw ``SchemaIncomplete`` naming every missing load-bearing table.
@@ -526,11 +570,13 @@ public final class LorvexStore: @unchecked Sendable {
       try db.execute(
         sql: """
           INSERT OR IGNORE INTO lists (id, name, icon, version, created_at, updated_at)
-          VALUES ('inbox', 'Inbox', '📥', '0000000000000_0000_0000000000000000',
-                  '1970-01-01T00:00:00.000Z', '1970-01-01T00:00:00.000Z')
-          """)
+          VALUES ('inbox', 'Inbox', '📥', ?, '1970-01-01T00:00:00.000Z', '1970-01-01T00:00:00.000Z')
+          """, arguments: [seedVersion])
     }
   }
+
+  /// The version of a seeded row no one has edited.
+  public static let seedVersion = "0000000000000_0000_0000000000000000"
 
   // MARK: - Recovery from an unreadable / incompatible database
 

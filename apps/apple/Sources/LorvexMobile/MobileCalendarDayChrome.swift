@@ -225,8 +225,10 @@ struct MobileCalendarAllDayStrip: View {
         MobileCalendarWeekTaskButton(
           day: day, calendar: calendar, open: onOpenWeekTasks)
       } else {
-        ForEach(day.scheduledTasks) { task in
-          allDayTaskPill(task, namingDayOf: namingDay)
+        LazyVStack(spacing: LorvexDesign.Spacing.xxs) {
+          ForEach(day.scheduledTasks) { task in
+            allDayTaskPill(task, namingDayOf: namingDay)
+          }
         }
       }
     }
@@ -309,7 +311,7 @@ struct MobileCalendarAllDayStrip: View {
         .strikethrough(isDone)
         .foregroundStyle(
           isOverdue && isCompact
-            ? AnyShapeStyle(LorvexDesign.Palette.overdue)
+            ? AnyShapeStyle(LorvexDesign.Palette.textTint(LorvexDesign.Palette.overdue))
             : isDone ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)
         )
         .frame(maxWidth: .infinity, alignment: .leading)

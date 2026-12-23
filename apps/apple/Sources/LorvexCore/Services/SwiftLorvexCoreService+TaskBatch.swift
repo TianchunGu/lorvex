@@ -205,14 +205,9 @@ extension SwiftLorvexCoreService {
     }
   }
 
-  public func batchCreateTaskRecords(
-    _ specs: [TaskRecordCreateSpec]
-  ) async throws -> [TaskRecordCreateOutcome] {
-    try await batchCreateTaskRecordsForMcp(specs, includeAdvice: false).map { outcome in
-      switch outcome {
-      case .created(let task, _): return .created(task)
-      case .failed(let reference, let error): return .failed(reference: reference, error: error)
-      }
+  public func createTaskRecord(_ spec: TaskRecordCreateSpec) async throws -> LorvexTask {
+    try withWrite { db, hlc, deviceId in
+      try self.createTaskRecordInTx(db, hlc: hlc, deviceId: deviceId, spec: spec)
     }
   }
 
@@ -293,9 +288,22 @@ extension SwiftLorvexCoreService {
               "That original_id belongs to a deleted task. Omit original_id to create a new task.")
         }
       }
+      if let recurrence = spec.recurrence {
+        try setTaskRecurrenceInTx(
+          db, hlc: hlc, deviceId: deviceId, taskID: originalID, rule: recurrence)
+      }
+      if !spec.reminders.isEmpty {
+        try setTaskRemindersInTx(
+          db, hlc: hlc, deviceId: deviceId, taskID: originalID, reminderAts: spec.reminders)
+      }
       // A `.cancelled` / `.inProgress` export was created `.open`; transition it
-      // through the same guarded lifecycle funnel the live tools use.
-      if spec.status == .cancelled {
+      // through the same guarded lifecycle funnel the live tools use. The export
+      // holds the task that followed a repeating one, and an ordinary cancel
+      // would create another.
+      if spec.status == .cancelled, spec.recurrence != nil {
+        try restoreImportedTaskLifecycleStateInTx(
+          db, hlc: hlc, deviceId: deviceId, id: originalID, status: .cancelled)
+      } else if spec.status == .cancelled {
         _ = try applyLifecycleTransition(
           db, hlc: hlc, deviceId: deviceId, id: originalID, operation: "cancel"
         ) { db, hlc, deviceId in
@@ -327,7 +335,9 @@ extension SwiftLorvexCoreService {
         availableFrom: spec.availableFrom,
         tags: spec.tags,
         dependsOn: spec.dependsOn,
-        rawInput: spec.rawInput))
+        rawInput: spec.rawInput,
+        recurrence: spec.recurrence),
+      reminders: spec.reminders)
     switch spec.status {
     case .none, .open:
       break
@@ -353,24 +363,8 @@ extension SwiftLorvexCoreService {
       _ = try markTaskSomedayInTx(db, hlc: hlc, deviceId: deviceId, id: task.id)
     }
     try restoreSpecTimestampsInTx(db, hlc: hlc, deviceId: deviceId, id: task.id, spec: spec)
-    return try finishTaskChecklist(
-      db, hlc: hlc, deviceId: deviceId, task: task, texts: spec.checklistTexts)
-  }
-
-  func finishTaskChecklist(
-    _ db: Database, hlc: HlcSession, deviceId: String, task: LorvexTask, texts: [String]
-  ) throws -> LorvexTask {
-    for text in texts {
-      _ = try checklistMutationInTx(
-        db, hlc: hlc, deviceId: deviceId, operation: "checklist_add"
-      ) { db, hlc in
-        try TaskChecklist.addTaskChecklistItem(
-          db, hlc: hlc,
-          input: TaskChecklist.AddInput(taskId: TaskId(trusted: task.id), text: text))
-      }
-    }
-    return try SwiftLorvexTaskDeserializers.task(
-      try TaskResponse.loadEnrichedTaskJSON(db, taskId: TaskId(trusted: task.id)))
+    return try addTaskChecklistItemsInTx(
+      db, hlc: hlc, deviceId: deviceId, taskID: task.id, texts: spec.checklistTexts)
   }
 
   /// Errors that are `withWrite`-funnel control flow (storage-cutover retry and

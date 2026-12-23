@@ -147,6 +147,23 @@ person living with the app, and then a decision.
   use inert system destinations. The widget still reads the same workspace
   revision, and Today reads full completed tasks for its Done list.
 
+  Long lists (2026-12-22, M4 Pro, optimized build). Today's Done list, the
+  menu bar panel and the iPhone calendar's all-day strip built every row they
+  had, on screen or not. They now build the rows on screen. The longest stretch
+  of main-thread work, from `WorkspaceLatencyBenchmarks`, which draws outside
+  the screen and does not measure frames:
+
+  | Step | Before (ms) | After (ms) |
+  | --- | ---: | ---: |
+  | Calendar, 1,000 tasks finished today | 482 | 130 |
+  | Open the task inspector, 1,000 tasks finished today | 372 | 44 |
+  | Close it, 1,000 tasks finished today | 359 | 23 |
+  | Menu bar panel, 400 tasks | 859 | 50 |
+  | All-day strip, 400 tasks | 264 | 16 |
+
+  With 4,000 tasks finished in one day, opening Today took 5.4 s before. The
+  last two rows time one opening of the view alone.
+
   Mac workspaces ([#84](https://github.com/boyugou/lorvex/issues/84),
   2026-12-11). From `apps/apple`, run `swift run LorvexApple --ui-preview
   -uiPreviewTour -uiPreviewResponse -lorvexSeedStressData -uiPreviewAppearance
@@ -453,7 +470,7 @@ person living with the app, and then a decision.
     (Layout) make it a large change for a small gain.
   - A task change on Today no longer notifies Today's readers twice. A
     write returns a Today snapshot read before the write advances the change
-    sequence, and the full local refresh that follows every commit (the
+    sequence, and the local pass that follows every commit (the
     process-wide change signal that keeps other windows current) reads the
     same day with the next sequence, so every reader of Today was redrawn
     again in the middle of the row's animation. The store now replaces its
@@ -708,22 +725,6 @@ person living with the app, and then a decision.
   none is installed here); the Urdu Today medium widget shows one row; in
   German at the largest accessibility text size on iPhone the Habits large
   title truncates ("Gewohnheit…").
-- Quick Add readers beyond English and Chinese. A probe on 2026-12-10 gave
-  each of ja, ko, fr, de, es, it, pt, and ru one sentence of each of three
-  kinds that were misread in English and Chinese: a repeat's end ("until
-  Dec 31"), a clock written as a bound ("by 3pm"), and a length counted
-  from now ("in 30 minutes"). All three are fixed in English and Chinese,
-  and the last also in ja, ko, and fr. Still open:
-  - End dates on repeats have coverage in en, zh, ja, ko, fr, de, es, it,
-    pt and ru. Check the remaining languages with a pair of examples that
-    share the same day phrase. A single task may be due that day, while a
-    repeat should stop then. Verify the first occurrence as well as the end.
-  - A length counted from now was not probed in ar, bn, el, fa, he, hi, id,
-    ms, mr, nl, pl, ro, ta, te, th, tr, uk, ur, or vi. German, Spanish,
-    Italian, Portuguese, and Russian already keep it in the title.
-  - Spanish reads "antes de las 3pm" as a start time at 15:00 and leaves
-    "antes de las" in the title, where the form without "pm" ("antes de las
-    3") stays whole.
 
 ## Areas not yet examined
 
@@ -761,32 +762,22 @@ noticed.
   bytes, `get_upcoming_tasks` for seven days from 10,416 to 5,603, and
   `get_session_context` from 241 to 154. Run the set again after a change to
   the tools an assistant reads first. What the runs left open:
-  - Identifier arguments are `id` on 30 tools and `task_id` on 17. The one
-    failed call was `get_task` given `task_id`.
-  - Bulk writes have gaps. Sorting an inbox into several lists now takes one
-    `batch_update_tasks` call. Status changes use separate lifecycle tools. No
-    call sets a checklist on an existing task: five
-    `add_task_checklist_item` calls returned 7,031 bytes. `create_task`
-    takes neither reminders nor a repeat, so each costs a second call.
+  - Status changes use separate lifecycle tools, one call for each kind of
+    change.
   - A write returns every changed task in full: 3,298 bytes for one field
     changed on four tasks.
   - Calendar reads. A `get_calendar_timeline` row keeps `time_context` and
     its recurrence identifiers under a narrow `fields` list (2,999 bytes
-    for six days of titles and times). No call answers when a person is
-    free between two dates; three assistants worked the gaps out from the
-    events.
+    for six days of titles and times).
   - Days off. A day off is an all-day calendar event and a line in the
     routines memory. No read marks a day as one and the defer tools accept
-    it, so an assistant finds it only by reading the calendar of each day
-    it plans.
+    it. `get_free_time` lists each day's all-day events beside its openings,
+    so an assistant that asks for them can see one.
   - `propose_daily_schedule` reads the calendar and the working hours, not
     the routines kept in memory: it placed a task across the person's
     lunch and put the preparation for a meeting after the meeting.
   - Task rows name their list by id, so reading them takes a `get_lists`
     call (1,761 bytes).
-  - Handed-over tasks. Two assistants did the handed-over task while
-    answering another request and one left it and asked. The server
-    instructions do not say when to pick one up.
   - Server-written text inside the user-data markers: error messages and
     memory keys come back wrapped in `⟦user⟧…⟦/user⟧`.
   - The tool list is 122 tools; the `tools/list` result is 165,447 bytes of
@@ -818,11 +809,7 @@ noticed.
   (`mac_ax_report.py` reads its labels, but nothing measures its contrast or
   control sizes), other languages, and screens the sample day's routes do
   not reach (batch selection, onboarding, the editors other than the task
-  editor). Left as they are, to weigh for every surface at once: words drawn
-  in the system orange and green (a date due today, "Done this week", the
-  batch bar's Complete and Defer) are about 2.2:1 on white at the default
-  contrast setting (the green measured on a capture, the orange computed
-  from the system color) and darken only under Increase Contrast.
+  editor).
 - Selective backup recovery for other item types and edited fields.
   Recover Tasks in Settings already copies individual missing tasks from
   a device's own backups. On the Mac, assistants can compare every
@@ -835,19 +822,18 @@ noticed.
   rewrite-whole sync caches under "CloudKit traffic and scale" below are the
   first suspects. First step: attribute the writes on a day of normal use.
   The day ending 2026-12-09 recorded a launch of 52.9 s while the app used
-  1 s of processor time. The log keeps the mean of MetricKit's launch
-  histogram and neither the number of launches nor the buckets, so one
-  launch in a wide bucket and a real slow launch read the same. First step
-  for that: record the count and the slowest bucket beside the mean.
+  1 s of processor time. That log kept only the mean of MetricKit's launch
+  histogram, in which one launch in a wide bucket and a real slow launch read
+  the same. Later builds record the number of launches and the bounds of the
+  slowest bucket beside it: read those when a slow launch shows again.
 - Hosted CI. `Apple CI` passes on the hosted `xcode-27` runner (first passing
   run 2026-11-23, 79 min 42 s) and is dispatched by hand on each release
   commit, because a run that long says little about a push made 80 minutes
-  earlier. Two things are open. No run has started between 00:00 and 08:00
-  UTC, when the runner's day is one ahead of the day in America/Los_Angeles
-  that many fixtures set. And 57 of the 80 minutes are the verification gate
-  on three cores from a cold checkout: caching the SwiftPM build would make an
-  automatic trigger worth having again. First step: dispatch one run in that
-  window.
+  earlier. A run between 00:00 and 08:00 UTC, when the runner's day is one
+  ahead of the day in America/Los_Angeles that many fixtures set, passed on
+  2026-12-22. One thing is open: 57 of the 80 minutes are the verification
+  gate on three cores from a cold checkout, and caching the SwiftPM build would
+  make an automatic trigger worth having again.
 - The tests on a Mac whose language is not English. A contributor's first
   full run on a Chinese-language Mac failed in tests that assert English
   text, and passed once the test runner's language was set to English
@@ -952,14 +938,8 @@ Each is traced to the code; none is reproduced on devices.
   unwind outlives the wait; and the widget and Focus filter extensions
   have separate process lifecycles. No test covers the scene-phase resume
   or the app-delegate suspend at launch.
-- CloudKit traffic and scale (reviewed against Apple's CKSyncEngine guidance;
-  none loses data): every local write and every push runs a full
-  fetch-then-send pass (`runCloudSyncCycle`), where Apple's pattern is to
-  register the change and let the engine send; the system-fields cache
-  (`FileCloudSyncRecordSystemFieldsStore`) is one JSON file rewritten whole,
-  at most once per two seconds of changes and at the end of each explicit
-  pass (a separate SQLite file in the cache directory would write only what
-  changed). A queued write the server already holds is confirmed when it is
+- CloudKit traffic (reviewed against Apple's CKSyncEngine guidance; loses no
+  data): a queued write the server already holds is confirmed when it is
   fetched, but a full re-upload still sends each record whose fetch has not
   arrived yet.
 - A task's tag and dependency caps (`maxTaskTags`, `maxTaskDependencies`) are
@@ -967,13 +947,6 @@ Each is traced to the code; none is reproduced on devices.
   concurrent additions, so two devices that each added tags can merge a task
   above the cap; that task's tags (or dependencies) can then be changed only
   by one update that leaves at most the cap.
-- Lists and habits merge as whole rows: `ApplyList.applyListUpsert` and
-  `ApplyHabit` take the whole row of the newer version, so when two devices
-  change different fields of one list or habit while apart, one change is
-  lost. A reorder does not widen this: it writes only the rows that have to
-  move, one for a single drag (`ReorderPositions`). Tasks and calendar events
-  merge field by field. Giving lists and habits the same registers would end
-  it.
 - A set-aside database is not salvaged. When the open path quarantines a
   corrupt file (`LorvexStore.open`, `recoverManagedByQuarantine`), nothing
   readable is copied into the new database and the unsent outbox rows stay
@@ -989,64 +962,43 @@ Each is traced to the code; none is reproduced on devices.
   backup record is imported again. A failed detail remains eligible for retry
   while the task has no intervening edits. Verify resumption after an actual
   iPhone suspension in addition to the on-disk reopening test.
-- Scale, none measured on a large store: the first upload queues the whole
-  database in one transaction inside `startEngine()`
-  (`Outbox.enqueueAllLiveForFullResync`), during which another process's
-  write waits at most five seconds, and an iOS suspension midway starts it
-  over. Sent outbox rows keep their payload for seven days
+- Scale. Measured on a Mac in an optimized build with a synthetic store of
+  plain tasks: queueing takes about 0.2 ms and applying a received record about
+  0.3 ms per task; no phone and no real large store was measured. The first
+  upload queues the whole database in one transaction inside `startEngine()`
+  (`Outbox.enqueueAllLiveForFullResync`), about 2 s for 10,000 tasks, during
+  which another process's write waits at most five seconds, and an iOS
+  suspension midway starts it over. Sent outbox rows keep their payload for seven days
   (`outboxRetentionDays`), so the database holds two copies of everything
   for a week after a first upload, and rows queue while sync was never on
   although the first start queues everything again. The retention sweep
   (`runPostApplyGC`, more than ten statements and `PRAGMA optimize` in a
   write transaction) runs inside every fetched batch and after every
-  refresh. The engine state is rewritten as base64 text in
+  refresh; at 3,000 tasks it takes about 0.5 ms in a debug build, so it is not
+  worth thinning out. The engine state is rewritten as base64 text in
   `sync_checkpoints` on every state update and lists every pending record.
   Uploads now bound each payload read to the current record cap (normally
   200, with a 64-row floor for sparse scopes), down from 1,000. A sparse
   batch can still traverse many pages. From `apps/apple/core`,
   `LORVEX_BENCH=1 swift test --filter testPendingOutboxPage` compares both
-  page sizes on the same on-disk fixture. Each process has one connection
-  (`DatabaseQueue`), so the refresh's parallel reads run one at a time and
-  wait behind an inbound apply; `DatabasePool` would let them run beside it.
-  `PRAGMA quick_check` runs on every open.
-- Sync convergence limits found by `SyncConvergenceSimulationTests`: a task
-  hard-delete racing a concurrent edit when child edges arrive first; a tag
-  delete cascading a newer live edge before a resurrecting upsert; alias
-  deletes reordered before their redirects; no `habit_completion` fold. A
-  soak (`LORVEX_SYNC_SIM_SEEDS=300 LORVEX_SYNC_SIM_FIRST_SEED=2000`, 120
-  steps, the log transport) still diverges on about 7 seeds in 300, after a
-  tag's delete stopped cascading its edges away before its redirect's fold,
-  in the same batch (`orderedForApply`) and while the redirect waits for its
-  winner (`gateLwwAndFk`). The rest are other classes: a `task_tag` edge
-  held by one replica only where one replica authored the alias and the edge
-  under the same clock value (seed 2000), a lost `task_checklist_item` (seed
-  1037: a child authored after its task's hard delete is discarded as
-  `fk_unresolved` before the task upsert that resurrects the task arrives;
-  keeping such children parked leaves entries that never resolve when the
-  task stays deleted, so 104 of 300 seeds then end with pending entries, and
-  the change was backed out), and a `habit_completion` tombstone with a
-  different death version (a note, not a divergence). A parent's hard delete
-  cascades its children on the replicas that apply it, while a replica whose
-  own newer upsert wins keeps them, and the resurrecting upsert then reaches
-  the others without them. A delete that loses to a newer local habit or
-  task re-emits that parent's surviving children at fresh versions
-  (`reassertChildrenAfterLostDelete`): checklist items no longer diverge in
-  the soak, and 150 seeds from 1000 fell from 10 to 3. A habit completion
-  still diverges in seed 1030's shape: with record-slot coalescing the
-  parent's newer upsert replaces the delete in the log, so the replica that
-  authored the upsert never sees the delete to lose to it and re-emits
-  nothing, while the others cascaded the child and then apply the
-  resurrecting upsert (fixing it needs the upsert to carry or request its
-  children). A child that reaches a replica before the upsert that
-  resurrects its parent is still discarded (keeping it parked leaves entries
-  that never resolve when the parent stays deleted). The `chaos` transport,
-  which reorders even one device's own emissions and so is harsher than
-  CloudKit, diverges on 37 of 200 seeds from 3000, 31 of them on `task_tag`
-  edges (a deleted alias source's edges cascading before its redirect
-  arrives), and leaves no pending entries. A soak of 100 seeds from 5000 on
-  the log transport (2026-10-13) diverged on 4, all in the child-edge
-  classes above. The runs are not bit-for-bit repeatable (ids and clocks
-  come from the wall clock), so a seed names a shape, not an exact run.
+  page sizes on the same on-disk fixture. Reads run beside a backup or an
+  inbound apply (`DatabasePool`), but a write still waits for the page of
+  records being applied, about 80 ms for 200 records in an optimized build on
+  a Mac (`InputLatencyBenchmarks`). `PRAGMA quick_check` runs on every open.
+- Sync convergence. Two simulations run random edits on two or three devices
+  and compare every row afterwards: `CloudKitZoneSimulationTests` (the real
+  transport against an in-memory zone) and `SyncConvergenceSimulationTests`
+  (the apply layer alone). What is still open:
+  - Hidden fields can differ after a tag merge: the `created_at` of the
+    surviving tag, or the version of a tag link that both devices hold. Seen
+    in 1 of 230 seeds on the `log` transport and 2 of 200 on `chaos`, which
+    reorders even one device's own records and is harsher than CloudKit
+    (2026-12-21). What people see was the same on every device.
+  - The limits of restoring what a losing delete took along are listed in
+    [a delete that loses to a later edit](docs/design/SYNC_APPLY_SEMANTICS.md#a-delete-that-loses-to-a-later-edit).
+  - None of it has run on two physical devices.
+  The runs are not repeatable bit for bit (ids and clocks come from the wall
+  clock), so a seed names a shape and not an exact run.
 
 ## Notifications, calendar mirroring, widgets, and the Watch link
 

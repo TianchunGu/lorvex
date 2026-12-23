@@ -12,6 +12,20 @@ scripts for iOS/iPadOS and watchOS; they preflight the local Xcode
 SDK/runtime installation before building, installing, and launching the app on a
 simulator.
 
+## Preserve pending App Store submissions
+
+Check each platform separately when submitting an App Store update. Leave
+`WAITING_FOR_REVIEW` and `IN_REVIEW` submissions in place. Apple
+[restarts review after withdrawal and resubmission](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/remove-a-submission-from-review/).
+Continue GitHub, TestFlight and any unblocked platform independently.
+Record which build remains in review and which changes are deferred until
+the next submission.
+
+A request to ship the latest version or a previous withdrawal approval
+does not authorize cancellation. If a serious defect makes the pending build
+unsafe to ship or Apple requires a replacement, explain the issue and time
+already waiting. Obtain explicit approval for that specific withdrawal.
+
 ## Schema freeze — arm before every public archive
 
 The version-1 baseline schema is pinned on real devices and must never be
@@ -515,10 +529,10 @@ for every build would bury the ones people choose between.
 
 Check these at the start of a maintenance session. Dates are absolute.
 
-- **TestFlight builds expire 90 days after upload.** Apple lists March 20,
-  2027 for [iOS and Mac build 251](../../../docs/releases/1.0.7-251.md)
+- **TestFlight builds expire 90 days after upload.** Apple lists March 22,
+  2027 for [iOS and Mac build 254](../../../docs/releases/1.0.8-254.md)
   in Pacific time. Allow two weeks for distribution and Beta App Review
-  by uploading a fresh build by March 6 if testers still use TestFlight.
+  by uploading a fresh build by March 8 if testers still use TestFlight.
 - **Signing material.** The Apple Distribution and Mac installer certificates,
   and every iOS and Mac App Store profile that embeds them, expire on
   2027-07-23. The current Developer ID Application certificate expires on
@@ -576,3 +590,7 @@ Check these at the start of a maintenance session. Dates are absolute.
   published tag. A fresh Apple silicon runner on macOS 15 verifies the
   download, checks Gatekeeper, launches the installed app and verifies its
   widget extension registration.
+- On the commit a mobile release is cut from, run
+  `gh workflow run ios-minimum-runtime.yml --ref <branch>` and look at the
+  screenshots it keeps. It opens the main screens on iOS 18, the oldest
+  system the app supports (`docs/execution/CI_RELEASE_TRIGGER_POLICY.md`).

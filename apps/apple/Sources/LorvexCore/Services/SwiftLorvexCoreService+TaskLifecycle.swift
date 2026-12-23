@@ -89,7 +89,14 @@ extension SwiftLorvexCoreService {
       id: id, operation: "defer",
       deferDetail: DeferChangelogDetail(structuredReason: reason, note: note)
     ) { db, hlc, deviceId in
-      try self.applyDeferMutation(db, hlc: hlc, deviceId: deviceId, id: id, date: date, reason: reason)
+      // The caller reports the task as moved, and a finished task does not move.
+      if let row = try TaskRepo.Read.getTask(db, taskId: TaskId(trusted: id)),
+        try LifecycleStatus.parsePersistedTaskStatus(taskId: TaskId(trusted: id), raw: row.core.status).isTerminal
+      {
+        throw LorvexCoreError.validation(
+          field: "task_id", message: "A \(row.core.status) task cannot be deferred. Reopen it first.")
+      }
+      return try self.applyDeferMutation(db, hlc: hlc, deviceId: deviceId, id: id, date: date, reason: reason)
     }
   }
 
@@ -175,11 +182,21 @@ extension SwiftLorvexCoreService {
   /// intents) and the `…ReturningTask` tools (MCP), so both surfaces run the
   /// identical write.
 
+  /// When the person completed or cancelled the task. A Watch command carries
+  /// its own time and can reach the phone hours later: a task finished before
+  /// midnight belongs to that day, and its next occurrence counts from it.
+  private static func lifecycleActionTimestamp() -> String {
+    let now = SyncTimestamp.now()
+    guard let command = currentWatchCommand, let watchTime = SyncTimestamp.parse(command.createdAt)
+    else { return now.asString }
+    return min(watchTime, now).asString
+  }
+
   func applyCompletionMutation(
     _ db: Database, hlc: HlcSession, deviceId: String, id: LorvexTask.ID
   ) throws -> Bool {
     let result = try LifecycleTransitions.applyCompletionTransition(
-      db, taskId: TaskId(trusted: id), now: SyncTimestampFormat.syncTimestampNow(),
+      db, taskId: TaskId(trusted: id), now: Self.lifecycleActionTimestamp(),
       reminderVersion: hlc.nextVersionString())
     guard result.updated else { return false }
     try self.enqueueUpsert(db, hlc: hlc, deviceId: deviceId, kind: .task, entityId: id)
@@ -192,7 +209,7 @@ extension SwiftLorvexCoreService {
     _ db: Database, hlc: HlcSession, deviceId: String, id: LorvexTask.ID
   ) throws -> Bool {
     let result = try LifecycleTransitions.applyCancelTransition(
-      db, taskId: TaskId(trusted: id), now: SyncTimestampFormat.syncTimestampNow(),
+      db, taskId: TaskId(trusted: id), now: Self.lifecycleActionTimestamp(),
       reminderVersion: hlc.nextVersionString(), cancelSeries: false, seriesClearVersion: nil)
     guard result.updated else { return false }
     try self.enqueueUpsert(db, hlc: hlc, deviceId: deviceId, kind: .task, entityId: id)

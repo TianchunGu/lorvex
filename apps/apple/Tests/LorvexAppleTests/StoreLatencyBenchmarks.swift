@@ -1,8 +1,8 @@
 import Foundation
-import LorvexCore
 import Testing
 
 @testable import LorvexApple
+@testable import LorvexCore
 @testable import LorvexMobile
 
 /// How long the Mac and iPhone stores take over the work a person waits on,
@@ -48,7 +48,7 @@ struct StoreLatencyBenchmarks {
     defer { try? FileManager.default.removeItem(at: directory) }
     let core = SwiftLorvexCoreService(databasePath: directory.appendingPathComponent("db.sqlite").path)
     let profile = Self.owner
-    _ = try await seed(core, profile)
+    try await Self.seed(core, profile)
     let day = try #require(try await core.loadToday().logicalDay)
     let mobile = MobileStore(core: core, todayString: { day })
     let mac = AppStore(core: core)
@@ -81,7 +81,7 @@ struct StoreLatencyBenchmarks {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let path = directory.appendingPathComponent("db.sqlite").path
-    _ = try await seed(SwiftLorvexCoreService(databasePath: path), Self.heavy)
+    try await Self.seed(SwiftLorvexCoreService(databasePath: path), Self.heavy)
     let core = SwiftLorvexCoreService(databasePath: path)
     let store = AppStore(core: core)
     await store.refresh()
@@ -135,7 +135,7 @@ struct StoreLatencyBenchmarks {
     defer { try? FileManager.default.removeItem(at: directory) }
     let path = directory.appendingPathComponent("db.sqlite").path
 
-    let open = try await seed(SwiftLorvexCoreService(databasePath: path), profile)
+    let open = try await Self.seed(SwiftLorvexCoreService(databasePath: path), profile)
     #expect(open.count >= 3 * Self.runs)
 
     // Each store opens the database afresh, as a launch does.
@@ -161,12 +161,28 @@ struct StoreLatencyBenchmarks {
 
       var actions: [Double] = []
       var actionStalls: [Double] = []
+      var scoped: [Double] = []
       for id in open[Self.runs..<(2 * Self.runs)] {
         let task = try await core.loadTask(id: id)
+        _ = try core.takeChangeScope()
         let (total, stall) = await timeWithStall { await store.toggleTaskCompletion(task) }
         actions.append(total)
         actionStalls.append(stall)
+        let scope = try core.takeChangeScope()
+        scoped.append(await time { await store.refreshAfterDatabaseChange(scope) })
       }
+      report("mac.refresh.afterComplete", profile, median(scoped), "median/\(Self.runs)")
+
+      let habit = try await core.createHabit(name: "Water", cue: nil, targetCount: 20)
+      var checkIns: [Double] = []
+      for _ in 0..<Self.runs {
+        _ = try core.takeChangeScope()
+        _ = try await core.adjustHabitCompletion(id: habit.id, date: Self.ymd(offset: 0), delta: 1)
+        let scope = try core.takeChangeScope()
+        #expect(scope?.domains == [.habits, .reviews, .diagnostics])
+        checkIns.append(await time { await store.refreshAfterDatabaseChange(scope) })
+      }
+      report("mac.refresh.afterCheckIn", profile, median(checkIns), "median/\(Self.runs)")
       report("mac.complete.action", profile, median(actions), "median/\(Self.runs)")
       report("mac.complete.mainStall", profile, median(actionStalls), "median/\(Self.runs)")
     }
@@ -205,7 +221,8 @@ struct StoreLatencyBenchmarks {
 
   /// Fills `core` and returns the open tasks' ids. Daily backups are off so a
   /// backup pass started by a refresh does not run beside the measurements.
-  private func seed(_ core: SwiftLorvexCoreService, _ profile: Profile) async throws
+  @discardableResult
+  static func seed(_ core: SwiftLorvexCoreService, _ profile: Profile) async throws
     -> [LorvexTask.ID]
   {
     _ = try await core.setPreference(key: "timezone", value: "America/Los_Angeles")
@@ -222,8 +239,8 @@ struct StoreLatencyBenchmarks {
           notes: index % 4 == 0 ? "Notes for task \(index), a line or two long." : "",
           listID: lists[index % lists.count],
           estimatedMinutes: index % 2 == 0 ? 30 : nil,
-          dueDate: index % 3 == 0 ? Self.day(offset: index % 45 - 15) : nil,
-          plannedDate: index % 5 == 0 ? Self.day(offset: 0) : nil,
+          dueDate: index % 3 == 0 ? day(offset: index % 45 - 15) : nil,
+          plannedDate: index % 5 == 0 ? day(offset: 0) : nil,
           tags: index % 3 == 0 ? ["tag\(index % 7)"] : nil))
       open.append(task.id)
     }
@@ -235,13 +252,13 @@ struct StoreLatencyBenchmarks {
     for index in 0..<profile.habits {
       let habit = try await core.createHabit(name: "Habit \(index)", cue: nil, targetCount: 1)
       for offset in 1...profile.habitDays where (offset + index) % 3 != 0 {
-        _ = try await core.completeHabit(id: habit.id, date: Self.ymd(offset: -offset))
+        _ = try await core.completeHabit(id: habit.id, date: ymd(offset: -offset))
       }
     }
     for index in 0..<profile.events {
       let hour = 8 + index % 9
       _ = try await core.createCalendarEvent(
-        title: "Event \(index)", startDate: Self.ymd(offset: index % 120 - 60), endDate: nil,
+        title: "Event \(index)", startDate: ymd(offset: index % 120 - 60), endDate: nil,
         startTime: String(format: "%02d:00", hour), endTime: String(format: "%02d:45", hour),
         allDay: false, location: nil, notes: nil, recurrence: nil, timezone: nil, url: nil,
         color: nil, eventType: nil, personName: nil, attendees: nil)

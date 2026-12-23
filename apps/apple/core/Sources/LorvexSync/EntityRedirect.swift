@@ -48,12 +48,12 @@ public enum EntityRedirect {
     _ db: Database, sourceType: String, sourceId: String
   ) throws -> Record? {
     return try Row.fetchOne(
-      db,
-      sql: """
-        SELECT source_type, source_id, target_id, version, created_at
-        FROM sync_entity_redirects
-        WHERE source_type = ? AND source_id = ?
-        """,
+      db.cachedStatement(
+        sql: """
+          SELECT source_type, source_id, target_id, version, created_at
+          FROM sync_entity_redirects
+          WHERE source_type = ? AND source_id = ?
+          """),
       arguments: [sourceType, sourceId]
     ).map(record(from:))
   }
@@ -273,6 +273,11 @@ public enum EntityRedirect {
       throw ApplyError.invalidPayload("entity redirect payload version must equal envelope version")
     }
 
+    // The source's delete can come in an earlier page than its alias.
+    let earlierDelete =
+      try get(db, sourceType: payload.sourceType.asString, sourceId: payload.sourceId) == nil
+      ? Tombstone.getTombstone(
+        db, entityType: payload.sourceType.asString, entityId: payload.sourceId) : nil
     let outcome = try upsertJoined(
       db, sourceType: payload.sourceType, sourceId: payload.sourceId,
       targetId: payload.targetId,
@@ -333,6 +338,12 @@ public enum EntityRedirect {
       // Delete barriers the source's edges left behind still name the source.
       try EdgeAliasFold.fold(
         db, parentKind: sourceType, aliasSourceId: sourceId, targetId: terminalTarget)
+    }
+
+    if let earlierDelete, finalTargetIsLive {
+      try OutlivedDelete.recoverChildren(
+        db, ofAliasSource: OutlivedDelete.Parent(kind: sourceType, id: sourceId),
+        deletedBy: earlierDelete)
     }
 
     guard

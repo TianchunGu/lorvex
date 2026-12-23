@@ -257,6 +257,21 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   moved between 492 and 500 points during one opening.
   `WindowMinWidthEnforcer` reports the `NSWindow`'s content width to
   `MainWindowLayout` instead.
+- **Measure an overlay inspector relative to the workspace.** On macOS
+  27 the first pane of the native split can span the whole window, including
+  the sidebar and the inspector. In a 1440 pt window with a 180 pt sidebar
+  the workspace measured 1260 pt closed and 768 pt beside a 492 pt inspector.
+  Counting the sidebar made every settled frame look oversized. The layout
+  then held the next click until its one-second fallback and Today briefly
+  squeezed its column to 321 pt on close. `InspectorSplitObserver` uses its
+  own content width plus the overlay width. A conventional split keeps its
+  divider. `InspectorSplitObserverTests.fullWindowOverlay` replays both ends
+  of two cycles without advancing a clock.
+  A background debug preview with sample data alternated open and close
+  every 900 ms. SwiftUI reported detail appearance 69, 409 and 746 ms after
+  selection. The fourth open had no appearance callback before the next
+  close. After the fix the four callbacks took 79, 51, 52 and 40 ms.
+  These timings exclude mouse handling and display presentation.
 - **A workspace that is costly to lay out is laid out once for the
   inspector's slide, not once for each of its frames.** AppKit resizes the
   workspace's pane on every frame of the slide, and a page whose text wraps
@@ -304,12 +319,17 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   them. Where the split view shows no such view at all, every opening keeps
   the expected width, and a slide no frame ends is over after
   `MainWindowLayout.inspectorSlideAllowance`.
-- **Only the inspector moves the pane during a slide with widths.** A
-  sidebar that shows or hides while the inspector slides resizes the pane as
-  well, and the split view is laid out wider than its area until the sidebar
-  is in. `MainWindowLayout` drops the slide's widths when the sidebar's
-  visibility changes, and a workspace follows its pane through the rest of
-  the slide.
+- **Use both endpoints when a panel takes another panel's place.** A
+  conventional split loses its width prediction when the sidebar moves.
+  A full-window overlay can use the window and sidebar widths directly.
+  In a 1080 pt window, Today gets 760 pt beside a 320 pt inspector and
+  848 pt beside the returning 232 pt sidebar. Keep the overlay measurement
+  when both panels are hidden. Counting a divider there can move the
+  Calendar plan rail below the week grid at the 940 pt breakpoint.
+  Calendar restores the rail while the outgoing event is still selected.
+  Otherwise the grid briefly takes the extra 320 pt. Run
+  `LORVEX_MEASURE_CALENDAR_RAIL=1 script/verify_swift.sh --filter CalendarPlanRailTimingTests`
+  to check the actual month cells in both window types.
 - **The inspector is told to show or hide only while it is at rest.** On
   macOS 27.2, `.inspector(isPresented:)` told to close while its column
   still slides in leaves that column on screen, part of the way in and
@@ -538,6 +558,13 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
 
 ## Lists, sheets, and dialogs
 
+- **A `ForEach` in a plain `VStack` builds every row, on screen or not.** With
+  4,000 tasks finished in one day, opening Today held the main thread for more
+  than five seconds, and so did opening the inspector beside it, because each
+  layout measured every row again. A height cap around the stack does not help.
+  Put rows whose number has no limit in a `LazyVStack`, also when an outer
+  stack is lazy: the outer one treats the section as one row.
+  `LongListLayoutTests` compares how many views a long and a longer list build.
 - **A hierarchical style inside a tinted control draws in the accent color.**
   `.foregroundStyle(.secondary)` or `.tertiary` inside a `Button`, `Menu`
   label, or List-row button resolves against the tint, producing faint blue at
@@ -913,15 +940,26 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
 - A debug build reads about seven times slower than a release build in the
   database layer (unoptimized GRDB row decoding), so profile and report
   latency from a release build of the core, not from the test run.
+- **The Thread Performance Checker's report on `Pool.get` at launch is not a
+  wait.** It says that a user-initiated read waits for a utility thread. Timed
+  in the simulator (2026-12-22), the app has at most five reads open while it
+  launches, below the pool's limit, and the longest waits, a few milliseconds,
+  are new connections opening. The checker also reports a semaphore that was
+  used up earlier and is free again. Time the read before acting on a report.
 
 ## Data-flow facts
 
-- **Every local write comes back as a full refresh.** The app process sets
-  `DatabaseChangeSignal.postsInProcessOnWrite` at launch, so each committed
-  core write posts one coalesced (50 ms) notification without an origin, and
-  `AppStore` and `MobileStore` run a full `refresh()` for it. This second pass
-  is part of the convergence design in
-  `docs/architecture/MULTI_STORE_COHERENCE.md`; do not remove it. Unit tests
+- **Every local write comes back as a second pass over what it changed.** The
+  app process sets `DatabaseChangeSignal.postsInProcessOnWrite` at launch, so
+  each committed core write posts one coalesced (50 ms) notification without an
+  origin. It names the tables the writes changed (`ChangedTables`), and
+  `AppStore` and `MobileStore` read again the surfaces that show them
+  (`LocalChangeScope`), or every surface when a table can reach any of them, a
+  table is unknown, or another process wrote. That pass also republishes the
+  reminders, the widget and the badge, so an action in a store that hears its
+  own writes does not. The pass is part of the convergence design in
+  `docs/architecture/MULTI_STORE_COHERENCE.md`; do not remove it. A new table
+  needs an entry in `LocalChangeScope`: its test reads the schema. Unit tests
   run with the flag off.
 - **A Today snapshot returned by a write carries the sequence from before the
   write.** The write funnel runs the operation, which reads the snapshot it
