@@ -230,10 +230,10 @@ struct TasksTableWorkspaceView: View {
           },
           canMoveSelectionToSomeday: selectedTasks.contains { $0.status == .open },
           complete: { Task { await store.completeTaskWorkspaceSelection(undoManager: undoManager) } },
-          deferToTomorrow: { Task { await store.deferTaskWorkspaceSelection() } },
+          deferToTomorrow: { Task { await store.deferTaskWorkspaceSelection(undoManager: undoManager) } },
           cancel: { Task { await store.cancelTaskWorkspaceSelection() } },
           reopen: { Task { await store.reopenTaskWorkspaceSelection() } },
-          moveToSomeday: { Task { await store.markTaskWorkspaceSelectionSomeday() } },
+          moveToSomeday: { Task { await store.markTaskWorkspaceSelectionSomeday(undoManager: undoManager) } },
           move: { listID in
             Task { await store.moveTaskWorkspaceSelection(toListID: listID, undoManager: undoManager) }
           }
@@ -397,8 +397,9 @@ private struct TaskTableDueCell: View {
       .font(LorvexDesign.Typography.tertiaryText)
       .foregroundStyle(
         isOverdue
-          ? AnyShapeStyle(LorvexDesign.Palette.overdue)
-          : isDueSoon ? AnyShapeStyle(LorvexDesign.Palette.dueSoon) : AnyShapeStyle(.secondary)
+          ? AnyShapeStyle(LorvexDesign.Palette.textTint(LorvexDesign.Palette.overdue))
+          : isDueSoon
+            ? AnyShapeStyle(LorvexDesign.Palette.textTint(LorvexDesign.Palette.dueSoon)) : AnyShapeStyle(.secondary)
       )
       .padding(.horizontal, isOverdue ? LorvexDesign.Spacing.sm : 0)
       .padding(.vertical, isOverdue ? LorvexDesign.Spacing.xxs : 0)

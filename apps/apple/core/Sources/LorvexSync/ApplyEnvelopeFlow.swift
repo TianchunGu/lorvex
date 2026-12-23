@@ -201,6 +201,14 @@ enum ApplyLwwGate {
             + "\(envelope.entityType.asString):\(envelope.entityId)",
           winnerVersion: envelope.version)
       }
+      // Applying a parent's delete marks a newer child deleted at the child's
+      // own version. Seeing that child's write again is no second mutation, and
+      // publishing a delete of it would outlive the parent's coming back.
+      if local.operation == .delete, envelope.operation == .upsert,
+        try OutlivedDelete.hasDeletedParent(db, child: envelope)
+      {
+        return nil
+      }
       // A base calendar event is the product of two independently-versioned
       // registers. A different payload at the same row HLC must reach its
       // grouped join instead of the whole-row equal-HLC repair path, which could
@@ -502,7 +510,7 @@ enum ApplyRedirectFlow {
     // Rewrite payload-FK identity fields + canonically re-serialize for the
     // upsert path.
     var remappedPayload: JSONValue
-    if let parsed = JSONValue.parse(envelope.payload) {
+    if let parsed = ParsedPayload.read(envelope.payload) {
       remappedPayload = parsed
     } else {
       throw ApplyError.invalidPayload("malformed sync payload JSON")

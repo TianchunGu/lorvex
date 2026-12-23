@@ -117,8 +117,14 @@ extension CloudSyncController {
     automaticFetchResult = .noData
     if inboundApplyFailed {
       Task { await self.setEngineAsideAfterInboundFailure() }
-    } else if acceptsSyncTraffic {
+    } else if acceptsSyncTraffic, let engine {
       engineRebuildAttempts = 0
+      // Applying fetched records can write records of its own, and no local
+      // edit follows to announce them.
+      registerReadyOutbox(on: engine)
+      if explicitSyncs == 0, (try? isRefetchRequired()) == true {
+        refetch = Task { await self.refetchWholeZone() }
+      }
     }
     if explicitSyncs == 0 { publish(takePendingReport()) }
   }
@@ -198,7 +204,7 @@ extension CloudSyncController {
   /// copy could overwrite a pending conflict is the
   /// exception (``fetchedNamesRequiringConflictCheck(_:)``), and records this device
   /// never saves (an `ai_changelog` record, a parked schema-ahead one) are not
-  /// cached, since the cache file is rewritten whole. A failed apply sets
+  /// cached. A failed apply sets
   /// `inboundApplyFailed`: no later engine state is persisted, and the engine
   /// is rebuilt from the last persisted state so the batch is fetched again.
   func handleFetchedRecords(_ records: [CKRecord]) async {

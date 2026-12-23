@@ -279,13 +279,13 @@ characters you typed.
 
 | Detail | English | Chinese |
 |---|---|---|
-| Day | today, tonight, tomorrow, Friday, this Friday, next Friday, next week, weekend, in 3 days | 今天, 明天, 后天, 大后天, 周三 / 星期三 / 礼拜三, 这周三, 下周三, 下周, 周末, 3天后 |
+| Day | today, tonight, tomorrow, Friday, this Friday, next Friday, next week, weekend, in 3 days | 今天, 明天, 后天, 大后天, 周三 / 星期三 / 礼拜三, 这周三, 下周三, 下个周三, 下下周三, 下周, 周末, 下周末, 3天后 |
 | Date | Oct 5, October 5th, 5 Oct, 2026-10-05 | 10月5日, 10月5号, 5号 |
 | Date range | May 3-5, May 3 to 5, May 3 through 5, May 30 - June 2, 3-5 May, from May 3 to May 5, between May 3 and May 5 | 5月3日到5日, 5月3日至5日, 5月3日-5日, 5月3日到5月5日, 5月30日到6月2日, 从5月3日到5月5日, 3号到5号 |
-| Due day | by Friday, by next Friday, due tomorrow, by Oct 5 | 周五前, 明天之前, 10月5日前, 周五下午5点前 |
+| Due day | by Friday, by next Friday, before Friday, due tomorrow, due on Friday, by Oct 5 | 周五前, 明天之前, 10月5日前, 周五下午5点前 |
 | Time | 3pm, 3:30 pm, at 15:30, noon, at midnight; 3-4pm, 11am to 1pm, 15:00–16:30 | 下午3点, 晚上8点半, 晚上12点, 三点一刻, 9点20分, 15:30; 下午3点到5点, 下午3-5点 |
-| Repeat | every day, every weekday, every other week, every 3 days, every Monday, every Mon and Thu, every month, every year; daily, weekly, monthly, yearly, annually at the end or before an end date; daily until Dec 31 | 每天, 每隔一天, 每3天, 每周, 每两周, 每周一, 每周一三五, 每个工作日, 每月, 每月5号, 每年, 每周一直到12月31日 |
-| Length | 20 min, 1.5h, 20m, 1h30m, half an hour | 30分钟, 2小时, 2个钟头, 半小时, 半个钟头, 一个半小时 |
+| Repeat | every day, every weekday, every other week, every 3 days, every Monday, every Mon and Thu, every Monday, Wednesday, and Friday, every Monday to Friday, every weekend (on Saturday), every month, every year; daily, weekly, monthly, yearly, annually at the end or before an end date; daily until Dec 31 | 每天, 每隔一天, 每3天, 每周, 每两周, 每周一, 每周一三五, 每周一到周五, 每周末 (on Saturday), 每个工作日, 每月, 每月5号, 每月初, 每月底, 每年, 两周一次, 隔天一次, 每周一直到12月31日 |
+| Length | 20 min, 1.5h, 20m, 1h30m, 1 hour 30 minutes, half an hour; 20-30 min (the longer one) | 30分钟, 十五分钟, 2小时, 2个钟头, 半小时, 半个钟头, 两个半小时, 1小时30分钟; 2到3小时 (the longer one) |
 | Priority | !, !!, !!!, p1–p3, high priority, low priority, urgent (at the end, or "Urgent:" at the start) | 紧急 |
 | List or tag | #listname (a list when the name matches one, a tag otherwise) | #清单名 |
 
@@ -346,7 +346,9 @@ day becomes the due day and the clock stays: "Report by Friday at 5pm" is due
 Friday and keeps "at 5pm", and 周五下午5点前交报告 is due Friday and keeps
 "下午5点前". A length counted from now is no length and no start: "in 30
 minutes", "30分钟后", "半小时以后", "2時間後", "30분 후", and "dans 30 minutes"
-stay in the title, while "30 min" or 开会30分钟 is a length.
+stay in the title, while "30 min" or 开会30分钟 is a length. A task repeats by
+the day at most, so "every 8 hours" and 每2小时 stay in the title as well. A
+count of times stays too: 每周三次健身 repeats weekly as 三次健身.
 
 A time block lies inside one day: a time that would run past midnight keeps
 its start and ends at midnight ("Party 10pm to 1am" plans 10 PM to midnight).
@@ -3533,6 +3535,8 @@ Each day earns up to its target. Extra units and check-ins on unplanned
 weekdays stay in the lifetime total. Skipping a scheduled daily or pinned
 weekday removes it from the number due. A dash means nothing is due in
 the window. Weekly quotas and monthly goals still use their own schedules.
+A habit set to a number of times a week is measured in whole weeks from
+Monday, so its reading can begin up to six days before the 30-day window.
 
 Open **Habits** from the sidebar or press ⌘5. The macOS workspace can create,
 edit, delete, complete, and reset habits against the shared Lorvex core.
@@ -3582,7 +3586,8 @@ The inspector edits a habit in place, the way the task inspector edits a task:
   much of the day's count you did. Hover a day for its date and count. A day
   you skipped has a dashed outline and no shade.
 - **By Weekday:** how much of each weekday's plan you kept over the last
-  twelve weeks, naming your strongest and weakest day. It appears for a habit
+  twelve weeks, naming your strongest and weakest day. Skipped days are left
+  out. It appears for a habit
   planned on more than one weekday and fills in after two weeks of check-ins.
 
 ### Lists
@@ -3605,8 +3610,9 @@ the sidebar or its card in the Lists catalog and choose **Archive List**; an
 and iPad, swipe the list's row on the Tasks tab and tap **Archive**, or open the
 list and choose **Archive List** from its **List Actions** menu. The
 **Archived** section after the lists holds the archived ones, each with a
-**Restore** button. The Inbox cannot be archived, and an archived list that
-still holds tasks cannot be deleted until it is restored and emptied.
+**Restore** button. New tasks go to the Inbox while your default list is
+archived. The Inbox cannot be archived, and an archived list that still holds
+tasks cannot be deleted until it is restored and emptied.
 
 **Reorder** your lists to put the ones you open most at the top. On the Mac,
 drag a list in the sidebar, or right-click it and choose **Move Up** or
@@ -3806,9 +3812,14 @@ directly. **Show more** reveals the remaining lists when more than two
 match.
 
 Below the lists, tasks are grouped by status, including Someday, Completed
-and Cancelled. Tags start with **#** in search results. **Load More** fetches
-the next page of tasks. Archived items stay out of these results. To narrow
-the search, first open a list or collection and use its own search field.
+and Cancelled. The folder beside a task names its list. Tags start with
+**#**. **Load More** fetches the next page. Archived items stay out of these
+results.
+
+Searching inside a list or collection checks only that view. For example,
+**All** shows open tasks. If nothing matches, tap **Search All Lists and
+History** to keep your words and look across lists and statuses. Finish
+selecting tasks first if you're making a batch edit.
 
 On Mac, press **⌘F** in a list to search its tasks. If nothing matches,
 choose **Search All Tasks** to keep the same words and look across lists.
@@ -3824,7 +3835,8 @@ simpler form than the stored text still match: `lodz` finds `Łódź`, `все`
 finds `всё`, `strasse` finds `Straße`, `isik` finds `Işık`, `καλημερα` finds
 `Καλημέρα`, and `اسماء` finds `أسماء`. Text in scripts that put no spaces
 between words (Chinese, Japanese, Korean, Thai, Lao, Burmese, and Khmer)
-matches wherever the typed characters appear inside it. Searching lists,
+matches wherever the typed characters appear inside it; put a space between two
+words to find both in any order. Searching lists,
 habits, and memory entries, the command palette, tag suggestions, and the
 pickers that Shortcuts and Siri show compare text the same way.
 
@@ -3908,6 +3920,9 @@ both readings of the repeated hour when clocks go back. Their durations and
 busy times stay accurate when you change Lorvex's time zone. Refreshing one
 week preserves imported events already cached in other weeks; repeat rules do
 not create extra meetings outside the observations fetched from Calendar.
+An event you declined, a canceled one, and one Apple Calendar marks **Free**
+stay on the calendar but take no time from your day: Today's workload,
+suggested times and the next meeting leave them out.
 Open or refresh the week you want to inspect to fetch its current events.
 
 On iPhone and iPad, open **Week** and use the list button beside the date range
@@ -4095,7 +4110,9 @@ spans, the change applies to this event or to this and the following events;
 An occurrence you cancelled stays cancelled when you later edit the whole
 repeating event. **All Events** gives every other occurrence the repeating
 event's own title, time, and details, which also undoes changes you made to
-single occurrences. Editing this and the following events keeps the cancelled
+single occurrences. Moving an occurrence to another day for **All Events**
+moves the whole repeating event by as many days, the earlier ones too; when it
+repeats on several weekdays, only the weekday you moved changes. Editing this and the following events keeps the cancelled
 days that still belong to the new schedule. If an edit changes the first day or
 how the event repeats, every earlier cancellation and single change is cleared,
 because the days no longer line up. When an edit leaves the first day and how
@@ -4256,7 +4273,8 @@ The rest of the page covers the week's activity.
 - **What moved forward** shows five finished tasks from the week. Select the
   remaining count to expand the list or **Show less** to fold it again.
 - A question about the task pushed off most often, once it has been pushed
-  three or more times: **Move to Someday** parks it until it matters.
+  three or more times: **Move to Someday** parks it until it matters,
+  and Undo puts it back as it was.
 - **Overdue**: open tasks past their due date, earliest first, each with how
   long ago it was due. The list shows up to five and counts the rest.
 - **Kept getting pushed**: other tasks you deferred again and again.
@@ -4319,7 +4337,7 @@ The MCP host exposes tools across these domains:
 | **System / Overview** | `get_overview`, `get_setup_status`, `get_session_context`, `get_sync_status` |
 | **Tasks** | `create_task`, `update_task`, `get_task`, `list_tasks`, `search_tasks`, `complete_task`, `cancel_task`, `reopen_task`, `defer_task`, `move_task_to_list`, `append_to_task_body`, `get_deferred_tasks`, `archive_task`, `unarchive_task`, `permanent_delete_task`, `set_task_someday` |
 | **Batch tasks** | `batch_create_tasks`, `batch_update_tasks`, `batch_defer_tasks`, `batch_complete_tasks`, `batch_reopen_tasks`, `batch_move_tasks`, `batch_cancel_tasks`, `batch_cancel_tasks_in_list` |
-| **Day planning** | `start_task`, `pause_task`, `propose_task`, `propose_task_deadline`, `withdraw_task_proposal`, `propose_daily_schedule`, `save_daily_schedule`, `get_daily_schedule`, `set_daily_briefing` |
+| **Day planning** | `start_task`, `pause_task`, `propose_task`, `propose_task_deadline`, `withdraw_task_proposal`, `propose_daily_schedule`, `save_daily_schedule`, `get_daily_schedule`, `get_free_time`, `set_daily_briefing` |
 | **Lists & tags** | `create_list`, `update_list`, `delete_list`, `archive_list`, `unarchive_list`, `get_lists`, `get_list`, `get_list_health_snapshot`, `reorder_lists`, `list_all_tags`, `rename_tag`, `merge_tags`, `delete_tag` |
 | **Calendar** | `create_calendar_event`, `update_calendar_event`, `delete_calendar_event`, `get_calendar_timeline`, `search_calendar_events`, `batch_create_calendar_events`, `edit_scoped_calendar_event`, `delete_scoped_calendar_event`, `export_calendar_ics`, `add_calendar_event_exception`, `remove_calendar_event_exception`, `link_task_to_event`, `unlink_task_from_event`, `link_task_to_provider_event`, `unlink_task_from_provider_event`, `get_linked_events_for_task`, `get_linked_tasks_for_event` |
 | **ICS export** | `export_calendar_ics` |
@@ -4671,6 +4689,10 @@ Complete and Cancel (for a task that does not repeat) can be undone with ⌘Z,
 **Edit → Undo Complete Task** or **Undo Cancel Task**, however you started them:
 from the task's circle, from these shortcuts or the **Task** menu, or from a
 selection menu. Completing several selected tasks at once is one step to undo.
+Defer and Move to Someday can be undone the same way (**Edit → Undo Plan
+Task**). The task gets its day, time and reminders back, unless you planned it
+again in the meantime. On iPhone and iPad, tap **Undo** in the message that
+appears after any of these actions.
 
 A calendar event, a Memory entry, or a habit row that holds the keyboard focus
 (Tab reaches them with Full Keyboard Access) asks to delete itself on ⌫, with

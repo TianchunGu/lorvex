@@ -18,7 +18,7 @@ public struct LifecycleRecurrenceSpawnHandler: RecurrenceSpawnHandler {
     _ db: Database,
     taskId: TaskId,
     snapshot: LifecycleTaskSnapshot,
-    activeReminderTimes: [String],
+    activeReminders: [ActiveTaskReminder],
     now: String,
     reminderVersion: String
   ) throws -> SpawnedRecurrenceSuccessor? {
@@ -62,6 +62,7 @@ public struct LifecycleRecurrenceSpawnHandler: RecurrenceSpawnHandler {
       instanceKey: instanceKey,
       successorPlannedDate: successorPlannedDate,
       successorAvailableFrom: successorAvailableFrom,
+      parentLifecycleVersion: snapshot.lifecycleVersion,
       version: reminderVersion,
       now: now)
 
@@ -87,7 +88,7 @@ public struct LifecycleRecurrenceSpawnHandler: RecurrenceSpawnHandler {
       copiedReminderIds = try SpawnSuccessor.copyReminders(
         db, snapshot: snapshot, successorId: successorId,
         nextDueDate: decision.nextDueDate,
-        parentActiveReminderTimes: activeReminderTimes,
+        parentActiveReminders: activeReminders,
         version: reminderVersion, now: now)
     } else if let priorLifecycleVersion = rowWrite.priorLifecycleVersion {
       copiedReminderIds = try SpawnSuccessor.reviveRewindCancelledReminders(
@@ -294,7 +295,12 @@ enum SpawnSuccessor {
         else {
           break
         }
-        if !exclusionSet.contains(candidate) {
+        // Two devices that completed one occurrence on different days can
+        // leave a finished task on a later day of the series.
+        if !exclusionSet.contains(candidate),
+          try Self.occurrenceKeyIsFree(
+            db, groupId: snapshot.recurrenceGroupId, parentId: parentTaskId, date: candidate)
+        {
           nextDueDate = candidate
           break
         }
@@ -368,46 +374,40 @@ enum SpawnSuccessor {
       systemFallback: TimeZone.current)
   }
 
-  // MARK: - planned-date offset
+  // MARK: - planned-date and available-from leads
 
-  /// Preserve the offset from the parent's canonical anchor to its planned
-  /// date when computing the successor's planned date. Cadence anchor — not
-  /// `due_date` — is the reference because it never moves under deferral.
+  /// The successor's planned date: as many days ahead of its occurrence date as
+  /// the parent's was. See ``carryLead(of:from:to:)``.
   static func computeSuccessorPlannedDate(
     snapshot: LifecycleTaskSnapshot, nextDueDate: String
   ) -> String? {
-    guard let parentPlanned = snapshot.plannedDate,
-      let anchor = snapshot.canonicalOccurrenceDate,
-      let parentPlannedYmd = IsoDate.parse(parentPlanned),
-      let anchorYmd = IsoDate.parse(anchor),
-      let nextDueYmd = IsoDate.parse(nextDueDate)
-    else {
-      return nil
-    }
-    let offsetDays = IsoDate.dayNumber(parentPlannedYmd) - IsoDate.dayNumber(anchorYmd)
-    return IsoDate.addingDays(nextDueYmd, offsetDays).canonicalString
+    carryLead(of: snapshot.plannedDate, from: snapshot.canonicalOccurrenceDate, to: nextDueDate)
   }
 
-  // MARK: - available-from offset
-
-  /// Preserve the offset from the parent's canonical anchor to its
-  /// `available_from` (defer-until) date when computing the successor's
-  /// `available_from`. Cadence anchor — not `due_date` — is the reference
-  /// because it never moves under deferral, so each generation's hide window
-  /// keeps the same day-delta from its occurrence date. Returns `nil` (never
-  /// hidden) when the parent has no `available_from` or no canonical anchor.
+  /// The successor's `available_from` (defer-until) date: as many days ahead of
+  /// its occurrence date as the parent's was. See ``carryLead(of:from:to:)``.
   static func computeSuccessorAvailableFrom(
     snapshot: LifecycleTaskSnapshot, nextDueDate: String
   ) -> String? {
-    guard let parentAvailableFrom = snapshot.availableFrom,
-      let anchor = snapshot.canonicalOccurrenceDate,
-      let parentAvailableFromYmd = IsoDate.parse(parentAvailableFrom),
+    carryLead(of: snapshot.availableFrom, from: snapshot.canonicalOccurrenceDate, to: nextDueDate)
+  }
+
+  /// `date` moved by the distance from `anchor` to `nextDueDate`. The cadence
+  /// anchor is the reference because it never moves under deferral.
+  ///
+  /// Nil when `date` falls after `anchor`: a day past the occurrence is a
+  /// postponement of that one occurrence, and carrying it over would keep every
+  /// later one off its own day.
+  private static func carryLead(
+    of date: String?, from anchor: String?, to nextDueDate: String
+  ) -> String? {
+    guard let date, let anchor,
+      let dateYmd = IsoDate.parse(date),
       let anchorYmd = IsoDate.parse(anchor),
       let nextDueYmd = IsoDate.parse(nextDueDate)
-    else {
-      return nil
-    }
-    let offsetDays = IsoDate.dayNumber(parentAvailableFromYmd) - IsoDate.dayNumber(anchorYmd)
+    else { return nil }
+    let offsetDays = IsoDate.dayNumber(dateYmd) - IsoDate.dayNumber(anchorYmd)
+    guard offsetDays <= 0 else { return nil }
     return IsoDate.addingDays(nextDueYmd, offsetDays).canonicalString
   }
 
@@ -416,6 +416,15 @@ enum SpawnSuccessor {
   /// Create a direct successor or revive its previously-cancelled stable row.
   /// Returns `true` only for a fresh insert; callers use that bit to avoid
   /// duplicating child content on re-completion.
+  ///
+  /// A fresh row's content, lifecycle and archive clocks are the parent's from
+  /// before the completion, not `version`. Another device may have completed
+  /// the same occurrence earlier and worked on the successor since. This row
+  /// only repeats what the parent held, so it must lose to that work when the
+  /// two copies merge: with clocks of its own it would reopen a finished
+  /// occurrence and bring back its old title. The schedule clock is `version`:
+  /// the date is this completion's own result, and the later completion's date
+  /// is kept.
   static func createOrReviveSuccessorRow(
     _ db: Database,
     parentId: String,
@@ -426,6 +435,7 @@ enum SpawnSuccessor {
     instanceKey: String,
     successorPlannedDate: String?,
     successorAvailableFrom: String?,
+    parentLifecycleVersion: String,
     version: String,
     now: String
   ) throws -> SuccessorRowWrite {
@@ -506,7 +516,7 @@ enum SpawnSuccessor {
         + "?2, ?10, ?11, ?2, "
         + "estimated_minutes, ?3, ?9, "
         + "?4, ?5, ?6, "
-        + "?6, ?6, ?6, ?6, "
+        + "content_version, ?6, ?12, archive_version, "
         + "'none', ?6, ?7, ?7, 0 "
         + "FROM tasks WHERE id = ?8",
       arguments: [
@@ -521,6 +531,7 @@ enum SpawnSuccessor {
         spawnedGroupId,
         successorPlannedDate,
         successorAvailableFrom,
+        parentLifecycleVersion,
       ])
     guard db.changesCount == 1 else {
       throw StoreError.notFound(entity: EntityName.task, id: parentId)
@@ -603,7 +614,7 @@ enum SpawnSuccessor {
     let parentItems = try Row.fetchAll(
       db,
       sql:
-        "SELECT position, text FROM task_checklist_items "
+        "SELECT position, text, id FROM task_checklist_items "
         + "WHERE task_id = ?1 ORDER BY position ASC",
       arguments: [parentId])
     var copied: [String] = []
@@ -611,7 +622,8 @@ enum SpawnSuccessor {
     for row in parentItems {
       let position: Int64 = row[0]
       let text: String = row[1]
-      let itemId = EntityID.newEntityIDString()
+      let itemId = TaskRecurrenceSuccessorID.makeChild(
+        successorId: successorId, sourceId: row[2])
       try db.execute(
         sql:
           "INSERT INTO task_checklist_items "
@@ -629,8 +641,13 @@ enum SpawnSuccessor {
   /// dates. A raw `days * 86400` UTC shift would drift the reminder ±1h when a
   /// DST boundary falls between the dates; a calendar-day add preserves both the
   /// wall clock and the day offset, and reduces to `days * 86400` whenever no
-  /// boundary is crossed. Only reminders whose recomputed time is strictly in
-  /// the future (`> now`) are copied. A malformed stored or computed timestamp
+  /// boundary is crossed. A deferral past the occurrence moved the reminders
+  /// with the planned day, and that postponement belongs to this occurrence
+  /// alone (see ``carryLead(of:from:to:)``), so it is taken back out of them.
+  /// A reminder whose recomputed time has passed is copied too, as one that
+  /// already rang (``settlePastReminders(_:ids:now:)``): a reminder the evening
+  /// before, on a task completed after that evening came, would otherwise be
+  /// gone from every later occurrence. A malformed stored or computed timestamp
   /// surfaces as ``StoreError/validation`` rather than silently dropping the
   /// reminder.
   static func copyReminders(
@@ -638,7 +655,7 @@ enum SpawnSuccessor {
     snapshot: LifecycleTaskSnapshot,
     successorId: String,
     nextDueDate: String,
-    parentActiveReminderTimes: [String],
+    parentActiveReminders: [ActiveTaskReminder],
     version: String,
     now: String
   ) throws -> [String] {
@@ -652,10 +669,6 @@ enum SpawnSuccessor {
       throw StoreError.validation(
         "spawn_successor: corrupt next_due_date \(nextDueDate)")
     }
-    guard let nowDt = ReminderAnchor.parseRfc3339ToDate(now) else {
-      throw StoreError.validation(
-        "spawn_successor: corrupt `now` timestamp \"\(now)\"")
-    }
 
     let deltaDays = IsoDate.dayNumber(successorDueYmd) - IsoDate.dayNumber(parentDueYmd)
     let anchoredZone =
@@ -665,10 +678,31 @@ enum SpawnSuccessor {
     cal.locale = Locale(identifier: "en_US_POSIX")
     cal.timeZone = anchoredZone
 
-    for reminderAtStr in parentActiveReminderTimes {
+    var postponedDay: Int?
+    if let planned = snapshot.plannedDate.flatMap(IsoDate.parse),
+      IsoDate.dayNumber(planned) > IsoDate.dayNumber(parentDueYmd)
+    {
+      postponedDay = IsoDate.dayNumber(planned)
+    }
+    let lastDeferral = snapshot.lastDeferredAt.flatMap(ReminderAnchor.parseRfc3339ToDate)
+
+    for reminder in parentActiveReminders {
+      let reminderAtStr = reminder.reminderAt
       guard let reminderDt = ReminderAnchor.parseRfc3339ToDate(reminderAtStr) else {
         throw StoreError.validation(
           "spawn_successor: corrupt parent reminder_at \"\(reminderAtStr)\"")
+      }
+      var deltaDays = deltaDays
+      if let postponedDay, let lastDeferral {
+        let on = cal.dateComponents([.year, .month, .day], from: reminderDt)
+        let reminderDay = IsoDate.dayNumber(
+          IsoDate.YMD(year: on.year ?? 0, month: on.month ?? 0, day: on.day ?? 0))
+        if reminderDt > lastDeferral {
+          deltaDays = IsoDate.dayNumber(successorDueYmd) - postponedDay
+        } else if reminderDay > IsoDate.dayNumber(parentDueYmd) {
+          // It rang on a day an earlier deferral had moved the task to.
+          deltaDays = IsoDate.dayNumber(successorDueYmd) - reminderDay
+        }
       }
       guard
         let successorReminderDt = cal.date(
@@ -678,9 +712,9 @@ enum SpawnSuccessor {
           "spawn_successor: could not shift reminder_at \"\(reminderAtStr)\" "
             + "by \(deltaDays) days")
       }
-      if successorReminderDt <= nowDt { continue }
 
-      let reminderId = EntityID.newEntityIDString()
+      let reminderId = TaskRecurrenceSuccessorID.makeChild(
+        successorId: successorId, sourceId: reminder.id)
       let successorReminderAt = SyncTimestampFormat.formatSyncTimestamp(
         successorReminderDt)
       let (originalLocalTime, originalTz) =
@@ -703,12 +737,31 @@ enum SpawnSuccessor {
         ])
       copied.append(reminderId)
     }
+    try settlePastReminders(db, ids: copied, now: now)
     return copied
+  }
+
+  /// Mark those of `ids` whose time has passed as delivered on this device, so
+  /// that none is reported as due.
+  private static func settlePastReminders(_ db: Database, ids: [String], now: String) throws {
+    guard let instant = ReminderAnchor.parseRfc3339ToDate(now) else {
+      throw StoreError.validation("spawn_successor: corrupt `now` timestamp \"\(now)\"")
+    }
+    let stamp = SyncTimestampFormat.formatSyncTimestamp(instant)
+    for id in ids {
+      try db.execute(
+        sql:
+          "INSERT INTO task_reminder_delivery_state (reminder_id, delivery_state, updated_at) "
+          + "SELECT id, 'delivered', ?2 FROM task_reminders WHERE id = ?1 AND reminder_at <= ?2 "
+          + "ON CONFLICT(reminder_id) DO UPDATE SET delivery_state = excluded.delivery_state, "
+          + "updated_at = excluded.updated_at",
+        arguments: [id, stamp])
+    }
   }
 
   /// Re-enable only reminders cancelled by the exact parent-reopen lifecycle
   /// generation. User-cancelled reminders carry a different HLC and remain
-  /// cancelled; past reminders are never resurrected.
+  /// cancelled. One whose time has passed comes back as already delivered.
   static func reviveRewindCancelledReminders(
     _ db: Database,
     successorId: String,
@@ -721,9 +774,9 @@ enum SpawnSuccessor {
       sql:
         "SELECT id FROM task_reminders WHERE task_id = ?1 "
         + "AND dismissed_at IS NULL AND cancelled_at IS NOT NULL "
-        + "AND version = ?2 AND reminder_at > ?3 AND ?4 > version "
+        + "AND version = ?2 AND ?3 > version "
         + "ORDER BY id ASC",
-      arguments: [successorId, cancellationVersion, now, version])
+      arguments: [successorId, cancellationVersion, version])
     guard !ids.isEmpty else { return [] }
 
     let placeholders = Sql.sqlCsvPlaceholders(ids.count)
@@ -734,6 +787,7 @@ enum SpawnSuccessor {
         "UPDATE task_reminders SET cancelled_at = NULL, version = ? "
         + "WHERE id IN (\(placeholders)) AND ? > version",
       arguments: StatementArguments(arguments + [version]))
+    try settlePastReminders(db, ids: ids, now: now)
     return try String.fetchAll(
       db,
       sql:

@@ -185,6 +185,9 @@ public struct CalendarTimelineEvent: Identifiable, Equatable, Sendable {
   /// cannot be summarized.
   public var recurrenceSummary: String?
   public var origin: CalendarEventOrigin?
+  /// Whether an event of the system calendar leaves its time open: its
+  /// calendar marks it free, it was canceled, or the person declined it.
+  public var leavesTimeFree: Bool
   /// Other source copies in a display-only group; storage retains every event.
   public var combinedEventCopies: [CalendarTimelineEvent] = []
 
@@ -217,7 +220,8 @@ public struct CalendarTimelineEvent: Identifiable, Equatable, Sendable {
     recurrenceSummary: String? = nil,
     projection: CalendarEventProjection? = nil,
     sourceTiming: CalendarEventSourceTiming? = nil,
-    origin: CalendarEventOrigin? = nil
+    origin: CalendarEventOrigin? = nil,
+    leavesTimeFree: Bool = false
   ) {
     self.id = id
     self.eventID = eventID ?? seriesID ?? id
@@ -249,6 +253,14 @@ public struct CalendarTimelineEvent: Identifiable, Equatable, Sendable {
     self.recurrenceRule = recurrenceRule
     self.recurrenceSummary = recurrenceSummary
     self.origin = origin
+    self.leavesTimeFree = leavesTimeFree
+  }
+
+  /// Whether the event takes time out of its day. A combined event does when
+  /// any of its copies does.
+  public var takesTime: Bool {
+    occurrenceState != .cancelled && !allDay
+      && !(leavesTimeFree && combinedEventCopies.allSatisfy(\.leavesTimeFree))
   }
 
   /// True when `other` is this same event: the same ``id``, or, for a
@@ -281,7 +293,7 @@ extension CalendarTimelineEvent {
 /// Patch fields for a scoped calendar event edit. All fields are optional —
 /// omitted fields preserve the original value. Empty `endDate`, `endTime`,
 /// and `timezone` strings explicitly clear those fields.
-public struct ScopedCalendarEventUpdates: Sendable {
+public struct ScopedCalendarEventUpdates: Equatable, Sendable {
   public var title: String?
   public var startDate: String?
   public var endDate: String?
@@ -297,6 +309,12 @@ public struct ScopedCalendarEventUpdates: Sendable {
   public var eventType: String?
   public var personName: String?
   public var attendees: CalendarEventAttendeesPatch
+  /// Whether ``startDate`` and ``endDate`` are the days the addressed
+  /// occurrence moved to, as an event form holds them. An all-events edit then
+  /// moves the whole series by as many days. Otherwise they are the series' own
+  /// first days, as a tool names them. The other scopes read them the same way
+  /// either way.
+  public var datesFollowOccurrence: Bool
 
   public init(
     title: String? = nil, startDate: String? = nil, endDate: String? = nil,
@@ -305,8 +323,10 @@ public struct ScopedCalendarEventUpdates: Sendable {
     recurrence: CalendarEventRecurrencePatch = .unset,
     timezone: String? = nil, url: String? = nil, color: String? = nil,
     eventType: String? = nil, personName: String? = nil,
-    attendees: CalendarEventAttendeesPatch = .unset
+    attendees: CalendarEventAttendeesPatch = .unset,
+    datesFollowOccurrence: Bool = false
   ) {
+    self.datesFollowOccurrence = datesFollowOccurrence
     self.title = title
     self.startDate = startDate
     self.endDate = endDate

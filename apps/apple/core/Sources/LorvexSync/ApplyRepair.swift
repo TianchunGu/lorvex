@@ -113,6 +113,10 @@ public enum ApplyRepair {
     case .propagateCalendarCleanup(let targets, let additionalFloor):
       try StoreTransactions.withSavepoint(db, "repair_calendar_cleanup") { db in
         for target in targets {
+          guard
+            try !FutureRecordHold.isHeld(
+              db, entityType: target.entityType.asString, entityId: target.entityId)
+          else { continue }
           let operation = try currentRepairOperation(
             db, entityType: target.entityType, entityId: target.entityId,
             requested: target.operation)
@@ -161,6 +165,8 @@ public enum ApplyRepair {
         for target in TaskGraphRepairTarget.coalesced(targets) {
           switch target {
           case .taskUpsert(let taskId, let intent):
+            guard try !FutureRecordHold.isHeld(db, entityType: EntityName.task, entityId: taskId)
+            else { continue }
             let operation = try currentRepairOperation(
               db, entityType: .task, entityId: taskId, requested: .upsert)
             let floorEnvelope = SyncEnvelope(
@@ -214,6 +220,10 @@ public enum ApplyRepair {
 
           case .relatedEntity(
             let entityType, let entityId, let requestedOperation, let knownVersionFloor):
+            guard
+              try !FutureRecordHold.isHeld(
+                db, entityType: entityType.asString, entityId: entityId)
+            else { continue }
             let operation = try currentRepairOperation(
               db, entityType: entityType, entityId: entityId,
               requested: requestedOperation)
@@ -262,6 +272,12 @@ public enum ApplyRepair {
         if try canonicalStateStrictlySupersedes(db, contender: contender) {
           return
         }
+        // A record from a newer app version decides this identity later.
+        if try FutureRecordHold.isHeld(
+          db, entityType: contender.entityType.asString, entityId: contender.entityId)
+        {
+          return
+        }
         let floor = try equalCollisionVersionFloor(
           db, contender: contender, additionalFloor: additionalFloor)
         let rawVersion = mintVersion(floor)
@@ -286,8 +302,13 @@ public enum ApplyRepair {
           envelope: successor)
         switch outcome {
         case .applied:
+          // An edge whose tag or habit was merged away landed on the edge of
+          // the surviving one, under that edge's id.
+          let landed =
+            try ApplyRedirect.remapCompositeEdgeThroughParentRedirects(db, envelope: successor)
+            ?? successor
           try enqueueResolvedCurrentState(
-            db, successor: successor, resolvedEntityId: successor.entityId,
+            db, successor: successor, resolvedEntityId: landed.entityId,
             deviceId: deviceId)
         case .remapped(_, let targetId):
           try enqueueResolvedCurrentState(
@@ -333,6 +354,9 @@ public enum ApplyRepair {
         case .skipped(let reason, _):
           throw ApplyRepairError.successorApplyRejected(reason)
         case .deferred(let reason):
+          // The same page deleted the record this one belongs to, and it went
+          // with it. An error would fail the page on every fetch from now on.
+          if try OutlivedDelete.hasDeletedParent(db, child: successor) { return }
           throw ApplyRepairError.successorApplyRejected(reason.message)
         }
       }

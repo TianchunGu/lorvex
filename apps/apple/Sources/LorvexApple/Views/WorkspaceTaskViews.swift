@@ -186,7 +186,7 @@ struct WorkspaceTaskContextMenu: View {
     TaskDeferMenu(
       store: store,
       onDefer: { date in
-        Task { await store.deferTaskFromRow(task, until: date) }
+        Task { await store.deferTaskFromRow(task, until: date, undoManager: undoManager) }
       }
     ) {
       Label(
@@ -197,7 +197,7 @@ struct WorkspaceTaskContextMenu: View {
     .disabled(task.status.isResolved)
 
     TaskSnoozeMenu(
-      store: store,
+      store: store, task: task,
       onSnooze: { date in
         Task { await store.snoozeTask(id: task.id, until: date) }
       }
@@ -213,7 +213,7 @@ struct WorkspaceTaskContextMenu: View {
 
     Button {
       store.selectedTaskID = task.id
-      Task { await store.completeSelectedTask(undoManager: undoManager) }
+      Task { await store.completeTask(id: task.id, undoManager: undoManager) }
     } label: {
       Label(
         String(localized: "common.complete", defaultValue: "Complete", table: "Localizable", bundle: LorvexL10n.bundle),
@@ -259,7 +259,7 @@ struct WorkspaceTaskContextMenu: View {
     } else {
       Button {
         store.selectedTaskID = task.id
-        Task { await store.markSelectedTaskSomeday() }
+        Task { await store.markTaskSomeday(id: task.id, undoManager: undoManager) }
       } label: {
         Label(
           String(

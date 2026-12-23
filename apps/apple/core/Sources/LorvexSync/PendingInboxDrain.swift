@@ -62,6 +62,9 @@ public enum PendingInboxDrain {
     /// otherwise removing the pending row would acknowledge a remote mutation
     /// while leaving the shared record permanently inconsistent.
     public var repairObligations: [ApplyRepairObligation] = []
+    /// Records a replayed upsert brought back over a delete this device held.
+    /// The driver restores their children once the page has settled.
+    public var revivals: [OutlivedDelete.Revival] = []
     public init() {}
 
     /// Adds another pass's counters and collections to this summary.
@@ -78,6 +81,7 @@ public enum PendingInboxDrain {
       listDeleteRehomedTaskIds.append(contentsOf: other.listDeleteRehomedTaskIds)
       absenceReemitTargets.append(contentsOf: other.absenceReemitTargets)
       repairObligations.append(contentsOf: other.repairObligations)
+      revivals.append(contentsOf: other.revivals)
     }
   }
 
@@ -223,6 +227,7 @@ public enum PendingInboxDrain {
       // driver can re-propagate the move (SA1). Empty for every other envelope
       // shape, so this is a cheap guard on the common path.
       let rehomeCandidates = try ListDeleteRehome.captureRehomeCandidates(db, envelope: envelope)
+      let heldDelete = try OutlivedDelete.heldDelete(db, for: envelope)
 
       let result: ApplyResult
       do {
@@ -231,6 +236,16 @@ public enum PendingInboxDrain {
         try handleApplyError(
           db, entry: entry, envelope: envelope, error: applyError, summary: &summary)
         continue
+      }
+
+      if let revival = try OutlivedDelete.reopen(db, parent: envelope, over: heldDelete) {
+        summary.revivals.append(revival)
+      }
+      switch result {
+      case .applied, .skipped, .repairRequired:
+        try ConcurrentEdits.recordShared(db, envelope)
+      case .deferred, .remapped:
+        break
       }
 
       switch result {
@@ -509,7 +524,7 @@ public enum PendingInboxDrain {
 
     // Defense-in-depth: validate the payload respects the canonicalization
     // depth/size caps before storing. Reject malformed/over-deep payloads here.
-    guard let payloadValue = JSONValue.parse(envelope.payload) else {
+    guard let payloadValue = ParsedPayload.read(envelope.payload) else {
       throw EnqueueError.malformedPayload("pending inbox envelope payload is not valid JSON")
     }
     do {
@@ -523,7 +538,7 @@ public enum PendingInboxDrain {
     let version = envelope.version.description
     let duplicateAttemptIncrement: Int64 = countsTowardRetryBudget ? 1 : 0
 
-    try db.execute(
+    try db.cachedStatement(
       sql: """
         INSERT INTO sync_pending_inbox
             (envelope, reason, missing_entity_type, missing_entity_id,
@@ -541,7 +556,8 @@ public enum PendingInboxDrain {
              missing_entity_id   = COALESCE(excluded.missing_entity_id, missing_entity_id),
              last_attempted_at   = excluded.last_attempted_at,
              attempt_count       = attempt_count + ?
-        """,
+        """
+    ).execute(
       arguments: [
         envelopeJSON, reason, missingEntityType, missingEntityID,
         entityType, envelope.entityId, version, duplicateAttemptIncrement,
@@ -549,11 +565,11 @@ public enum PendingInboxDrain {
 
     let postCount =
       try Int64.fetchOne(
-        db,
-        sql: """
-          SELECT attempt_count FROM sync_pending_inbox
-          WHERE envelope_entity_type = ? AND envelope_entity_id = ? AND envelope_version = ?
-          """,
+        db.cachedStatement(
+          sql: """
+            SELECT attempt_count FROM sync_pending_inbox
+            WHERE envelope_entity_type = ? AND envelope_entity_id = ? AND envelope_version = ?
+            """),
         arguments: [entityType, envelope.entityId, version]) ?? 0
 
     if Self.isFutureRecordHoldReason(reason) {
@@ -624,7 +640,7 @@ public enum PendingInboxDrain {
       remapped.entityId = entityID
     }
 
-    guard var payloadValue = JSONValue.parse(envelope.payload) else {
+    guard var payloadValue = ParsedPayload.read(envelope.payload) else {
       throw EnqueueError.malformedPayload("pending inbox envelope payload is not valid JSON")
     }
     let payloadChanged = ApplyRedirect.remapPayloadIdentityFields(

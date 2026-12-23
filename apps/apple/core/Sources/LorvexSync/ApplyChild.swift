@@ -55,8 +55,7 @@ enum ApplyChild {
       conflict: ["id"], tieBreak: tieBreak
     ).buildSQL()
     do {
-      try db.execute(
-        sql: sql,
+      try db.cachedStatement(sql: sql).execute(
         arguments: [
           "id": entityId, "task_id": taskId, "reminder_at": reminderAt,
           "dismissed_at": dismissedAt, "cancelled_at": cancelledAt, "created_at": createdAt,
@@ -123,8 +122,7 @@ enum ApplyChild {
       conflict: ["id"], tieBreak: tieBreak
     ).buildSQL()
     do {
-      try db.execute(
-        sql: sql,
+      try db.cachedStatement(sql: sql).execute(
         arguments: [
           "id": entityId, "task_id": taskId, "position": position, "text": text,
           "completed_at": completedAt, "created_at": createdAt, "updated_at": updatedAt,
@@ -174,13 +172,18 @@ enum ApplyChild {
     ).buildSQL()
 
     func runUpsert(_ db: Database, reminderTime: String) throws {
-      try db.execute(
-        sql: sql,
+      try db.cachedStatement(sql: sql).execute(
         arguments: [
           "id": entityId, "habit_id": habitId, "reminder_time": reminderTime, "enabled": enabled,
           "created_at": createdAt, "updated_at": updatedAt, "version": version,
         ])
     }
+
+    func storedTime() throws -> String? {
+      try String.fetchOne(
+        db, sql: "SELECT reminder_time FROM habit_reminder_policies WHERE id = ?", arguments: [entityId])
+    }
+    let priorTime = try storedTime()
 
     let outcome: CollisionMergeOutcome
     do {
@@ -221,6 +224,9 @@ enum ApplyChild {
       try ApplyHabitReminderPolicyMerge.mergeDuplicatePolicies(
         db, justUpsertedId: entityId, habitId: habitId, reminderTime: reminderTime,
         version: version, applyTs: applyTs)
+    }
+    if let priorTime, let time = try storedTime(), time != priorTime {
+      try HabitReminderDelivery.forget(db, policyId: entityId)
     }
   }
 

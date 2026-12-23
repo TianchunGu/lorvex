@@ -113,7 +113,7 @@ throwaway probe `ZZ<Topic>Tests.swift` and delete it afterward; never overwrite
 |---|---|---|
 | `ZZRandomWalkProbeTests` | Mac `AppStore` task actions compared with the core | `WALK_SEED` (required), `WALK_STEPS`, `WALK_TRACE` |
 | `ZZMobileWalkProbeTests` | iOS `MobileStore` task actions | `MOBILE_SEED`, `MOBILE_STEPS`, `MOBILE_TRACE` |
-| `ZZMobileEntityWalkProbeTests` | iOS habits, lists, memory, events, review | `ENTITY_SEED` (required), `ENTITY_STEPS`, `ENTITY_TRACE`, `ENTITY_COVERAGE`, `ENTITY_SABOTAGE=archived\|detail`, `ENTITY_LOOPBACK` |
+| `ZZMobileEntityWalkProbeTests` | iOS habits, lists, memory, events, review | `ENTITY_SEED` (required), `ENTITY_STEPS`, `ENTITY_TRACE`, `ENTITY_COVERAGE`, `ENTITY_SABOTAGE=archived\|detail`, `ENTITY_LOOPBACK` (`full` for a pass over every surface) |
 | `ZZAppEntityWalkProbeTests` | Mac entities, Reviews, calendar, planning | the same with the prefix `AENTITY_` |
 | `ZZCaptureParserFuzzProbeTests` | quick-add parser in every language, from mutated test lines | `FUZZ_RUN=1` (required), `FUZZ_SEED`, `FUZZ_PER_LANG`, `FUZZ_STRICT`, `FUZZ_NFD`, `FUZZ_SHOW` with `FUZZ_INPUT` and `FUZZ_LANG` |
 | `ZZImportMutationFuzzProbeTests` | the backup importer, from the golden v1 fixture with fields deleted, retyped, hostile, or truncated; an import may refuse or restore in part but must not trap or take over 5 s, and nothing it restores may hold text the write boundary would strip | `IMPORTFUZZ_RUN=1` (required), `IMPORTFUZZ_SEED`, `IMPORTFUZZ_ROUNDS` |
@@ -128,9 +128,9 @@ Notes:
 
 - The entity walks mix assistant edits, peer edits (a core edit followed by the
   selective inbound reload), and plain refreshes. Loop-back mode follows each
-  store write with `refresh()`, as the app does; review work needs it. The
-  walks do not model real sheets, tab lifecycle, CloudKit apply, EventKit, or
-  overlapping async work.
+  store write with the pass over what it changed, as the app does; review work
+  needs it. The walks do not model real sheets, tab lifecycle, CloudKit apply,
+  EventKit, or overlapping async work.
 - The MCP fuzz oracles: an error code instead of a throw, no raw internals in
   messages, under 3 s per call, failed calls and reads change nothing, a
   successful write adds one changelog row, a keyed replay is identical, and
@@ -148,6 +148,8 @@ them on an otherwise idle Mac; the numbers are from a debug build.
 | Suite | Measures | Command |
 |---|---|---|
 | `StoreLatencyBenchmarks` | the Mac `AppStore` and iOS `MobileStore` over an on-disk store of two sizes (about 130 tasks, and 4,400 tasks with a year of habit history and 1,000 events): first and warm refresh, a task completion, the longest main-actor stall during each, and the phone’s local work to prepare a Watch reply; `macRefreshSteps` times each step of the Mac refresh alone. Prints `[BENCH]` lines and asserts nothing | `LORVEX_BENCH=1 script/verify_swift.sh --filter StoreLatencyBenchmarks` |
+| `InputLatencyBenchmarks` | on the Mac, over an on-disk store of 4,000 tasks: reading a capture line at each keystroke, searching, the longest wait of a read while a daily backup, the retention sweep, or a sync apply runs, and applying a first sync of 3,000 tasks in batches of 200. Prints `[BENCH]` lines | `LORVEX_BENCH=1 script/verify_swift.sh --filter InputLatencyBenchmarks` |
+| `WorkspaceLatencyBenchmarks` | on the Mac, in a panel outside every screen: the longest stretch of main-thread work and the total while opening each workspace, opening and closing the task inspector, and completing and reopening a task, over the sample day, a 400-task backlog with 1,000 events, and a day with 1,000 finished tasks. Nothing appears on the desktop, and frames are not measured. Prints `[BENCH]` lines | `LORVEX_BENCH=1 script/verify_swift.sh --filter WorkspaceLatencyBenchmarks` |
 | `PerformanceBenchmarks.swift` | guardrails with a threshold each: `AppStore.refresh` over a seeded in-memory store, the widget projector, export, MCP dispatch, Spotlight documents | `LORVEX_BENCH=1 script/verify_swift.sh --filter benchmark` |
 | core `LorvexBenchmarks` | the core's reads, writes, search, and sync apply at 1,000 and 10,000 tasks | `cd core && LORVEX_BENCH=1 swift test -j 4 --filter LorvexBenchmarks` |
 | `ResponsivenessTests` (iOS UI tests) | in the simulator, over the sample day with the stress content: launch time to a responsive first frame (XCTest's launch metric), and the late frames and long stretches of main-thread work while flinging each main screen, switching tabs, opening a task, and opening capture | `script/ios_sim_responsiveness.sh --optimized <outdir> [test …]` |

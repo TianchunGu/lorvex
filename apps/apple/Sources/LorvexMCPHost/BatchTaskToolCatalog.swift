@@ -6,7 +6,7 @@ enum BatchTaskToolCatalog {
       name: "batch_create_tasks",
       title: "Batch Create Tasks",
       description:
-        "Create multiple Lorvex tasks in one call for brain dumps, imports, and related task batches. Each task accepts create_task's fields, including raw_input (the user's verbatim capture text), original_id (id-preserving re-create), status, historical created_at/completed_at, and an ordered checklist. Validates and creates each row independently: a bad row is reported and the rest still land. Returns {results, count, skipped} where results is the new task objects (including any checklist items), count is their number, and skipped is per-item failures as [{id, reason}].",
+        "Create multiple Lorvex tasks in one call for brain dumps, imports, and related task batches. Each task accepts create_task's fields, including raw_input (the user's verbatim capture text), original_id (id-preserving re-create), status, historical created_at/completed_at, an ordered checklist, reminders, and recurrence. Validates and creates each row independently: a bad row is reported and the rest still land. Returns {results, count, skipped} where results is the new task objects (including any checklist items), count is their number, and skipped is per-item failures as [{id, reason}].",
       inputSchema: .object([
         "type": .string("object"),
         "properties": .object([
@@ -58,7 +58,7 @@ enum BatchTaskToolCatalog {
                 "available_from": .object([
                   "type": .string("string"),
                   "description": .string(
-                    "Optional YYYY-MM-DD not-before date. Hidden from day surfaces until then, unless started or overdue. Rolls forward with recurrence (each occurrence keeps the same day-offset from its occurrence date). Not defer_task — this does not move the planned day or count as a deferral."
+                    "Optional YYYY-MM-DD not-before date. Hidden from day surfaces until then, unless started or overdue. Rolls forward with recurrence (each occurrence keeps the same day-offset from its occurrence date; a date after that is a one-time postponement and is not carried). Not defer_task — this does not move the planned day or count as a deferral."
                   ),
                 ]),
                 "list_id": .object(["type": .string("string")]),
@@ -78,6 +78,9 @@ enum BatchTaskToolCatalog {
                     "Optional ordered initial checklist item texts, each appended as a checklist step in array order through the same validated path add_task_checklist_item uses. Capped at 200 items; each item must be non-empty and at most 1000 characters."
                   ),
                 ]),
+                "reminders": TaskMutationToolCatalog.newTaskReminders,
+                "recurrence": RecurrenceRuleSchema.taskRuleProperty(
+                  description: "How the task repeats, the same rule set_task_recurrence takes."),
                 "original_id": .object([
                   "type": .string("string"),
                   "description": .string(
@@ -182,7 +185,7 @@ enum BatchTaskToolCatalog {
                 "available_from": .object([
                   "type": .string("string"),
                   "description": .string(
-                    "YYYY-MM-DD not-before date, or null to clear. Hidden from day surfaces until then, unless started or overdue. Rolls forward with recurrence (each occurrence keeps the same day-offset from its occurrence date). Not defer_task — this does not move the planned day or count as a deferral."
+                    "YYYY-MM-DD not-before date, or null to clear. Hidden from day surfaces until then, unless started or overdue. Rolls forward with recurrence (each occurrence keeps the same day-offset from its occurrence date; a date after that is a one-time postponement and is not carried). Not defer_task — this does not move the planned day or count as a deferral."
                   ),
                 ]),
                 "tags": .object([

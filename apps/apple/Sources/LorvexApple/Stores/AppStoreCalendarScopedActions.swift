@@ -45,7 +45,8 @@ extension AppStore {
       location: location == baseline?.location ? nil : location,
       notes: notes == baseline?.notes ? nil : notes,
       recurrence: draft.recurrencePatch,
-      color: colorChanged ? draft.color ?? "" : nil
+      color: colorChanged ? draft.color ?? "" : nil,
+      datesFollowOccurrence: true
     )
     guard
       let result = await performCanonicalMutation({
@@ -66,7 +67,6 @@ extension AppStore {
     await reconcileAfterCommittedMutation(source: "macos.calendar.scopedUpdate.reconcile") {
       try await refreshCurrentCalendarTimeline()
     }
-    selection = .calendar
     return true
   }
 

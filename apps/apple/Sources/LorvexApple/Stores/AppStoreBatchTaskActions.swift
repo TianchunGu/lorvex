@@ -74,17 +74,20 @@ extension AppStore {
       .map(\.id)
     guard !ids.isEmpty else { return }
     let held = surface == .today && holdTodayCompletions(ids)
+    let record = FinishedTaskRecord()
     let selection = todayStorage.selectedTaskIDs
     if held {
       // The held rows stay on the page done; the batch they made is over.
       todayStorage.selectedTaskIDs.subtract(ids)
       feedbackProvider.playFeedback(.taskCompleted)
-      registerReopenUndo(ids: ids, undoManager: undoManager, actionName: TaskCommand.complete.title)
+      registerReopenUndo(
+        ids: ids, record: record, undoManager: undoManager, actionName: TaskCommand.complete.title)
     }
     var wrote = false
     await perform {
       let updatedToday = try await writeCompletion(of: ids) { [self] in
-        try await core.batchCompleteTasks(ids: ids).snapshot
+        if undoManager != nil { record.tasks = await core.tasksBeforeFinishing(ids) }
+        return try await core.batchCompleteTasks(ids: ids).snapshot
       }
       wrote = true
       if !held { feedbackProvider.playFeedback(.taskCompleted) }
@@ -92,7 +95,8 @@ extension AppStore {
       if held { finishTodayCompletionWrites(ids, succeeded: true) }
       await finishBatchMutation(on: surface)
       if !held {
-        registerReopenUndo(ids: ids, undoManager: undoManager, actionName: TaskCommand.complete.title)
+        registerReopenUndo(
+          ids: ids, record: record, undoManager: undoManager, actionName: TaskCommand.complete.title)
       }
     }
     if held, !wrote {
@@ -103,40 +107,40 @@ extension AppStore {
     }
   }
 
-  func deferBatch(on surface: AppStoreBatchCancelSurface) async {
+  func deferBatch(on surface: AppStoreBatchCancelSurface, undoManager: UndoManager? = nil) async {
     let ids = surface.selectedTasks(self)
       .filter { $0.status.isActive }
       .map(\.id)
-    await deferTasksToTomorrow(ids: ids, on: surface)
+    await deferTasksToTomorrow(ids: ids, on: surface, undoManager: undoManager)
   }
 
-  /// Defer `ids` to tomorrow in one core call, then refresh `surface`.
-  func deferTasksToTomorrow(ids: [LorvexTask.ID], on surface: AppStoreBatchCancelSurface) async {
+  /// Defer `ids` to tomorrow in one core call, then refresh `surface`. One ⌘Z
+  /// puts every task back on its own day.
+  func deferTasksToTomorrow(
+    ids: [LorvexTask.ID], on surface: AppStoreBatchCancelSurface, undoManager: UndoManager? = nil
+  ) async {
     guard !ids.isEmpty else { return }
     await perform {
-      let updatedToday = try await core.batchDeferTasks(ids: ids, until: tomorrowDate())
+      let tomorrow = LorvexDateFormatters.ymdUTC.string(from: try tomorrowDate())
+      let moved = try await core.rescheduleTasks(ids, to: .day(tomorrow))
+      registerReviewUndo(moved.planChanges, undo: true, manager: undoManager)
       feedbackProvider.playFeedback(.taskDeferred)
-      publishBatchToday(updatedToday, taskCount: ids.count)
+      publishBatchToday(moved.snapshot, taskCount: ids.count)
       await finishBatchMutation(on: surface)
     }
   }
 
-  /// Park the selected open tasks in the GTD Someday/Maybe bucket. Only `open`
-  /// tasks are eligible. `markTaskSomeday` returns one task at a time, so each is
-  /// applied in turn before a single batched refresh — `today` is reloaded
-  /// because the marked tasks drop out of Today's open lanes.
-  func markBatchSomeday(on surface: AppStoreBatchCancelSurface) async {
+  /// Park the selected open tasks in the GTD Someday/Maybe bucket in one write
+  /// that one ⌘Z takes back. Only `open` tasks are eligible.
+  func markBatchSomeday(on surface: AppStoreBatchCancelSurface, undoManager: UndoManager? = nil) async {
     let ids = surface.selectedTasks(self)
       .filter { $0.status == .open }
       .map(\.id)
     guard !ids.isEmpty else { return }
     await perform {
-      for id in ids {
-        _ = try await core.markTaskSomeday(id: id)
-      }
-      await reconcileAfterCommittedMutation(source: "macos.task.batchSomeday.today.reconcile") {
-        today = try await core.loadToday()
-      }
+      let moved = try await core.rescheduleTasks(ids, to: .someday)
+      registerReviewUndo(moved.planChanges, undo: true, manager: undoManager)
+      today = moved.snapshot
       await finishBatchMutation(on: surface)
     }
   }

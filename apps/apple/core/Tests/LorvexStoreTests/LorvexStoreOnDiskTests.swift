@@ -71,6 +71,109 @@ final class LorvexStoreOnDiskTests: XCTestCase {
         + "index (the tasks_fts_trigram_* triggers keep it fresh)")
   }
 
+  // MARK: - Reads beside other work
+
+  /// A backup, or a page of synced records, holds the writer for a good part of
+  /// a second. A read must return the last committed state meanwhile.
+  func testReadFinishesWhileAWriteTransactionIsOpen() throws {
+    let dir = Self.makeTempDir("lorvex-concurrent-read")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = try LorvexStore.open(
+      at: dir.appendingPathComponent("db.sqlite"), schemaSQL: try Self.loadSchemaSQL())
+    let before = try store.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM lists") }
+
+    let writing = DispatchSemaphore(value: 0)
+    let finishWrite = DispatchSemaphore(value: 0)
+    let wrote = expectation(description: "write finished")
+    DispatchQueue.global().async {
+      try? store.writer.write { db in
+        try db.execute(sql: "DELETE FROM lists")
+        writing.signal()
+        finishWrite.wait()
+        throw CancellationError()
+      }
+      wrote.fulfill()
+    }
+    writing.wait()
+    let read = expectation(description: "read finished")
+    DispatchQueue.global().async {
+      let during = try? store.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM lists") }
+      XCTAssertEqual(during, before)
+      read.fulfill()
+    }
+    wait(for: [read], timeout: 10)
+    finishWrite.signal()
+    wait(for: [wrote], timeout: 10)
+  }
+
+  /// Background reads run together with the ones a screen asks for. A read that
+  /// had to wait for one of them would wait at that work's low priority.
+  func testReadFinishesWhileEightReadsAreOpen() throws {
+    let dir = Self.makeTempDir("lorvex-many-readers")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = try LorvexStore.open(
+      at: dir.appendingPathComponent("db.sqlite"), schemaSQL: try Self.loadSchemaSQL())
+
+    let reading = expectation(description: "eight reads open")
+    reading.expectedFulfillmentCount = 8
+    let finishReads = DispatchSemaphore(value: 0)
+    let ended = expectation(description: "eight reads finished")
+    ended.expectedFulfillmentCount = 8
+    for _ in 0..<8 {
+      Thread.detachNewThread {
+        try? store.writer.read { _ in
+          reading.fulfill()
+          finishReads.wait()
+        }
+        ended.fulfill()
+      }
+    }
+    wait(for: [reading], timeout: 10)
+    let read = expectation(description: "ninth read finished")
+    Thread.detachNewThread {
+      _ = try? store.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM lists") }
+      read.fulfill()
+    }
+    wait(for: [read], timeout: 10)
+    for _ in 0..<8 { finishReads.signal() }
+    wait(for: [ended], timeout: 10)
+  }
+
+  func testSuspensionInterruptsAReadInProgress() throws {
+    let dir = Self.makeTempDir("lorvex-suspended-read")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let center = NotificationCenter()
+    let pool = try DatabasePool(path: dir.appendingPathComponent("db.sqlite").path)
+    let suspension = ReaderSuspension(pool: pool, center: center)
+    let reading = DispatchSemaphore(value: 0)
+    let ended = expectation(description: "read ended")
+    DispatchQueue.global().async {
+      do {
+        try pool.read { db in
+          reading.signal()
+          _ = try Int.fetchOne(
+            db,
+            sql: """
+              WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000000000)
+              SELECT COUNT(*) FROM n
+              """)
+        }
+        XCTFail("the read should have been interrupted")
+      } catch {
+        XCTAssertEqual((error as? DatabaseError)?.resultCode, .SQLITE_INTERRUPT)
+      }
+      ended.fulfill()
+    }
+    reading.wait()
+    let interrupts = DispatchSource.makeTimerSource()
+    interrupts.schedule(deadline: .now(), repeating: .milliseconds(20))
+    interrupts.setEventHandler { center.post(name: Database.suspendNotification, object: nil) }
+    interrupts.resume()
+    wait(for: [ended], timeout: 10)
+    interrupts.cancel()
+    withExtendedLifetime(suspension) {}
+  }
+
   // MARK: - schema_migrations bookkeeping
 
   func testFreshOnDiskStoreStampsSchemaMigrationsRow() throws {

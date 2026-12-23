@@ -66,6 +66,47 @@ struct MobileHomeTaskSearchTests {
     #expect(search.request(for: key) == nil)
   }
 
+  @MainActor @Test("A data change reloads every row the search had loaded, which stay on screen meanwhile")
+  func dataChangeKeepsLoadedRows() async throws {
+    let core = try makeInMemoryCore()
+    for index in 0..<100 { _ = try await core.createTask(title: "Row \(index)", notes: "") }
+    let store = MobileStore(core: core)
+    let key = MobileHomeTaskSearch.Key(query: "Row", revision: 0)
+    var search = MobileHomeTaskSearch()
+    func answer(_ request: MobileHomeTaskSearch.Request, for current: MobileHomeTaskSearch.Key) async {
+      let page = await store.homeTaskSearchPage(
+        query: request.key.query, offset: request.offset, covering: request.covering)
+      search.receive(page, for: request, current: current)
+    }
+    await answer(try #require(search.request(for: key)), for: key)
+    search.loadMore()
+    await answer(try #require(search.request(for: key)), for: key)
+    #expect(search.results(for: key)?.tasks.count == 100)
+
+    let changed = MobileHomeTaskSearch.Key(query: "Row", revision: 1)
+    #expect(search.results(for: changed)?.tasks.count == 100)
+    let reload = try #require(search.request(for: changed))
+    search.receive(nil, for: reload, current: changed)
+    #expect(search.failed(for: changed))
+    #expect(search.results(for: changed)?.tasks.count == 100)
+    search.retry()
+    #expect(search.request(for: changed) == reload)
+    await answer(reload, for: changed)
+    #expect(Set(search.results(for: changed)?.tasks.map(\.id) ?? []).count == 100)
+    #expect(search.request(for: changed) == nil)
+  }
+
+  @MainActor @Test("The Plan for Today picker reloads every row it had loaded")
+  func pickerReloadCoversLoadedRows() async throws {
+    let core = try makeInMemoryCore()
+    for index in 0..<60 { _ = try await core.createTask(title: "Row \(index)", notes: "") }
+    let store = MobileStore(core: core)
+    #expect(try await store.unplannedTodayCandidates(text: "", covering: 0).tasks.count == 40)
+    let page = try await store.unplannedTodayCandidates(text: "", covering: 60)
+    #expect(Set(page.tasks.map(\.id)).count == 60)
+    #expect(page.nextOffset == nil)
+  }
+
   @Test("Stale pages never mix, and a retry keeps prior results and blocked marks")
   func responseOrdering() throws {
     let key = MobileHomeTaskSearch.Key(query: "paper", revision: 2)
@@ -122,6 +163,36 @@ struct MobileScopedTaskResultsTests {
     #expect(results.page == .empty)
     results.text = "draft"
     #expect(!results.canAppend(offset: 2, for: work))
+  }
+
+  @Test("A reload of the same list covers the rows on screen; another list starts at its first page")
+  func reloadCoversLoadedRows() {
+    var results = MobileScopedTaskResults()
+    results.text = work.query
+    #expect(results.reloadedCount(for: work) == 0)
+    let rows = (0..<3).map {
+      LorvexTask(
+        id: "row-\($0)", title: "Row", notes: "", priority: .p2, status: .open, dueDate: nil,
+        estimatedMinutes: nil, tags: [])
+    }
+    results.replace(with: .init(tasks: rows, totalMatching: 3, nextOffset: nil), for: work)
+    let changed = Key(scope: work.scope, query: work.query, revision: 2, order: work.order)
+    #expect(results.reloadedCount(for: changed) == 3)
+    let otherList = Key(scope: .list("home"), query: work.query, revision: 2, order: work.order)
+    #expect(results.reloadedCount(for: otherList) == 0)
+  }
+
+  @Test("A reload reads every row that was loaded, past one page")
+  @MainActor
+  func reloadReadsPastOnePage() async throws {
+    let core = try makeInMemoryCore()
+    for index in 0..<100 { _ = try await core.createTask(title: "Row \(index)", notes: "") }
+    let store = MobileStore(core: core)
+    let first = try #require(await store.readTaskWorkspacePage(scope: .all, query: "", covering: 0))
+    #expect(first.tasks.count == 80)
+    let all = try #require(await store.readTaskWorkspacePage(scope: .all, query: "", covering: 100))
+    #expect(Set(all.tasks.map(\.id)).count == 100)
+    #expect(all.nextOffset == nil)
   }
 
   @Test("Same-search selections survive paging, refresh and failed reads")

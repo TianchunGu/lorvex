@@ -24,7 +24,7 @@ not clobber typing in progress.
 | Configuration | Writer the store can't see directly | Convergence signal |
 |---|---|---|
 | Main-window `AppStore` | MCP host or interactive-widget intent (separate process) | Darwin notification `DatabaseChangeSignal` posted after the committed operation → in-app relay → `refresh()`; `NSApplication.didBecomeActive` refresh as the return-to-app backstop |
-| Main-window `AppStore` | Detached window or App Intent / notification action (same process) | Every ordinary committed core write schedules one coalesced in-process `DatabaseChangeSignal` → `refresh()` |
+| Main-window `AppStore` | Detached window or App Intent / notification action (same process) | Every ordinary committed core write schedules one coalesced in-process `DatabaseChangeSignal`, which names the changed tables → reload of the surfaces that show them (`LocalChangeScope`), or of every surface when a table can reach any of them |
 | Detached task/list window `AppStore`s | Main window, sibling detached window, MCP host, widget, or CloudKit apply | The same unified `DatabaseChangeSignal` (coalesced local commits + Darwin relay + one origin-tagged notification after a successful inbound apply) → reload of just the shown task/list, coalesced single-flight and deferred while a task draft is unsaved. The sticky window resumes a deferred reload as soon as the draft becomes clean, so it does not require another write or focus change. One observer is registered on window open and cancelled on close, so the window converges live without its own CloudKit stack (`cloudSyncMode == .off`, no coordinator). Reload on the window regaining key (`controlActiveState == .key`) is the backstop for signals missed while unfocused; `replaceCore` propagates database swaps to open detached stores |
 | Other devices (CloudKit `.live`) | Remote peers | CloudKit push → `.lorvexCloudKitRemoteChange` → `refresh()` (which runs a sync cycle); inbound apply bumps `local_change_seq` |
 
@@ -62,7 +62,9 @@ through parallel hand-maintained logic:
   compile-time obligation on both platforms — it can't be silently unhandled on
   one. A platform with no store-published surface for a domain takes a documented
   no-op (iOS `.tasks` self-loads its tab; iOS `.diagnostics` loads on demand),
-  never an accidental omission.
+  never an accidental omission. Every write logs to the changelog, which maps
+  to `.diagnostics`, so the Mac reads the diagnostics only while Settings shows
+  them (`AppStore.showsRuntimeDiagnostics`).
 - **Derived surfaces.** The badge, reminders, and widget are recomputed from
   whichever primary domains reloaded, gated on the shared predicates
   `InboundReloadScope.recomputesBadge`, `.recomputesReminders`, and
