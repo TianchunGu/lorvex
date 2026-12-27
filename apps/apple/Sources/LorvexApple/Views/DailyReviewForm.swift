@@ -170,7 +170,6 @@ struct DailyReviewForm: View {
       if let returnToWeek, let review = store.weeklyReview {
         Button(action: returnToWeek) {
           Label(review.journalRangeLabel(today: store.logicalTodayDateString), systemImage: "chevron.backward")
-            .labelStyle(WorkspaceMarkerLabelStyle())
         }
         .buttonStyle(.link)
         .keyboardShortcut("[", modifiers: .command)

@@ -1,10 +1,6 @@
 import LorvexCore
 import SwiftUI
 
-private enum WorkspaceTaskSectionMetrics {
-  static let iconWidth: CGFloat = 16
-}
-
 private enum WorkspaceTaskSectionTypography {
   static let title = LorvexDesign.Typography.primaryText.weight(.semibold)
   static let foldTitle = LorvexDesign.Typography.secondaryText.weight(.semibold)
@@ -27,7 +23,7 @@ struct WorkspaceTaskSectionHeader: View {
       Image(systemName: systemImage)
         .font(WorkspaceTaskSectionTypography.icon)
         .foregroundStyle(tint)
-        .frame(width: WorkspaceTaskSectionMetrics.iconWidth)
+        .frame(width: WorkspaceTaskColumns.sectionIconWidth)
 
       Text(title)
         .font(WorkspaceTaskSectionTypography.title)

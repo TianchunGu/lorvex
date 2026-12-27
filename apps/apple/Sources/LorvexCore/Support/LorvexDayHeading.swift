@@ -85,9 +85,9 @@ extension EnvironmentValues {
       #else
         withLandscape {
           VStack(alignment: .leading, spacing: LorvexDesign.Spacing.sm) {
-            dateText.padding(.leading, WorkspaceTaskColumns.titleInset)
+            dateText.padding(.leading, WorkspaceTaskColumns.dateInset)
             workload
-              .padding(.leading, hasDisclosure ? WorkspaceTaskColumns.rowInset : WorkspaceTaskColumns.titleInset)
+              .padding(.leading, hasDisclosure ? WorkspaceTaskColumns.rowInset : WorkspaceTaskColumns.dateInset)
           }
         }
       #endif

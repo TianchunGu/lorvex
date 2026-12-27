@@ -120,7 +120,7 @@
 
     /// Read the marker and the first letter on the same line. Checking the
     /// date alone misses a label that places its icon on the text column.
-    private func checkMarkerRow(_ view: some View, width: CGFloat, row: MarkerRow) throws {
+    private func inkColumns(_ view: some View, width: CGFloat, row: MarkerRow) throws -> [CGFloat] {
       let renderer = ImageRenderer(
         content: view.frame(width: width, alignment: .leading).background(.white).environment(\.colorScheme, .light))
       renderer.scale = 2
@@ -133,13 +133,18 @@
         case .only: 0..<image.pixelsHigh
         }
       let text = WorkspaceTaskColumns.textLeading
-      let center = WorkspaceTaskColumns.markerLeading + WorkspaceTaskColumns.markerWidth / 2
-      let columns = try (0..<Int((text + 12) * 2)).filter { x in
+      return try (0..<Int((text + 12) * 2)).filter { x in
         try rows.contains { y in
           let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
           return min(color.redComponent, color.greenComponent, color.blueComponent) < 0.8
         }
       }.map { CGFloat($0) / 2 }
+    }
+
+    private func checkMarkerRow(_ view: some View, width: CGFloat, row: MarkerRow) throws {
+      let columns = try inkColumns(view, width: width, row: row)
+      let text = WorkspaceTaskColumns.textLeading
+      let center = WorkspaceTaskColumns.markerLeading + WorkspaceTaskColumns.markerWidth / 2
       let marker = columns.prefix { $0 < text - 6 }
       let first = try #require(marker.first)
       let last = try #require(marker.last)
@@ -149,7 +154,7 @@
     }
 
     @Test(arguments: [440, 760] as [CGFloat])
-    func todayAndReviewKeepIconsBesideTheirText(width: CGFloat) async throws {
+    func datesAlignWithTheVisibleMarkerAndReviewLabelsStayCompact(width: CGFloat) async throws {
       let task = try await makeInMemoryCore().createTask(title: "HHH", notes: "")
       let page = LorvexCalmToday(
         items: [.init(task: task)], leadID: nil, doneToday: 0, remainingMeetings: 0,
@@ -163,7 +168,16 @@
       let review = ReviewHeading(date: "Sunday", identifier: "review.date") {
         ReviewHeadingLabel("HHH")
       }.padding(.leading, ReviewPageLayout.leading)
-      try checkMarkerRow(review, width: width, row: .first)
+      let todayDate = try #require(inkColumns(today, width: width, row: .first).first)
+      let reviewDate = try #require(inkColumns(review, width: width, row: .last).first)
+      let label = try inkColumns(review, width: width, row: .first)
+      let book = try #require(label.first)
+      for start in [todayDate, reviewDate, book] {
+        #expect(abs(start - WorkspaceTaskColumns.dateLeading) <= 3)
+      }
+      // The book and its caption form a single label, not a task row.
+      let caption = try #require(label.first { $0 > book + WorkspaceTaskColumns.sectionIconWidth })
+      #expect(caption < WorkspaceTaskColumns.textLeading - LorvexDesign.Spacing.xs)
     }
 
     @Test func routineSetupUsesTheTaskColumns() throws {
@@ -176,7 +190,9 @@
 
     @Test func todayReviewAndHabitsUseTheSameColumns() {
       #expect(TodayPageMetrics.columnLeadingInset == WorkspaceTaskColumns.edge)
-      #expect(ReviewPageLayout.leading == WorkspaceTaskColumns.textLeading)
+      #expect(ReviewPageLayout.leading == WorkspaceTaskColumns.dateLeading)
+      #expect(WorkspaceTaskColumns.dateLeading == 34)
+      #expect(WorkspaceTaskColumns.textLeading == 68)
       #expect(
         WorkspaceTaskColumns.edge + HabitBoardMetrics.ringInset + HabitBoardMetrics.ringDiameter
           + HabitBoardMetrics.nameSpacing == WorkspaceTaskColumns.textLeading)
