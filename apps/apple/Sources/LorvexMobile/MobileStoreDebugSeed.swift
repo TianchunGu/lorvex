@@ -15,6 +15,7 @@
     enum Composer: String {
       case checklist
       case reminder
+      case notes
     }
 
     @MainActor static var initialComposer: Composer?
@@ -72,8 +73,8 @@
     }
   }
 
-  /// Dev/QA only: the `lorvex://sheet/newlist`, `lorvex://sheet/editlist`,
-  /// `lorvex://sheet/newhabit`, and `lorvex://firsttask/edit` screenshot hooks
+  /// Dev/QA only: the `lorvex://sheet/newlist`, `lorvex://sheet/editlist` and
+  /// `lorvex://sheet/newhabit` screenshot hooks
   /// name one tap-gated sheet for the screen that owns it to raise on its next
   /// appearance. A screen takes only the sheet it owns, and takes it once, so
   /// later visits start with the sheet closed. A `/appearance` suffix on the
@@ -84,7 +85,6 @@
       case newList
       case editList
       case newHabit
-      case editTask
     }
 
     @MainActor static var pending: Sheet?
@@ -212,6 +212,10 @@
       for draft in drafts {
         if let task = try? await core.createTask(draft) { created.append(task) }
       }
+      // One in the Trash, as an assistant leaves it, for Recover Deleted Items.
+      if let copy = try? await core.createTask(title: text("Renew passport"), notes: "") {
+        _ = try? await core.archiveTask(id: copy.id)
+      }
       // Write the day's briefing, give two of today's tasks times, and defer
       // one task, all as the assistant, so the changelog under Settings has
       // assistant rows and the schedule and the calendar have timed tasks to
@@ -292,7 +296,8 @@
       for (offset, title, start, end, recurrence) in events {
         _ = try? await core.createCalendarEvent(
           title: text(title), startDate: ymd.string(from: day(offset)), endDate: nil,
-          startTime: start, endTime: end, allDay: false, location: nil, notes: nil,
+          startTime: start, endTime: end, allDay: false, location: title == "Design review" ? "Studio" : nil,
+          notes: nil,
           recurrence: recurrence, timezone: TimeZone.current.identifier, url: nil, color: nil,
           eventType: nil, personName: nil, attendees: nil)
       }
@@ -411,21 +416,20 @@
     }
 
     /// Dev/QA only: when `-lorvexScrollSettingsToDiagnostics` is passed, the
-    /// Settings screen scrolls its bottom-of-list Recent Diagnostics feed into
-    /// view on appear so it can be screenshotted without a manual swipe.
+    /// Settings screen opens Diagnostics with the recent log below the summary.
     public static var debugScrollSettingsToDiagnostics: Bool {
       CommandLine.arguments.contains("-lorvexScrollSettingsToDiagnostics")
     }
 
     /// Dev/QA only: when `-lorvexScrollSettingsToDataExport` is passed, the
-    /// Settings screen scrolls its Data Export section to the top so a
+    /// Settings screen opens Data Export so a
     /// screenshot shows the export categories row and actions.
     public static var debugScrollSettingsToDataExport: Bool {
       CommandLine.arguments.contains("-lorvexScrollSettingsToDataExport")
     }
 
     /// Dev/QA only: when `-lorvexScrollSettingsToDailyBackups` is passed, the
-    /// Settings screen scrolls its Daily Backups section to the top.
+    /// Settings screen opens Daily Backups.
     public static var debugScrollSettingsToDailyBackups: Bool {
       CommandLine.arguments.contains("-lorvexScrollSettingsToDailyBackups")
     }
@@ -434,13 +438,6 @@
     /// screen opens the list of daily backups once the first one is written.
     public static var debugOpenDailyBackups: Bool {
       CommandLine.arguments.contains("-lorvexOpenDailyBackups")
-    }
-
-    /// Dev/QA only: when `-lorvexScrollSettingsToEnd` is passed, the Settings
-    /// screen scrolls to the end of its list so a screenshot shows the last
-    /// diagnostics rows with their Share button, Reset and About.
-    public static var debugScrollSettingsToEnd: Bool {
-      CommandLine.arguments.contains("-lorvexScrollSettingsToEnd")
     }
 
     /// Dev/QA only: when `-lorvexScrollHabitDetailToEnd` is passed, a habit's
@@ -673,11 +670,10 @@
       }
       // `lorvex://firsttask` opens the first seeded task's detail on the Today
       // stack (we don't know seeded IDs ahead of time) — a screenshot hook.
-      // `lorvex://firsttask/compose/<checklist|reminder>` also unfolds one of the
-      // detail's inline composers, `lorvex://firsttask/field/<field>` raises
-      // one sentence word's editor (`waitsOn`, `due`, …), and
-      // `lorvex://firsttask/edit` raises the full Edit sheet; all three are
-      // otherwise tap-gated.
+      // `lorvex://firsttask/compose/<checklist|reminder|notes>` also unfolds one
+      // of the detail's inline composers, and `lorvex://firsttask/field/<field>`
+      // raises one field's editor (`waitsOn`, `due`, …); both are otherwise
+      // tap-gated.
       if url.host == "firsttask",
         let id = snapshot.today.tasks.first?.id
       {
@@ -689,26 +685,24 @@
         if components.count >= 3, components[1] == "field" {
           MobileTaskDetailDebugState.initialField = MobileTaskField(rawValue: components[2])
         }
-        if components.count >= 2, components[1] == "edit" {
-          MobileSheetDebugState.pending = .editTask
-        }
         navigate(to: .task(id))
         return
       }
       // `lorvex://findtask/<title>` opens the seeded task with that title on
       // the Today stack, for a task detail that is not first on Today (a
       // repeating task, one with dependencies) — a screenshot hook;
-      // `lorvex://findtask/<title>/field/<field>` also raises one field's
-      // editor, and `lorvex://findtask/<title>/edit` the full Edit sheet, as
-      // `firsttask` does. The title is the seed's English one and is
-      // translated the way the seed wrote it.
+      // `lorvex://findtask/<title>/field/<field>` and `…/compose/<composer>`
+      // also raise one field's editor or unfold one composer, as `firsttask`
+      // does. The title is the seed's English one and is translated the way
+      // the seed wrote it.
       if url.host == "findtask", url.pathComponents.count >= 2 {
         let components = url.pathComponents
         if components.count >= 4, components[2] == "field" {
           MobileTaskDetailDebugState.initialField = MobileTaskField(rawValue: components[3])
         }
-        if components.count >= 3, components[2] == "edit" {
-          MobileSheetDebugState.pending = .editTask
+        if components.count >= 4, components[2] == "compose" {
+          MobileTaskDetailDebugState.initialComposer =
+            MobileTaskDetailDebugState.Composer(rawValue: components[3])
         }
         let seededTitle = LorvexSampleText(language: .running)(components[1])
         Task { @MainActor in
@@ -729,9 +723,12 @@
       // its detail screen instead, the way a row tap does at compact width.
       if url.host == "firsthabit" {
         let selects = url.pathComponents.last == "select"
+        let cadence = url.query
         Task { @MainActor in
           if habits == nil { await refresh() }
-          guard let id = habits?.habits.first?.id else { return }
+          guard let id = habits?.habits.first(where: { cadence == nil || $0.frequencyType == cadence })?.id else {
+            return
+          }
           if selects {
             openWorkspaceDestination(.habits)
             selectHabit(id)
@@ -755,11 +752,11 @@
         }
         return
       }
-      // `lorvex://taskscope/<all|scheduled|priority|someday|completed|list|describedlist|emptylist>`
+      // `lorvex://taskscope/<all|scheduled|priority|someday|completed|list|describedlist|emptylist|listcompleted>`
       // drills the Tasks home into a scope so the otherwise tap-gated scoped
       // list can be screenshotted. `list` picks the first seeded list,
-      // `describedlist` the first with a description, and `emptylist` the first
-      // with no open tasks.
+      // `describedlist` the first with a description, `emptylist` the first
+      // with no open tasks, and `listcompleted` the first list's completed ones.
       if url.host == "taskscope", let name = url.pathComponents.last {
         let scope: MobileTasksScope?
         switch name {
@@ -772,6 +769,7 @@
         case "describedlist":
           scope = lists?.lists.first { !($0.description ?? "").isEmpty }.map { .list($0.id) }
         case "emptylist": scope = lists?.lists.first { $0.openCount == 0 }.map { .list($0.id) }
+        case "listcompleted": scope = lists?.lists.first.map { .listHistory($0.id, .completed) }
         default: scope = nil
         }
         if let scope {

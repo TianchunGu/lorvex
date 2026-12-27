@@ -448,8 +448,7 @@ struct DayScheduleCommitTests {
         title: "Notes", estimatedMinutes: 20, plannedDate: today, plannedTime: 420..<480))
     func suggest() async throws -> DayTimesProposal {
       try await core.proposeDayTimes(
-        date: date, workingHoursStart: "08:00",
-        workingHoursEnd: "10:00", includeCalendarEvents: false)
+        date: date, options: .init(workingHoursStart: "08:00", workingHoursEnd: "10:00", includesCalendarEvents: false))
     }
     let early = try await suggest()
     #expect(!early.canCompareKeepingTimes)
@@ -462,6 +461,11 @@ struct DayScheduleCommitTests {
     #expect(draft.hasSuggestedTimes && draft.keepsScheduledTimes)
     #expect(draft.placements.map(\.id) == [current.id, reserved.id, missed.id, later.id])
     #expect(draft.placements.map(\.time) == [470..<500, 500..<515, 515..<535, 535..<600])
+    let live = try await core.loadToday()
+    #expect(draft.preview(in: live)?.addedOrMoved == [missed.id: 515..<535])
+    draft.keepScheduledTimes(false)
+    #expect(draft.preview(in: live)?.addedOrMoved[reserved.id] == nil)
+    draft.keepScheduledTimes(true)
     let commit = try await core.commitDayTimes(.accept(draft))
     let undo = try #require(commit.undo)
     #expect(try await core.loadTask(id: missed.id).plannedTime == 515..<535)
@@ -481,8 +485,7 @@ struct DayScheduleCommitTests {
         title: "Afternoon class", estimatedMinutes: 15, plannedDate: today, plannedTime: 780..<960))
     let separate = try await core.createTask(.init(title: "Read", estimatedMinutes: 30, plannedDate: today))
     var draft = try await core.proposeDayTimes(
-      date: date, workingHoursStart: "14:00",
-      workingHoursEnd: "15:00", includeCalendarEvents: false)
+      date: date, options: .init(workingHoursStart: "14:00", workingHoursEnd: "15:00", includesCalendarEvents: false))
     #expect(!draft.keepsScheduledTimes)
     draft.keepScheduledTimes(true)
     #expect(draft.placements.map(\.id) == [fixed.id])
@@ -541,7 +544,35 @@ struct DayScheduleCommitTests {
       ], unscheduled: [d])
     #expect(proposal.placements.map(proposal.change) == [.unchanged, .added, .moved(from: 820..<850)])
     #expect(proposal.losingTimes.map(\.id) == [d.id])
+    let before = try await core.loadToday()
+    let preview = try #require(proposal.preview(in: before))
+    #expect(preview.addedOrMoved == [b.id: 750..<770, c.id: 820..<865])
+    var clock = Calendar(identifier: .gregorian)
+    clock.timeZone = .gmt
+    func draw(_ snapshot: TodaySnapshot, _ preview: DayTimesProposal.Preview? = nil) throws -> [CalendarGridTaskBlock] {
+      let days = CalendarGridModel.buildDays(
+        rangeStart: today, dayCount: 1, calendar: clock, events: [],
+        tasks: snapshot.tasks.filter { $0.time(on: day) != nil }, preview: preview,
+        dayKeyFor: { LorvexDateFormatters.ymdUTC.string(from: $0) })
+      return try #require(days.first).taskBlocks
+    }
+    func slots(_ blocks: [CalendarGridTaskBlock]) -> [String: Range<Int>] {
+      Dictionary(uniqueKeysWithValues: blocks.map { ($0.task.id, $0.startMin..<$0.endMin) })
+    }
+    let draft = try draw(before, preview)
+    #expect(slots(draft)[d.id] == nil)
+    #expect(slots(draft)[b.id] == 750..<770)
+    #expect(slots(draft)[c.id] == 820..<865)
+    // Clicking a new or moved block opens its saved task, never a draft copy.
+    let newBlock = try #require(draft.first { $0.task.id == b.id })
+    #expect(newBlock.task.plannedTime == nil)
+    #expect(draft.first { $0.task.id == c.id }?.task.plannedTime == 820..<850)
+    let stillSaved = try await core.loadToday()
+    #expect(try slots(draw(stillSaved)) == slots(draw(before)))
     let receipt = try await core.commitDayTimes(.accept(proposal))
+    let after = try await core.loadToday()
+    #expect(try slots(draw(after)) == slots(draft))
+    #expect(proposal.preview(in: after) == nil)
     #expect(receipt.clearedTasks.map(\.id) == [d.id])
     #expect(try await core.loadTask(id: a.id).plannedTime == 720..<750)
     #expect(try await core.loadTask(id: c.id).plannedTime == 820..<865)

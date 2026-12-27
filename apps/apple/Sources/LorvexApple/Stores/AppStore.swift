@@ -228,7 +228,7 @@ final class AppStore {
 
   func inlineDraft(for destination: InlineCaptureDestination) -> InlineCaptureDraft {
     if let draft = inlineDrafts[destination] { return draft }
-    let draft = InlineCaptureDraft()
+    let draft = InlineCaptureDraft(destination: destination)
     inlineDrafts[destination] = draft
     return draft
   }
@@ -239,6 +239,9 @@ final class AppStore {
   /// flight arms one trailing pass instead of running a second reminder re-plan
   /// against the same notification center.
   @ObservationIgnored let taskCreateFanOutFlight = RefreshSingleFlight<Void>()
+  /// The write to the system's search that runs, and what the next one has to write.
+  @ObservationIgnored var systemSearchUpdate: Task<Void, Never>?
+  @ObservationIgnored var staleSearchParts: Set<SearchedPart> = []
 
   /// Coalescing single-flight for the full `refresh()` fan-out. A trigger
   /// arriving while a refresh is in flight — a database-change signal,
@@ -350,9 +353,8 @@ final class AppStore {
   /// Mirrors `AppSettingsStore.setupCompleted`: whether this device's local
   /// first-run setup wizard has finished. Read once at launch and flipped to
   /// `true` by `ContentView`'s wizard-dismissal handler. `rescheduleReminders`
-  /// uses it (via `ReminderOnboardingGate`) to withhold the very first
-  /// background reminder re-plan's authorization request until the wizard's
-  /// own "Allow" row has had its chance, or setup completes.
+  /// uses it (via `ReminderOnboardingGate`) to keep the system's notification
+  /// prompt from opening over the welcome page.
   var isSetupCompleted: Bool = true
 
   /// Live `UNUserNotificationCenter` authorization read, injected so tests can
@@ -376,6 +378,10 @@ final class AppStore {
   /// recovering (``clearRefreshFailure()``): another action's success never
   /// clears it, so an alert is not dismissed before it is read.
   var errorMessage: String?
+
+  /// How many open sheets show ``errorMessage`` themselves
+  /// (``SwiftUICore/View/lorvexSheetErrorAlert(_:)``) in place of their window.
+  var sheetsShowingErrors = 0
 
   /// The message of the refresh failure already shown in the blocking alert. A
   /// refresh runs on its own (activation, sync, database change), so the same
@@ -413,6 +419,8 @@ final class AppStore {
   var databaseRecoveryMessage: String?
 
   /// The exact recovery notice last presented, used for dismissal and deduplication.
+  /// The daily backup the notice offers to restore, when there is one.
+  @ObservationIgnored var databaseRecoveryBackup: LorvexDailyBackup?
   @ObservationIgnored var presentedDatabaseRecoveryNotice: DatabaseRecoveryNotice?
 
   // MARK: - Services
@@ -484,6 +492,11 @@ final class AppStore {
   /// nil in previews/tests, where the calendar timeline stays canonical-only.
   var eventKitCoordinator: EventKitCoordinator?
   var eventKitIntegrationEnabled: Bool
+  /// See `AppStoreEventCopyCatchUp`: the pass over the calendar's copies that
+  /// runs, the one that waits, and the edits that write their own copy.
+  let eventCopyFlight = RefreshSingleFlight<Void>()
+  var eventCopyCatchUpTask: Task<Void, Never>?
+  var calendarEditsWritingCopies = 0
   let setBadge: @Sendable (Int) async -> Void
   let now: @Sendable () -> Date
   let listOrdering: TaskListOrdering

@@ -10,8 +10,8 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
 [Layout](#layout) · [Lists, sheets, and dialogs](#lists-sheets-and-dialogs) ·
 [Gestures and hit targets](#gestures-and-hit-targets) ·
 [Text, type, and locale](#text-type-and-locale) · [Widgets](#widgets) ·
-[App Intents](#app-intents) · [MCP host](#mcp-host) ·
-[Data and time](#data-and-time) · [Data-flow facts](#data-flow-facts)
+[App Intents](#app-intents) · [System search](#system-search) ·
+[MCP host](#mcp-host) · [Data and time](#data-and-time) · [Data-flow facts](#data-flow-facts)
 
 ## Crashes and isolation
 
@@ -32,6 +32,19 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   as `swiftpm-testing-helper ... unexpected signal code 5` while other tests
   look green. The same applies to `Equatable` on a main-actor View: write
   `nonisolated static func ==`.
+- **Keep alignment questions away from a multi-line text view on iOS 18.** While
+  something animates, SwiftUI lays out on a thread of its own
+  (`com.apple.SwiftUI.AsyncRenderer`). A stack then asks its children for their
+  text baselines, and an iOS 18 text view answers by resizing its text container
+  and back, which marks it for a layout that the same thread runs. UIKit throws,
+  and the app is gone. A `ZStack` of a `TextEditor` and its placeholder did this
+  at the first typed character, on hosted iOS 18.5 simulators in nine of ten
+  runs; iOS 26.5 is not affected. Put the text view into
+  `MobileTextViewShield`, a `Layout` that answers for it. Turning animations off
+  on the text view, or wrapping an own `UITextView`, does not help. The report
+  shows `_UITextLayoutCanvasView layoutSubviews` under
+  `CA::Transaction::flush_as_runloop_observer`; the question itself is only seen
+  by recording who calls `setNeedsLayout` on that view.
 - **Observe notifications with async sequences.**
   `.onReceive(NotificationCenter.publisher(...))` can crash when the
   notification is posted off the main thread. Use
@@ -229,7 +242,13 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   column's ideal width does nothing while the table sits at its minimums.
 - `.contentMargins` reaches a `List` but never a `ScrollView`.
 - `NSHostingController.sizingOptions = [.preferredContentSize]` can recurse
-  into a stack overflow; size a panel from `NSHostingView.fittingSize`.
+  into a stack overflow; size a panel from `NSHostingView.fittingSize`. Read
+  that size before setting `sizingOptions = []`: afterwards macOS 15 answers
+  zero by zero and the window never appears.
+- **A Mac toolbar action needs `ToolbarFlexibleSpace` before it to reach the
+  trailing edge.** The workspaces show no window title, so an action otherwise
+  starts beside the sidebar button. `ToolbarSpacer` alone covers macOS 26 and
+  later only.
 - `.offset` moves drawing but not menu, popover, or dialog anchors. Place an
   anchored view with `.alignmentGuide(.leading)` and `.alignmentGuide(.top)` in
   a top-leading `ZStack`.
@@ -613,6 +632,22 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
     own commit made (the Today task picker, the plan-tomorrow forecast).
   A presented confirmation dialog keeps the title, message and buttons it
   opened with until it is gone, so its title can read state its buttons clear.
+- **A page cannot show an alert over its own sheet.** On iOS the page closes
+  the sheet to present the alert, and what was written there is gone (seen on
+  iOS 26.5 with a refused New Event). On the Mac the window's alert waits until
+  the sheet is closed. So the topmost sheet shows the store's error: iPhone and
+  iPad sheets do through `mobileSheetTitle(_:)`, and one without that title
+  mounts `mobileSheetErrorAlert()`; a Mac sheet that stays open after a failed
+  save mounts `lorvexSheetErrorAlert(_:)`.
+- **A Mac sheet is centered, so one that changes height moves its top edge.**
+  The command palette keeps its sheet at one size and draws a smaller panel
+  inside it. `.presentationBackground(.clear)` does not clear the sheet:
+  AppKit adds a material card behind the content view after the first layout,
+  and it can be hidden once `NSWindow.willBeginSheetNotification` is posted
+  (`CommandPaletteSheetWindow`).
+- **`onHover` fires for a row that slides under a pointer at rest.** In a list
+  whose rows change while the person types, move the highlight only when the
+  pointer's own location changes (`CommandPaletteModel.pointer(at:over:)`).
 - A root `.tint` reaches only views inside it. Put `.tint(.accentColor)` last
   in the root body, or sheets draw a black Cancel.
 - iPad sheets are floating cards sized by their detents, and
@@ -665,6 +700,14 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
 - A Mac view with only `.onTapGesture` has no Tab stop. Add
   `lorvexKeyboardActivation(_:)` (hygiene rule `paired`); VoiceOver still needs
   an `accessibilityAction`.
+- **A page does not follow a field that grows.** On iOS 26 a list or a form
+  scrolls to a `TextEditor` or a `TextField(axis: .vertical)` when it gets the
+  keyboard, and not again, so the lines after that are written behind the
+  keyboard. `MobileCaretFollower` follows every text view of the iPhone and iPad
+  app, so a new field needs nothing of its own; `GrowingFieldTests` writes in
+  three of them. Take the room from the scroll view's `adjustedContentInset`,
+  which has the keyboard in it. The window's `keyboardLayoutGuide` stayed at
+  zero when nothing was laid out against it.
 - **A custom keyboard ring must not add another `.focused` binding.** Task
   rows already bind through `workspaceTaskRowFocusTarget`; read `isFocused`
   from a child overlay placed before `.focusable(true)` instead. Disabling the
@@ -812,6 +855,23 @@ Contents: [Crashes and isolation](#crashes-and-isolation) ·
   confirmation wording the system shows are in the toolchain's
   `usr/lib/AppIntentSchemas.framework/Resources/AppIntentSchemas.sqlite`;
   copy the file before opening it, since SQLite cannot open it in place.
+
+## System search
+
+- **The search of a simulator that has just started may not answer for
+  minutes.** In three rounds on GitHub's machines (iOS 26.5, December 2026) the first
+  `CSSearchQuery` was answered after 182, 695 and 755 seconds, and until then
+  the search page showed nothing either, not even items the test runner had
+  written itself. Once the service answered, items were found whichever way
+  they had been written: in the default or a named index, with or without a
+  protection class or a batch. So a task that is missing there says nothing about the app
+  unless an item from elsewhere is found.
+  `SystemSearchTests.requireAnsweringSystemSearch` looks for one first and
+  skips the test without it.
+- **A deletion can take minutes, and the system may carry it out after a later
+  write.** `SpotlightIndexer` therefore writes a whole domain to another group
+  than the last one and then deletes the other groups, and nothing waits for
+  that deletion except an erase, which must not leave titles behind.
 
 ## MCP host
 

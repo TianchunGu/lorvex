@@ -88,7 +88,7 @@ struct MobileAccessibilityStructureTests {
       #expect(label.contains(title), "\(status)")
       #expect(label != title)
     }
-    // A resolved task's circle is disabled and says the state its glyph shows.
+    // Without a reopen action the disabled circle only announces the state.
     #expect(
       !MobileTaskCompletionCircle.spokenLabel(for: Self.task(.completed)).contains("investor"))
     #expect(
@@ -103,6 +103,54 @@ struct MobileAccessibilityStructureTests {
     #expect(label.hasPrefix(MobileTodayCalmCopy.reopen))
   }
 
+  @Test("completion history uses the workspace zone for both date and clock")
+  func completionHistoryDayAndTime() throws {
+    var task = Self.task(.completed)
+    task.completedAt = "2027-01-01T07:45:00.000Z"
+    let west = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let east = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    for (zone, day, minutes) in [(west, "2026-12-31", 1425), (east, "2027-01-01", 1005)] {
+      let date = try #require(task.completionDay(timeZone: zone))
+      #expect(LorvexDateFormatters.ymdUTC.string(from: date) == day)
+      let time = try #require(task.completionTime(timeZone: zone))
+      #expect(time == lorvexClockTimeLabel(minutes: minutes))
+      let row = MobileTaskRowContent(
+        task: task, timeLabel: time, listName: "Studio", timeZone: zone, rowDay: day)
+      #expect(row.spokenLabel.components(separatedBy: "Studio").count == 2)
+      #expect(row.spokenLabel.components(separatedBy: time).count == 2)
+    }
+    task.status = .open
+    #expect(task.completionTime(timeZone: west) == nil)
+    task.status = .completed
+    task.completedAt = "unknown"
+    #expect(task.completionTime(timeZone: west) == nil)
+    #expect(task.completionDay(timeZone: west) == nil)
+  }
+
+  @Test("identical titles retain their own lists, including a renamed inbox")
+  func mobileTaskListNames() throws {
+    let store = MobileStore(core: try makeInMemoryCore())
+    var task = Self.task(.open)
+    task.listID = nil
+    #expect(store.owningListName(for: task) == LorvexListNaming.localizedInboxName)
+    let inbox = LorvexList(
+      id: LorvexListNaming.inboxID, name: "Incoming", color: nil, icon: nil, description: nil,
+      openCount: 1, totalCount: 1, updatedAt: "")
+    var other = inbox
+    other.id = "studio"
+    other.name = "Studio"
+    store.lists = ListCatalogSnapshot(lists: [inbox, other])
+    #expect(store.owningListName(for: task) == "Incoming")
+    var copy = task
+    copy.listID = other.id
+    let row = MobileTaskRowContent(task: task, listName: store.owningListName(for: task))
+    let second = MobileTaskRowContent(task: copy, listName: store.owningListName(for: copy))
+    #expect(row.spokenLabel.contains("Incoming"))
+    #expect(second.spokenLabel.contains("Studio"))
+    copy.listID = "unknown"
+    #expect(store.owningListName(for: copy) == nil)
+  }
+
   @Test("a selectable task row reads as its list row does, with no loose fragments")
   func selectableRowReadsAsItsTask() throws {
     let task = LorvexTask(
@@ -114,8 +162,9 @@ struct MobileAccessibilityStructureTests {
     let time = lorvexClockRangeLabel(startMinutes: 585, endMinutes: 630)
     let match = try #require(task.mobileSearchMatch(for: "agenda"))
 
-    let label = MobileTaskWorkspaceSelectableRow.spokenLabel(
-      for: task, isBlocked: true, searchMatch: match, timeZone: zone)
+    let label = MobileTaskRowContent(
+      task: task, isBlocked: true, searchMatch: match, timeZone: zone
+    ).spokenLabel
 
     #expect(
       label
@@ -210,10 +259,13 @@ struct MobileAccessibilityStructureTests {
     #expect(editor.contains(".accessibilityLabel(accessibilityLabel ?? placeholder)"))
     #expect(Self.follows(".accessibilityHidden(true)", "Text(placeholder)", in: editor, within: 400))
     let capture = try Self.source("Sources/LorvexMobile/MobileCaptureView.swift")
-    #expect(capture.contains("accessibilityLabel: String("))
+    #expect(Self.follows("accessibilityLabel: notesScope", "MobilePlainTextEditor(", in: capture, within: 200))
+    #expect(
+      Self.follows("localized: \"capture.notes.a11y\"", "accessibilityLabel: notesScope", in: capture, within: 120))
+    #expect(Self.follows("localized: \"capture.lines.more\"", "if plan.body != nil", in: capture, within: 130))
+    #expect(Self.follows("localized: \"capture.lines.shared\"", "private var notesScope:", in: capture))
+    #expect(Self.follows(".accessibilityHidden(true)", "Text(notesScope)", in: capture, within: 220))
     #expect(!capture.contains(".accessibilityLabel(\n        String(\n          localized: \"capture.notes.a11y\""))
-    let edit = try Self.source("Sources/LorvexMobile/MobileTaskEditSheet.swift")
-    #expect(edit.contains(".accessibilityLabel(titleLabel)"))
   }
 
   @Test("decorative glyphs are not read")
@@ -230,14 +282,18 @@ struct MobileAccessibilityStructureTests {
   func selectableRowStructure() throws {
     let row = try Self.source("Sources/LorvexMobile/MobileTaskWorkspaceSelectableRow.swift")
     #expect(Self.follows(".accessibilityHidden(true)", "Image(systemName: isBatchSelected", in: row, within: 300))
-    #expect(row.components(separatedBy: ".accessibilityLabel(spokenLabel)").count - 1 == 2)
+    #expect(row.components(separatedBy: ".accessibilityLabel(content.spokenLabel)").count - 1 == 2)
     #expect(row.contains(".accessibilityHint(selectionHint)"))
   }
 
   @Test("detail pages mark their titles and their section titles as headings")
   func detailTitlesAreHeadings() throws {
+    let writing = try Self.source("Sources/LorvexMobile/MobileTaskWritingFields.swift")
+    let field = try #require(writing.range(of: "TextField("))
+    let title = try #require(writing[field.upperBound...].range(of: #".accessibilityIdentifier("task.detail.title")"#))
+    #expect(writing[field.upperBound..<title.lowerBound].contains(".accessibilityAddTraits(.isHeader)"))
+
     let titles = [
-      ("MobileTaskDetailContent.swift", "Text(userContent: task.title)"),
       ("MobileHabitDetailPanel.swift", "Text(userContent: habit.name)"),
       ("MobileMemoryDetailPanel.swift", "Text(userContent: entry.displayTitle)"),
       ("MobileHabitVisualizationSection.swift", "habits.detail.visualization.title"),
@@ -296,9 +352,7 @@ struct MobileAccessibilityStructureTests {
     #expect(Self.follows(".padding(MobileTaskCircleFrame.tapOutset)", circle, in: rows, within: 2500))
     #expect(Self.follows(".padding(-MobileTaskCircleFrame.tapOutset)", circle, in: rows, within: 2500))
     let today = try Self.source("Sources/LorvexMobile/MobileTodayPage.swift")
-    let doneRow = "struct MobileTodayDoneRow"
-    #expect(Self.follows(".padding(MobileTaskCircleFrame.tapOutset)", doneRow, in: today, within: 2500))
-    #expect(Self.follows(".padding(-MobileTaskCircleFrame.tapOutset)", doneRow, in: today, within: 2500))
+    #expect(Self.follows("MobileTaskCompletionCircle(", "struct MobileTodayDoneRow", in: today, within: 600))
     let ring = try Self.source("Sources/LorvexMobile/MobileHabitCompletionRing.swift")
     #expect(ring.contains("max(0, (44 - size) / 2)"))
     #expect(Self.follows(".padding(-tapOutset)", ".padding(tapOutset)", in: ring, within: 400))
@@ -379,26 +433,6 @@ struct MobileAccessibilityStructureTests {
     #expect(header.contains(".contentShape(Rectangle())"))
   }
 
-  @Test("the calendar header's title and Today button keep their own identifiers")
-  func calendarHeaderIdentifiersStayReachable() throws {
-    let chrome = try Self.source("Sources/LorvexMobile/MobileCalendarModeChrome.swift")
-    let start = try #require(chrome.range(of: "struct MobileCalendarHeaderRow"))
-    let row = String(chrome[start.upperBound...])
-    // An identifier on a container replaces the identifiers of the elements inside it. The title
-    // carries its own, ahead of the spacer, and the stack around the row carries none.
-    let title = try #require(row.range(of: ".accessibilityIdentifier(\"mobileCalendar.header\")"))
-    let spacer = try #require(row.range(of: "Spacer(minLength: 0)"))
-    let today = try #require(row.range(of: ".accessibilityIdentifier(\"mobileCalendar.today\")"))
-    #expect(title.lowerBound < spacer.lowerBound)
-    #expect(spacer.lowerBound < today.lowerBound)
-    #expect(!row[today.upperBound...].contains(".accessibilityIdentifier("))
-    // Neither calendar page names a root that would replace the header's identifiers.
-    for file in ["MobileCalendarDayView.swift", "MobileCalendarMonthView.swift"] {
-      let page = try Self.source("Sources/LorvexMobile/\(file)")
-      #expect(!page.contains(".root\")"), "\(file) carries a root identifier")
-    }
-  }
-
   @Test("the review rows are thumb-sized on iOS and the completion circle pads its tap target")
   func reviewRowsAreThumbSized() throws {
     let support = "Sources/LorvexCore/Support/"
@@ -474,14 +508,16 @@ struct MobileAccessibilityStructureTests {
     #expect(!briefing[toggle.upperBound...].contains(".accessibilityIdentifier("))
   }
 
-  @Test("habit detail keeps large touch targets for primary and lifecycle actions")
-  func habitDetailButtonsAreLarge() throws {
+  @Test("habit detail keeps pane actions large and confirms deletion")
+  func habitDetailPaneActions() throws {
     let panel = try Self.source("Sources/LorvexMobile/MobileHabitDetailPanel.swift")
-    // A bordered button at the regular size is 34 pt tall; the large size is a thumb-sized target.
-    #expect(Self.follows(".controlSize(.large)", "private func completeAction", in: panel, within: 1100))
-    for control in ["editAction", "moreActions"] {
-      #expect(Self.follows(".frame(minWidth: 44, minHeight: 44)", "private var " + control, in: panel, within: 1150))
-    }
+    // HabitDayTests measures the primary action on iOS at standard and accessibility sizes.
+    // A navigation bar sizes its own buttons; a pane's header does not.
+    let pane = try Self.source("Sources/LorvexMobile/MobileDetailPresentation.swift")
+    #expect(
+      Self.follows(".buttonStyle(PaneActionButtonStyle())", "struct MobileDetailPaneActions", in: pane, within: 400))
+    #expect(
+      Self.follows(".frame(minWidth: 44, minHeight: 44)", "struct PaneActionButtonStyle", in: pane, within: 500))
     #expect(Self.follows(".mobileDeleteConfirmation(", "private var moreActions", in: panel, within: 1400))
   }
 }

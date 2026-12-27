@@ -36,7 +36,9 @@ public struct MobileCalendarDayView: View {
 
   /// When true, the grid shows the seven days of a week and pages by week.
   var weekMode: Bool = false
-  @State var dayOffset = 0
+  @State var pages = MobileCalendarPages(selection: 0)
+  var dayOffset: Int { pages.selection }
+  @State var chosenWeekDay: Date?
   /// In week mode, the day of the visible week a switch to Day mode opens, in
   /// days from the week's first day. It starts on today, or on the day Day
   /// mode handed over, and keeps its weekday as the weeks page.
@@ -45,7 +47,7 @@ public struct MobileCalendarDayView: View {
   @State var loadedAnchor: Date?
   @State var isShowingCreateEvent = false
   @State var editingEvent: CalendarTimelineEvent?
-  @State private var weekTasks: MobileCalendarWeekTasks?
+  @State private var weekItems: MobileCalendarWeekItems?
   @State private var overlap: MobileCalendarWeekOverlap?
   @State private var pendingSelection: MobileCalendarWeekSelection?
   /// The deletion the grid is asking about, shared by every block and pill so
@@ -62,9 +64,10 @@ public struct MobileCalendarDayView: View {
   @State private var pagerWidth: CGFloat = 0
 
   let calendar = Calendar.current
-  /// Bounded rolling page window so we never materialize an unbounded range.
-  /// In week mode each step is a week, so this still spans years either way.
-  let pageRange = -180...180
+  var span: MobileCalendarSpan { MobileCalendarSpan(today: today, calendar: calendar) }
+  private var pageRange: ClosedRange<Int> {
+    pages.range(within: weekMode ? span.weekOffsets : span.dayOffsets)
+  }
 
   /// Opens on the day a mode switch handed over
   /// (``MobileStore/calendarPendingDay(in:)``), or on today. The view starts
@@ -73,8 +76,10 @@ public struct MobileCalendarDayView: View {
   public init(store: MobileStore, weekMode: Bool = false) {
     self.store = store
     self.weekMode = weekMode
-    let day = store.calendarPendingDay(in: calendar) ?? today
-    _dayOffset = State(initialValue: offset(showing: day))
+    let pending = store.calendarPendingDay(in: calendar)
+    let day = span.day(pending ?? today)
+    _pages = State(initialValue: MobileCalendarPages(selection: offset(showing: day)))
+    _chosenWeekDay = State(initialValue: weekMode && pending != nil ? day : nil)
     _weekDayIndex = State(initialValue: Self.dayIndexInWeek(of: day, calendar: calendar))
   }
 
@@ -103,18 +108,24 @@ public struct MobileCalendarDayView: View {
 
   var visibleDate: Date { date(forOffset: dayOffset) }
 
+  /// A date chosen in the browser, via a link or in another mode stays
+  /// visibly selected while its week is showing.
+  var selectedWeekDay: Date? {
+    guard weekMode, let chosenWeekDay, calendar.isDate(chosenWeekDay, inSameDayAs: modeSwitchDay) else { return nil }
+    return chosenWeekDay
+  }
+
   var defaultCreateDate: Date {
     Self.defaultCreateDate(
       weekMode: weekMode,
       visibleDate: visibleDate,
       today: today,
       calendar: calendar,
-      agendaDay: showsWeekAgenda ? modeSwitchDay : nil)
+      agendaDay: showsWeekAgenda ? modeSwitchDay : selectedWeekDay)
   }
 
-  /// The agenda has a focused day. The grid's plus button has no selected
-  /// column, so it creates on today in the current week and on the first
-  /// day in other weeks. Day and multi-day modes use the first visible day.
+  /// Use the agenda focus or the date selected in the grid. Without a
+  /// selection, use today in the current week and the first day elsewhere.
   nonisolated static func defaultCreateDate(
     weekMode: Bool,
     visibleDate: Date,
@@ -137,10 +148,12 @@ public struct MobileCalendarDayView: View {
       if weekMode {
         VStack(spacing: 0) {
           MobileCalendarWeekHeader(
-            title: headerTitle, showsAgenda: showsWeekAgenda, offset: $dayOffset,
+            title: headerTitle, selectedDay: modeSwitchDay, today: today, choose: jump,
+            showsAgenda: showsWeekAgenda, offset: $pages.selection,
             pageRange: pageRange,
             isOnToday: dayOffset == 0
-              && (!showsWeekAgenda || calendar.isDate(modeSwitchDay, inSameDayAs: today)),
+              && ((!showsWeekAgenda && selectedWeekDay == nil) || calendar.isDate(modeSwitchDay, inSameDayAs: today)),
+            modePicker: horizontalSizeClass == .regular ? modePicker : nil,
             goToToday: { jump(to: today) },
             toggleLayout: {
               if typeSize.isAccessibilitySize { accessibilityAgenda.toggle() } else { standardAgenda.toggle() }
@@ -173,10 +186,7 @@ public struct MobileCalendarDayView: View {
     #endif
     .toolbar {
       MobileCalendarToolbar(
-        mode: store.calendarPresentationMode,
-        gridDayCount: dayCount(for: calendarWidth),
-        isCompactWidth: horizontalSizeClass != .regular,
-        switchMode: { switchMode(to: $0) },
+        modePicker: modePicker, isCompactWidth: horizontalSizeClass != .regular,
         createEvent: {
           store.calendarDraft = .timedDefault(
             on: defaultCreateDate, now: store.now(), calendar: calendar, timeZone: store.logicalTimeZone)
@@ -213,10 +223,10 @@ public struct MobileCalendarDayView: View {
     .sheet(isPresented: $isShowingCreateEvent) {
       MobileStoreCreateCalendarEventSheet(store: store, isPresented: $isShowingCreateEvent)
     }
-    .sheet(item: $weekTasks, onDismiss: openSelection) { day in
-      MobileCalendarWeekTaskSheet(store: store, day: day, calendar: calendar) { task in
-        pendingSelection = .task(task)
-        weekTasks = nil
+    .sheet(item: $weekItems, onDismiss: openSelection) { day in
+      MobileCalendarWeekItemSheet(store: store, day: day, calendar: calendar) { selection in
+        pendingSelection = selection
+        weekItems = nil
       }
     }
     .sheet(item: $overlap, onDismiss: openSelection) { group in
@@ -240,6 +250,12 @@ public struct MobileCalendarDayView: View {
     }
   }
 
+  private var modePicker: MobileCalendarModePicker {
+    MobileCalendarModePicker(
+      mode: store.calendarPresentationMode, gridDayCount: dayCount(for: calendarWidth),
+      switchMode: { switchMode(to: $0) })
+  }
+
   /// Whether the week strip sits over the grid: in Day mode, except on a phone
   /// on its side, where the strip would take the height of an hour from a
   /// grid that shows only a few. Week mode's column headers already name
@@ -256,11 +272,21 @@ public struct MobileCalendarDayView: View {
   func dayGrid(dayCount: Int) -> some View {
     VStack(spacing: 0) {
       MobileCalendarHeaderRow(
-        title: headerTitle, isOnToday: dayOffset == 0, goToToday: { jump(to: today) })
+        title: headerTitle,
+        compactTitle: LorvexDateFormatters.string(
+          visibleDate, template: "yMMM", timeZone: calendar.timeZone, position: .leading),
+        selectedDay: visibleDate, today: today, choose: jump,
+        paging: MobilePeriodPager(
+          today: today, step: .day, identifier: "mobileCalendar", canGoBack: dayOffset > pageRange.lowerBound,
+          canGoForward: dayOffset < pageRange.upperBound, isOnToday: dayOffset == 0,
+          previous: { jump(to: date(forOffset: dayOffset - 1)) }, goToToday: { jump(to: today) },
+          next: { jump(to: date(forOffset: dayOffset + 1)) }),
+        modePicker: horizontalSizeClass == .regular ? modePicker : nil
+      ) { EmptyView() }
       if showsWeekStrip {
         MobileCalendarWeekStripPager(
           visibleDate: visibleDate, today: today, calendar: calendar,
-          weekRange: (pageRange.lowerBound / 7)...(pageRange.upperBound / 7),
+          weekRange: span.weekOffsets,
           selectDay: { jump(to: $0) }
         ) { day in
           MobileCalendarWeekStrip(visibleDate: day, today: today, calendar: calendar) {
@@ -355,6 +381,7 @@ public struct MobileCalendarDayView: View {
       dayCount: dayCount,
       showsHeaders: showsHeaders,
       circlesTodayInHeaders: !showsWeekStrip,
+      chosenDay: selectedWeekDay,
       events: events,
       tasks: tasks,
       calendar: calendar,
@@ -366,7 +393,7 @@ public struct MobileCalendarDayView: View {
         deleteEvent: { await store.deleteCalendarEvent($0) },
         deleteScoped: { await store.deleteScopedCalendarEvent($0, scope: $1) },
         scope: pageScope(startingOn: startDate)),
-      onOpenWeekTasks: { weekTasks = $0 },
+      onOpenWeekItems: { weekItems = $0 },
       onOpenOverlap: { overlap = $0 },
       onTapTask: openTask,
       onDropTask: { ref, day in
@@ -414,7 +441,7 @@ public struct MobileCalendarDayView: View {
     let inputs = MobileCalendarDayPage.Inputs(
       startDate: startDate, dayCount: dayCount, showsHeaders: true,
       circlesTodayInHeaders: !showsWeekStrip, opensDays: weekMode, events: events, tasks: tasks,
-      pageWidth: pagerWidth,
+      pageWidth: pagerWidth, chosenDay: selectedWeekDay,
       openDeletion: eventPendingDeletion.flatMap { $0.scope == scope ? $0.id : nil },
       calendar: calendar, productClock: productClock)
     return MobileCalendarDayPage(inputs: inputs) {
@@ -436,7 +463,7 @@ public struct MobileCalendarDayView: View {
   private func pager(dayCount: Int) -> some View {
     let events = loadedEvents
     let tasks = store.calendarScheduledTasks
-    return TabView(selection: $dayOffset) {
+    return TabView(selection: $pages.selection) {
       ForEach(pageRange, id: \.self) { offset in
         page(forOffset: offset, dayCount: dayCount, events: events, tasks: tasks)
           .equatable()
@@ -444,6 +471,7 @@ public struct MobileCalendarDayView: View {
           .tag(offset)
       }
     }
+    .id(pages.center)
     #if os(iOS)
       .tabViewStyle(.page(indexDisplayMode: .never))
     #endif

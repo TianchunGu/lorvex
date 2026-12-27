@@ -1,6 +1,24 @@
 import LorvexCore
 
+enum MobileNewListDestination {
+  case openList
+  case capture
+}
+
+extension LorvexTask {
+  /// Unfiled tasks belong to Inbox. Never substitute Inbox for an unknown list.
+  func mobileListName(in lists: [LorvexList]) -> String? {
+    let id = listID ?? LorvexListNaming.inboxID
+    return lists.first { $0.id == id }?.displayName
+      ?? (id == LorvexListNaming.inboxID ? LorvexListNaming.localizedInboxName : nil)
+  }
+}
+
 extension MobileStore {
+  func owningListName(for task: LorvexTask) -> String? {
+    task.mobileListName(in: lists?.lists ?? [])
+  }
+
   public var canCreateListDraft: Bool {
     listDraft.canSubmit && !isCreatingList
   }
@@ -23,6 +41,10 @@ extension MobileStore {
 
   @discardableResult
   public func createDraftList() async -> Bool {
+    await createDraftList(destination: .openList)
+  }
+
+  func createDraftList(destination: MobileNewListDestination) async -> Bool {
     guard canCreateListDraft else { return false }
     isCreatingList = true
     defer { isCreatingList = false }
@@ -44,10 +66,18 @@ extension MobileStore {
     await reconcileAfterCommittedMutation(source: "ios.list.create.reconcile") {
       lists = try await core.loadLists()
     }
+    if lists == nil { lists = ListCatalogSnapshot(lists: [created]) }
     if lists?.lists.contains(where: { $0.id == created.id }) == false {
       lists?.lists.append(created)
     }
-    openListRouteOnCurrentStack(created.id)
+    switch destination {
+    case .openList:
+      openListRouteOnCurrentStack(created.id)
+    case .capture:
+      guard isPresentingCapture, !isCapturing else { return true }
+      let line = captureLine(in: captureDraft.plan, keepTitle: captureDraft.keepsOriginalTitle)
+      captureDraft.chooseList(id: created.id, name: created.displayName, for: line)
+    }
     return true
   }
 
@@ -63,7 +93,7 @@ extension MobileStore {
     // Only the fields the user changed from the draft's baseline are sent; nil
     // and `.unset` leave the others as stored, including a change another
     // writer made while the sheet was open. A description the user emptied
-    // clears it.
+    // clears it, and an empty color or icon is the default the user went back to.
     guard
       await performCanonicalMutation({
         try await core.updateList(
@@ -74,8 +104,8 @@ extension MobileStore {
               id: list.id, storedName: baseline?.storedName ?? list.name, editedName: name),
           description: description == baseline?.description
             ? .unset : description.isEmpty ? .clear : .set(description),
-          color: draft.color == baseline?.color ? nil : draft.color,
-          icon: draft.icon == baseline?.icon ? nil : draft.icon
+          color: draft.color == baseline?.color ? nil : draft.color ?? "",
+          icon: draft.icon == baseline?.icon ? nil : draft.icon ?? ""
         )
       }) != nil
     else { return false }
@@ -171,11 +201,13 @@ extension MobileStore {
   /// Pops every screen of list `id` from every tab's stack, so a deleted
   /// list's screen closes wherever it was open.
   private func removeRoutes(toList id: LorvexList.ID) {
-    let route = MobileRoute.tasksScope(.list(id))
-    routePath.removeAll { $0 == route }
-    tasksRoutePath.removeAll { $0 == route }
-    calendarRoutePath.removeAll { $0 == route }
-    reviewRoutePath.removeAll { $0 == route }
+    func belongs(_ route: MobileRoute) -> Bool {
+      if case .tasksScope(let scope) = route { scope.listID == id } else { false }
+    }
+    routePath.removeAll(where: belongs)
+    tasksRoutePath.removeAll(where: belongs)
+    calendarRoutePath.removeAll(where: belongs)
+    reviewRoutePath.removeAll(where: belongs)
   }
 
   /// Moves every task in `ids` to list `listID` in one core call; the lists'

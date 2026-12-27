@@ -15,16 +15,7 @@ extension SwiftLorvexCoreService {
       case let .string(severity) = fields["severity"] ?? .null,
       case let .string(message) = fields["message"] ?? .null
     else { return nil }
-    var relatedIDs: [String] = []
-    if case let .array(related) = fields["related_tasks"] ?? .null {
-      for entry in related {
-        if case let .object(row) = entry, case let .string(rid) = row["id"] ?? .null {
-          relatedIDs.append(rid)
-        }
-      }
-    }
-    return TaskIntakeAdviceItem(
-      code: code, severity: severity, message: message, relatedTaskIDs: relatedIDs)
+    return TaskIntakeAdviceItem(code: code, severity: severity, message: message)
   }
 
   public func getUpcomingTasks(daysAhead: Int, limit: Int) async throws -> [LorvexTask] {
@@ -115,11 +106,14 @@ extension SwiftLorvexCoreService {
       // Upper-bound the offset so the UInt32 narrowing below can never trap on a
       // hostile/huge `offset` from an MCP client (saturates instead of crashing).
       let clampedOffset = min(max(0, offset), Int(UInt32.max))
+      let latestFirst = TaskListQueryRequest.finishedStatuses.contains(status)
       let query = TaskRepo.ListTasksQuery(
         listId: listID,
         status: Self.statusListFilter(status),
         priority: priority.map { UInt8(max(1, min(3, $0))) },
         text: text,
+        sortBy: latestFirst ? .finishedAt : .priorityDue,
+        sortDirection: latestFirst ? .desc : .asc,
         limit: UInt32(clampedLimit),
         offset: UInt32(clampedOffset))
       let result = try TaskRepo.Read.listTasks(db, query: query)
@@ -143,15 +137,16 @@ extension SwiftLorvexCoreService {
         listId: request.listID.trimmedNilIfEmpty,
         status: Self.statusListFilter(request.status),
         priority: request.priority.map { UInt8(max(1, min(3, $0))) },
-        dueRange: Self.range(from: request.dueFrom, to: request.dueTo),
-        plannedRange: Self.range(from: request.plannedFrom, to: request.plannedTo),
-        scheduledRange: Self.range(from: request.scheduledFrom, to: request.scheduledTo),
+        dueRange: try Self.dayRange(from: request.dueFrom, to: request.dueTo, of: "due"),
+        plannedRange: try Self.dayRange(from: request.plannedFrom, to: request.plannedTo, of: "planned"),
+        scheduledRange: try Self.dayRange(from: request.scheduledFrom, to: request.scheduledTo, of: "scheduled"),
         requiresScheduledDate: request.requiresScheduledDate,
-        completedRange: Self.range(from: request.completedFrom, to: request.completedTo),
-        createdRange: Self.range(from: request.createdFrom, to: request.createdTo),
-        updatedRange: Self.range(from: request.updatedFrom, to: request.updatedTo),
-        availableFromRange: Self.range(
-          from: request.availableFromFrom, to: request.availableFromTo),
+        completedRange: try Self.instantRange(
+          db, from: request.completedFrom, to: request.completedTo, of: "completed"),
+        createdRange: try Self.instantRange(db, from: request.createdFrom, to: request.createdTo, of: "created"),
+        updatedRange: try Self.instantRange(db, from: request.updatedFrom, to: request.updatedTo, of: "updated"),
+        availableFromRange: try Self.dayRange(
+          from: request.availableFromFrom, to: request.availableFromTo, of: "available_from"),
         duePresence: Self.dateFilter(request.duePresence),
         plannedPresence: Self.dateFilter(request.plannedPresence),
         availability: availability,
@@ -237,6 +232,17 @@ extension SwiftLorvexCoreService {
   public func blockedTaskIDs(among taskIDs: [LorvexTask.ID]) async throws -> Set<LorvexTask.ID> {
     guard !taskIDs.isEmpty else { return [] }
     return try read { db in try TaskRepo.Read.blockedTaskIDs(db, among: taskIDs) }
+  }
+
+  public func taskIDsWaiting(on taskID: LorvexTask.ID) async throws -> Set<LorvexTask.ID> {
+    try read { db in try TaskRepo.Read.taskIDsWaiting(db, on: taskID) }
+  }
+
+  public func openOccurrence(inSeriesOf taskID: LorvexTask.ID) async throws -> LorvexTask? {
+    guard
+      let id = try read({ db in try TaskRepo.Recurrence.openOccurrenceID(db, inSeriesOf: taskID) })
+    else { return nil }
+    return try await loadTask(id: id)
   }
 
   public func getDeferredTasks(listID: LorvexList.ID?, limit: Int, offset: Int) async throws

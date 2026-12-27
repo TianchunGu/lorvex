@@ -65,7 +65,7 @@ func mobileEditorSheetsTitleThemselvesInlineAndDenseFormsOpenFullHeight() throws
     "MobileStoreCreateHabitSheet", "MobileStoreEditHabitSheet",
     "MobileStoreCreateListSheet", "MobileStoreEditListSheet",
     "MobileStoreCreateCalendarEventSheet", "MobileStoreEditCalendarEventSheet",
-    "MobileStoreMemoryEditorSheet", "MobileTaskEditSheet",
+    "MobileStoreMemoryEditorSheet",
   ]
   for name in sheets {
     let source = try mobileSourceFile("Sources/LorvexMobile/\(name).swift")
@@ -74,12 +74,11 @@ func mobileEditorSheetsTitleThemselvesInlineAndDenseFormsOpenFullHeight() throws
   let sheetTitle = try mobileSourceFile("Sources/LorvexMobile/MobileSheetTitle.swift")
   #expect(sheetTitle.contains(".navigationBarTitleDisplayMode(.inline)"))
 
-  // The forms with many fields (a habit, an event, a task) open at full height
+  // The forms with many fields (a habit, an event) open at full height
   // instead of a half-height detent that hides most of them.
   let dense = [
     "MobileStoreCreateHabitSheet", "MobileStoreEditHabitSheet",
     "MobileStoreCreateCalendarEventSheet", "MobileStoreEditCalendarEventSheet",
-    "MobileTaskEditSheet",
   ]
   for name in dense {
     let source = try mobileSourceFile("Sources/LorvexMobile/\(name).swift")
@@ -152,12 +151,13 @@ func mobileDayEditorMarksNoDayWhileTheFieldIsEmpty() throws {
 @MainActor
 @Test
 func mobileFieldEditorsDrawTheirQuickChoicesAsSelectableChips() throws {
-  // The quick days and the length presets are one-tap choices that read as a
-  // set: the current one is filled with the accent and the rest stay neutral
-  // with primary text, instead of gray text on a gray capsule.
+  // The quick days are one-tap choices that read as a set: the current one is
+  // filled with the accent and the rest stay neutral with primary text, instead
+  // of gray text on a gray capsule.
   let editor = try mobileSourceFile("Sources/LorvexMobile/MobileTaskFieldEditor.swift")
   let uses = editor.components(separatedBy: "MobileFieldChip(").count - 1
-  #expect(uses == 2, "the day editor and the length editor each draw their choices as chips")
+  #expect(uses == 1, "the day editor draws its choices as chips")
+  #expect(editor.contains("LorvexEstimateControl("), "the length presets are shared with the Mac")
   #expect(!editor.contains(".tint(.secondary)"))
 
   let chip = try mobileSourceFile("Sources/LorvexMobile/MobileFieldChip.swift")
@@ -182,18 +182,6 @@ func handDrawnNotesPlaceholdersFollowThePlatformPlaceholderColor() throws {
     #expect(source.contains(".foregroundStyle(LorvexDesign.Palette.placeholderText)"), "\(path)")
     #expect(!source.contains(".foregroundStyle(.tertiary)"), "\(path)")
   }
-}
-
-@MainActor
-@Test
-func mobileTaskEditSheetChoosesTheEstimateInsteadOfTypingIt() throws {
-  // The estimate is a row that opens the How Long editor's ring and chips,
-  // because a bare numeric field names no unit and its keyboard Done would
-  // save the whole task.
-  let source = try mobileSourceFile("Sources/LorvexMobile/MobileTaskEditSheet.swift")
-  #expect(source.contains("MobileTaskLengthEditor("))
-  #expect(!source.contains(".numberPad"))
-  #expect(!source.contains("mobileKeyboardDoneToolbar"))
 }
 
 @MainActor
@@ -230,8 +218,8 @@ func theDependencyPickerRowsReadInThePrimaryStyle() throws {
   // drew in the accent. The primary style belongs on the button, after the
   // label's content, so every level inside resolves against the label color.
   let source = try mobileSourceFile("Sources/LorvexMobile/MobileDependencyPicker.swift")
-  let factsStart = try #require(source.range(of: "MobileDependencyFacts(task: task"))
-  let valueModifier = try #require(source.range(of: ".accessibilityValue("))
+  let factsStart = try #require(source.range(of: "MobileDependencySummary(task:"))
+  let valueModifier = try #require(source.range(of: ".accessibilityIdentifier("))
   #expect(factsStart.upperBound < valueModifier.lowerBound)
   let buttonModifiers = source[factsStart.upperBound..<valueModifier.lowerBound]
   #expect(buttonModifiers.contains(".foregroundStyle(.primary)"))
@@ -266,13 +254,12 @@ func theBatchActionBarDimsADisabledActionOnlyOnce() throws {
 @MainActor
 @Test
 func mobileNameAndTitleFieldsWrapInsteadOfTruncating() throws {
-  // A long list, habit, task, or event name stays fully visible while it is edited:
+  // A long list, habit, or event name stays fully visible while it is edited:
   // the field has a vertical axis, so it wraps, and Return still moves on as
   // the Next key. The list and habit headers also wrap their second line.
   let expectedAxes = [
     ("MobileListSheetHeader", 2),
     ("MobileHabitSheetHeader", 2),
-    ("MobileTaskEditSheet", 1),
     ("MobileCalendarEventFields", 2),
   ]
   for sheet in ["MobileStoreCreateCalendarEventSheet", "MobileStoreEditCalendarEventSheet"] {
@@ -322,7 +309,7 @@ func mobileTodayUsesPullToRefreshAndLeavesCaptureToTheTabBar() throws {
   #expect(!source.contains(#""today.toolbar.capture""#))
   #expect(!source.contains(#""today.refresh""#))
   let root = try mobileSourceFile("Sources/LorvexMobile/LorvexMobileStoreRootView.swift")
-  #expect(root.contains("Tab(value: MobileTabBarItem.capture, role: .search)"))
+  #expect(root.contains("Tab(value: MobileTabBarItem.capture, role: Self.captureRole)"))
   #expect(root.contains("case .capture: store.openCaptureFromCurrentScope()"))
   #expect(root.contains(#""today.capture""#))
 }

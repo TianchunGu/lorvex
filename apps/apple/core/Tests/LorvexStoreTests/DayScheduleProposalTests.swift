@@ -94,11 +94,13 @@ final class DayScheduleProposalTests: XCTestCase {
   /// A suggestion for `date` on a day whose today is ``day``.
   private func propose(
     _ db: Database, date: String = day, accessMode: CalendarAiAccessMode = .fullDetails,
-    notBefore: String? = nil
+    keepFree: [Range<Int64>] = [], taskWindows: [String: Range<Int64>] = [:], notBefore: String? = nil,
+    compareKeepingTimes: Bool = false
   ) throws -> DayScheduleProposal.Proposal {
     try DayScheduleProposal.propose(
       db, date: date, today: Self.day, anchorTimezone: "UTC", accessMode: accessMode,
-      notBefore: try notBefore.map { try TimeOfDay.parse($0).get() })
+      keepFree: keepFree, taskWindows: taskWindows, notBefore: try notBefore.map { try TimeOfDay.parse($0).get() },
+      compareKeepingTimes: compareKeepingTimes)
   }
 
   private func hhmm(_ minutes: Int64) -> String { TimeOfDay.rangeBoundString(Int(minutes)) }
@@ -129,6 +131,23 @@ final class DayScheduleProposalTests: XCTestCase {
   }
 
   // MARK: - Packing
+
+  func testHoursKeptFreeTakeNoTaskAndAreNotAvailable() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedWorkingHoursPreference(db, #""09:00-18:00""#)
+      try self.seedTask(db, "t-long", "Slides", estimatedMinutes: 120)
+      try self.seedTask(db, "t-short", "Call", estimatedMinutes: 30)
+      try self.seedCalendarFixture(
+        db, CalendarFixture(source: .canonical, id: "e", title: "Review", start: "10:00", end: "12:15"))
+      // Lunch overlaps the meeting; the school run lasts past the working hours.
+      return try self.propose(db, keepFree: [17 * 60..<19 * 60, 12 * 60..<13 * 60])
+    }
+    XCTAssertEqual(starts(proposal), ["09:00", "13:00"])
+    XCTAssertEqual(proposal.slots.map(\.task.id), ["t-short", "t-long"])
+    XCTAssertEqual(proposal.totalMinutesAvailable, 60 + 4 * 60)
+    XCTAssertEqual(proposal.events.map(\.title), ["Review"], "the hours kept free are not events")
+  }
 
   func testADayWithNoOpenTasksPlacesNothingAndStillListsItsEvents() throws {
     let store = try TestSupport.freshStore()
@@ -198,6 +217,135 @@ final class DayScheduleProposalTests: XCTestCase {
     XCTAssertEqual(
       proposal.slots.map(\.task.title), ["Started yesterday", "Planned"],
       "a started task belongs to today even without a date, and it leads")
+  }
+
+  private func seedWait(_ db: Database, _ taskID: String, on blockerID: String) throws {
+    try db.execute(
+      sql: """
+        INSERT INTO task_dependencies (task_id, depends_on_task_id, version, created_at) \
+        VALUES (?, ?, '0000000000000_0000_a0a0a0a0a0a0a0a0', '2026-03-29T00:00:00Z')
+        """,
+      arguments: [taskID, blockerID])
+  }
+
+  func testATaskComesAfterTheOnesItWaitsOn() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedWorkingHoursPreference(db, #""09:00-18:00""#)
+      try self.seedTask(db, "t-1", "Send", estimatedMinutes: 30)
+      try self.seedTask(db, "t-2", "Other", estimatedMinutes: 30)
+      try self.seedTask(db, "t-3", "Write", estimatedMinutes: 90)
+      try self.seedTask(db, "t-4", "Collect", estimatedMinutes: 30)
+      try self.seedWait(db, "t-1", on: "t-3")
+      try self.seedWait(db, "t-3", on: "t-4")
+      try self.seedCalendarFixture(
+        db,
+        CalendarFixture(
+          source: .canonical, id: "40000000-0000-7000-8000-000000000006", title: "Standup",
+          start: "10:30", end: "11:00"))
+      return try self.propose(db)
+    }
+
+    // Send has room before the standup and still waits for Write, which has none there.
+    XCTAssertEqual(proposal.slots.map(\.task.title), ["Collect", "Other", "Write", "Send"])
+    XCTAssertEqual(starts(proposal), ["09:00", "09:40", "11:00", "12:40"])
+  }
+
+  func testATaskDoesNotFitWhenOneItWaitsOnDoesNot() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedWorkingHoursPreference(db, #""09:00-11:00""#)
+      try self.seedTask(db, "t-1", "Send", estimatedMinutes: 30)
+      try self.seedTask(db, "t-2", "Write", estimatedMinutes: 180)
+      try self.seedTask(db, "t-3", "Other", estimatedMinutes: 30)
+      try self.seedWait(db, "t-1", on: "t-2")
+      return try self.propose(db, accessMode: .off)
+    }
+
+    XCTAssertEqual(proposal.slots.map(\.task.title), ["Other"])
+    XCTAssertEqual(proposal.unscheduled.map(\.title), ["Send", "Write"], "in the day's order")
+  }
+
+  func testATaskStaysInItsPartOfTheDay() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedWorkingHoursPreference(db, #""09:00-18:00""#)
+      try self.seedTask(db, "t-1", "Write", estimatedMinutes: 60)
+      try self.seedTask(db, "t-2", "Call back", estimatedMinutes: 15)
+      try self.seedTask(db, "t-3", "Print the slides", estimatedMinutes: 30)
+      try self.seedTask(db, "t-4", "Draft the slides", estimatedMinutes: 30)
+      try self.seedWait(db, "t-3", on: "t-4")
+      return try self.propose(
+        db, accessMode: .off, taskWindows: ["t-2": 15 * 60..<1440, "t-3": 0..<(10 * 60 + 30)])
+    }
+
+    // The slides are due at 10:30, so they and what they wait on come before the first task of the list.
+    XCTAssertEqual(
+      proposal.slots.map(\.task.title), ["Draft the slides", "Print the slides", "Write", "Call back"])
+    XCTAssertEqual(starts(proposal), ["09:00", "09:40", "10:20", "15:00"])
+  }
+
+  func testATaskWithoutRoomInItsPartOfTheDayDoesNotFit() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedWorkingHoursPreference(db, #""09:00-18:00""#)
+      try self.seedTask(db, "t-1", "Rehearse", estimatedMinutes: 90)
+      try self.seedTask(db, "t-2", "Write", estimatedMinutes: 60)
+      return try self.propose(db, accessMode: .off, taskWindows: ["t-1": 0..<(10 * 60)])
+    }
+
+    XCTAssertEqual(proposal.unscheduled.map(\.title), ["Rehearse"])
+    XCTAssertEqual(starts(proposal), ["09:00"])
+  }
+
+  func testAPartOfTheDayForATaskOfAnotherDayIsRefused() throws {
+    let store = try TestSupport.freshStore()
+    try store.writer.write { db in
+      try self.seedTask(db, "t-1", "Write", plannedDate: "2026-04-02")
+      XCTAssertThrowsError(try self.propose(db, accessMode: .off, taskWindows: ["t-1": 0..<600])) {
+        XCTAssertTrue("\($0)".contains("t-1"), "\($0)")
+      }
+    }
+  }
+
+  func testAStartedTaskLeadsAlsoWhenItWaits() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedTask(db, "t-1", "Write", estimatedMinutes: 30)
+      try self.seedTask(db, "t-2", "Send", status: "in_progress", estimatedMinutes: 30)
+      try self.seedWait(db, "t-2", on: "t-1")
+      return try self.propose(db, accessMode: .off)
+    }
+
+    XCTAssertEqual(proposal.slots.map(\.task.title), ["Send", "Write"])
+  }
+
+  func testTasksThatWaitOnEachOtherAreStillPlaced() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedTask(db, "t-1", "One", estimatedMinutes: 30)
+      try self.seedTask(db, "t-2", "Two", estimatedMinutes: 30)
+      try self.seedWait(db, "t-1", on: "t-2")
+      try self.seedWait(db, "t-2", on: "t-1")
+      return try self.propose(db, accessMode: .off)
+    }
+
+    XCTAssertEqual(Set(proposal.slots.map(\.task.title)), ["One", "Two"])
+  }
+
+  func testWhatAKeptTimeWaitsOnIsPlacedBeforeIt() throws {
+    let store = try TestSupport.freshStore()
+    let proposal = try store.writer.write { db in
+      try self.seedTask(db, "t-1", "Send", estimatedMinutes: 30, plannedTime: 600..<630)
+      try self.seedTask(db, "t-2", "Other", estimatedMinutes: 90)
+      try self.seedTask(db, "t-3", "Write", estimatedMinutes: 60)
+      try self.seedWait(db, "t-1", on: "t-3")
+      return try self.propose(db, accessMode: .off, compareKeepingTimes: true)
+    }
+
+    let kept = try XCTUnwrap(proposal.keepingTimes)
+    XCTAssertEqual(kept.slots.map(\.task.title), ["Write", "Send", "Other"])
+    XCTAssertEqual(kept.slots.map { hhmm($0.start) }, ["08:00", "10:00", "10:30"])
   }
 
   func testReadsHyphenStringWorkingHoursPreference() throws {
@@ -345,6 +493,19 @@ final class DayScheduleProposalTests: XCTestCase {
     XCTAssertTrue(proposal.unscheduled.isEmpty)
   }
 
+  func testATaskAskedForAtAnotherTimeLeavesTheTimeUnderWay() throws {
+    let store = try TestSupport.freshStore()
+    let proposals = try store.writer.write { db in
+      try self.seedTask(db, "t-1", "Answer email", estimatedMinutes: 30, plannedTime: 750..<810)
+      return try [16 * 60..<1440, 0..<(14 * 60)].map {
+        try self.propose(db, taskWindows: ["t-1": $0], notBefore: "13:00", compareKeepingTimes: true)
+      }
+    }
+
+    XCTAssertEqual(proposals.map(starts), [["16:00"], ["12:30"]], "a window that holds the time keeps it")
+    XCTAssertNil(proposals[0].keepingTimes, "its old time is not offered beside the one asked for")
+  }
+
   func testNotBeforeFillsTheGapBetweenTheTimeUnderWayAndTheNextEvent() throws {
     let store = try TestSupport.freshStore()
     let proposal = try store.writer.write { db in
@@ -431,6 +592,9 @@ final class DayScheduleProposalTests: XCTestCase {
     }
 
     XCTAssertEqual(ids(proposal), ["t-later-planned", "t-later-due"])
+    XCTAssertEqual(
+      Set(proposal.carriedOver.map(\.id)), ["t-started", "t-later-started", "t-today", "t-overdue"],
+      "the rest of what that morning's list holds is named and not placed")
   }
 
   func testTodayHoldsTheTodayListWithWorkCarriedFromEarlierDays() throws {
@@ -444,6 +608,7 @@ final class DayScheduleProposalTests: XCTestCase {
     XCTAssertEqual(
       Set(proposal.slots.prefix(2).map(\.task.id)), ["t-started", "t-later-started"],
       "started tasks lead, whatever day they are planned for")
+    XCTAssertEqual(proposal.carriedOver, [], "today's suggestion places the work carried over")
   }
 
   // MARK: - Calendar events

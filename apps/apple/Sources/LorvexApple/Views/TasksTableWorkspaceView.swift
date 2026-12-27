@@ -49,7 +49,6 @@ private enum TasksTableMetrics {
 /// selection riding along when the row is one of several selected.
 struct TasksTableWorkspaceView: View {
   @Bindable var store: AppStore
-  @Environment(\.undoManager) private var undoManager
   let tasks: [LorvexTask]
   let sortOrder: Binding<[KeyPathComparator<LorvexTask>]>
   let selection: Binding<Set<LorvexTask.ID>>
@@ -79,7 +78,7 @@ struct TasksTableWorkspaceView: View {
         .clipShape(RoundedRectangle(cornerRadius: LorvexDesign.Radius.m))
         .accessibilityIdentifier("tasks.table.auditSurface")
     }
-    .padding(.horizontal, LorvexDesign.Spacing.m)
+    .padding(.horizontal, WorkspaceTaskColumns.edge)
     .padding(.bottom, LorvexDesign.Spacing.m)
   }
 
@@ -219,25 +218,7 @@ struct TasksTableWorkspaceView: View {
       if let task = selectedTasks.first, selectedTasks.count == 1 {
         WorkspaceTaskContextMenu(store: store, task: task)
       } else if selectedTasks.count > 1 {
-        TaskBatchActionMenuContent(
-          store: store,
-          selectionSurface: .taskWorkspace,
-          canActOnSelection: selectedTasks.contains {
-            $0.status.isActive
-          },
-          canReopenSelection: selectedTasks.contains {
-            $0.status.isResolved
-          },
-          canMoveSelectionToSomeday: selectedTasks.contains { $0.status == .open },
-          complete: { Task { await store.completeTaskWorkspaceSelection(undoManager: undoManager) } },
-          deferToTomorrow: { Task { await store.deferTaskWorkspaceSelection(undoManager: undoManager) } },
-          cancel: { Task { await store.cancelTaskWorkspaceSelection() } },
-          reopen: { Task { await store.reopenTaskWorkspaceSelection() } },
-          moveToSomeday: { Task { await store.markTaskWorkspaceSelectionSomeday(undoManager: undoManager) } },
-          move: { listID in
-            Task { await store.moveTaskWorkspaceSelection(toListID: listID, undoManager: undoManager) }
-          }
-        )
+        TaskSelectionControls(store: store, surface: .taskWorkspace, contextTasks: selectedTasks)
       }
     }
     .cancelSelectedTaskOnDelete(store, on: .taskWorkspace)
@@ -299,22 +280,28 @@ private struct TaskTableTitleCell: View {
   /// title does; only the resolved ones are struck through.
   private var isDormant: Bool { isInactive || task.status == .someday }
 
-  private var secondaryText: String? {
-    var parts: [String] = []
-    if layout.showsStatus, let listName { parts.append(listName) }
-    if let plan = LorvexTaskRowPlan(task, timeZone: zone) { parts.append(plan.workOnly) }
-    if let minutes = task.estimatedMinutes { parts.append(LorvexDurationFormat.minutes(minutes)) }
-    parts.append(contentsOf: task.metadataTags(limit: LorvexTaskRow.tagLimit, excluding: searchMatch))
-    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  private var facts: [LorvexTaskFact] {
+    if let finished = LorvexTaskFact.finished(task, timeZone: zone) { return [finished] }
+    return LorvexTaskRowPlan(task, timeZone: zone).map { [.planned($0)] } ?? []
   }
 
-  /// The estimate and tags line as VoiceOver reads it: the same spelled-out
-  /// duration and `#tag` words a list row's label uses, in place of the
-  /// abbreviation and the middle dots the line draws.
-  private var secondarySpokenText: String? {
+  private var labels: [String] {
     var parts: [String] = []
     if layout.showsStatus, let listName { parts.append(listName) }
-    if let plan = LorvexTaskRowPlan(task, timeZone: zone) { parts.append(plan.workOnly) }
+    if let minutes = task.estimatedMinutes { parts.append(LorvexDurationFormat.minutes(minutes)) }
+    return parts + task.metadataTags(limit: LorvexTaskRow.tagLimit, excluding: searchMatch)
+  }
+
+  /// The line under the title as VoiceOver reads it: the same spelled-out
+  /// duration and `#tag` words a list row's label uses.
+  private var spokenFacts: String? {
+    var parts: [String] = []
+    if layout.showsStatus, let listName { parts.append(listName) }
+    if let finished = LorvexTaskFact.finished(task, timeZone: zone)?.text {
+      parts.append(finished)
+    } else if let plan = LorvexTaskRowPlan(task, timeZone: zone) {
+      parts.append(plan.workOnly)
+    }
     if let minutes = task.estimatedMinutes {
       parts.append(LorvexDurationFormat.minutes(minutes, style: .spoken))
     }
@@ -337,13 +324,12 @@ private struct TaskTableTitleCell: View {
           handoff.caption
         }
       }
-      if let secondaryText {
-        Text(userContent: secondaryText)
-          .font(LorvexDesign.Typography.tertiaryText)
-          .foregroundStyle(.secondary)
+      if let spokenFacts {
+        LorvexTaskFactsLine(facts, labels: labels)
           .lineLimit(1)
-          .help(secondaryText)
-          .accessibilityLabel(secondarySpokenText ?? secondaryText)
+          .help((facts.compactMap(\.text) + labels).joined(separator: " · "))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(spokenFacts)
       }
     }
     // Keep short titles at the same baseline height as a title and
@@ -358,7 +344,7 @@ private struct TaskTableTitleCell: View {
         TaskTablePriorityCell(priority: task.priority)
       }
       if !layout.showsDue {
-        TaskTableDueCell(task: task, inline: true)
+        TaskTableDueCell(task: task)
           .layoutPriority(1)
       }
       if let listName {
@@ -375,41 +361,14 @@ private struct TaskTableTitleCell: View {
 
 private struct TaskTableDueCell: View {
   let task: LorvexTask
-  var inline = false
   @Environment(\.lorvexProductTimeZone) private var productTimeZone
 
   var body: some View {
-    // Equivalent display to task.dueRelativeLabel(), but backed by the cached
-    // core formatter and computed once for this cell body.
-    let label = task.cachedDueRelativeLabel(timeZone: productTimeZone)
-    let isOverdue = task.isOverdue(timeZone: productTimeZone)
-    let isDueSoon = task.isDueSoon(timeZone: productTimeZone)
-    if let label {
-      HStack(spacing: LorvexDesign.Spacing.xs) {
-        if isOverdue {
-          Image(systemName: "clock.badge.exclamationmark")
-            .accessibilityHidden(true)
-        }
-        Text(inline && !isOverdue ? LorvexTaskRowPlan.dueLabel(label) : label)
-          .lineLimit(1)
-          .monospacedDigit()
-      }
-      .font(LorvexDesign.Typography.tertiaryText)
-      .foregroundStyle(
-        isOverdue
-          ? AnyShapeStyle(LorvexDesign.Palette.textTint(LorvexDesign.Palette.overdue))
-          : isDueSoon
-            ? AnyShapeStyle(LorvexDesign.Palette.textTint(LorvexDesign.Palette.dueSoon)) : AnyShapeStyle(.secondary)
-      )
-      .padding(.horizontal, isOverdue ? LorvexDesign.Spacing.sm : 0)
-      .padding(.vertical, isOverdue ? LorvexDesign.Spacing.xxs : 0)
-      .background {
-        if isOverdue {
-          Capsule()
-            .fill(LorvexDesign.Palette.overdue.opacity(0.10))
-        }
-      }
-      .accessibilityLabel(taskDueAccessibilityPhrase(task, timeZone: productTimeZone) ?? label)
+    if let due = LorvexTaskFact.due(task.dueDate, isActive: task.status.isActive, timeZone: productTimeZone) {
+      LorvexTaskFactsLine([due])
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(taskDueAccessibilityPhrase(task, timeZone: productTimeZone) ?? "")
     }
   }
 }

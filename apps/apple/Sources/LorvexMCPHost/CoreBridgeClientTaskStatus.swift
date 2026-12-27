@@ -9,7 +9,7 @@ extension CoreBridgeClient {
     // previous post-commit `loadTask` re-read could throw `taskNotFound` — and
     // surface as a tool error — if a concurrent process deleted the row after
     // the completion had already succeeded.
-    Self.taskValue(from: try await service.completeTaskReturningTask(id: id))
+    Self.writtenTaskValue(try await service.completeTaskReturningTask(id: id))
   }
 
   func setTaskStatus(id: String, operation: String) async throws -> Value {
@@ -20,17 +20,17 @@ extension CoreBridgeClient {
     case "task.cancel": task = try await service.cancelTaskReturningTask(id: id)
     default: task = try await service.reopenTaskReturningTask(id: id)
     }
-    return Self.taskValue(from: task)
+    return Self.writtenTaskValue(task)
   }
 
   func setTaskSomeday(id: String) async throws -> Value {
-    Self.taskValue(from: try await service.markTaskSomeday(id: id))
+    Self.writtenTaskValue(try await service.markTaskSomeday(id: id))
   }
 
   func deferTask(
     id: String, untilDate: String, structuredReason: String?, reason: String?
   ) async throws -> Value {
-    let date = try Self.requirePlannedDate(untilDate)
+    let date = try Self.requireDate(untilDate, field: "until_date")
     let structured = try Self.normalizedDeferReason(structuredReason)
     // The structured reason is written to the `last_defer_reason` column (the
     // canonical, queryable, syncable home). The optional free-text reason is
@@ -40,8 +40,9 @@ extension CoreBridgeClient {
     // It is also echoed back on this response as a transient `defer_note`.
     let task = try await service.deferTaskReturningTask(
       id: id, until: date, reason: structured, note: reason)
-    var object = Self.taskValue(from: task).objectValue ?? [:]
+    var object = Self.writtenTaskValue(task).objectValue ?? [:]
     object["defer_note"] = Self.deferDetailNote(reason: reason).map(Value.string) ?? .null
+    object["moved_to"] = await deferralDays([date]).first
     return .object(object)
   }
 

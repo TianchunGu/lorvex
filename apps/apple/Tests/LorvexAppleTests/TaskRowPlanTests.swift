@@ -19,7 +19,7 @@ import Testing
   #expect(
     plan.deadline
       == LorvexTaskRowPlan.dueLabel(
-        LorvexDayPhrase.phrase(for: due, logicalDay: "2026-03-07", position: .inline)))
+        LorvexDayPhrase.deadline(due, logicalDay: "2026-03-07")))
   #expect(LorvexTaskRowPlan(task, now: now, timeZone: tokyo)?.work != plan.work)
   #expect(LorvexTaskRowPlan(task, now: now, timeZone: tokyo, dayInHeading: "2026-03-08") == nil)
   task.dueDate = work
@@ -50,7 +50,12 @@ import Testing
   var task = LorvexTask(
     id: "plan", title: "Prepare slides", notes: "", priority: .p2,
     status: .open, dueDate: tomorrow, plannedDate: today, estimatedMinutes: 25, tags: [])
+  #expect(LorvexTaskFieldChoices.estimateLabel(task) == LorvexDurationFormat.minutes(25))
+  task.plannedTime = 540..<565
+  #expect(LorvexTaskFieldChoices.estimateLabel(task) == nil)
   task.plannedTime = 540..<585
+  #expect(LorvexTaskFieldChoices.estimateLabel(task) == "Estimate 25 min")
+  #expect(taskAccessibilityLabel(task).contains("Estimate 25 minutes"))
   let clock = lorvexClockRangeLabel(startMinutes: 540, endMinutes: 585)
   for day in [today, today.addingTimeInterval(-86400), today.addingTimeInterval(172800)] {
     task.plannedDate = day
@@ -60,14 +65,14 @@ import Testing
     #expect(
       plan.deadline
         == LorvexTaskRowPlan.dueLabel(
-          LorvexDayPhrase.phrase(for: tomorrow, logicalDay: "2026-12-31", position: .inline)))
+          LorvexDayPhrase.deadline(tomorrow, logicalDay: "2026-12-31")))
     let speech = taskAccessibilityLabel(task, timeZone: .gmt, visiblePlan: plan)
     #expect(speech.contains(plan.work.replacingOccurrences(of: " · ", with: ", ")))
     #expect(speech.components(separatedBy: clock).count == 2)
   }
   task.plannedDate = tomorrow
   let shared = try #require(LorvexTaskRowPlan(task, now: today, timeZone: .gmt))
-  #expect(shared.rowWork == shared.work && shared.rowWork.contains(clock))
+  #expect(shared.work.contains(clock) && shared.rowWork.contains(clock))
   #expect(shared.sharesDeadline && shared.deadline == nil)
 }
 
@@ -88,7 +93,7 @@ import Testing
     #expect(hidden == nil)
     #expect(taskAccessibilityLabel(task, timeZone: zone, visiblePlan: hidden).contains(plan.work))
     if offset != 0 {
-      let day = LorvexDayPhrase.phrase(for: due, logicalDay: key, position: .inline)
+      let day = LorvexDayPhrase.deadline(due, logicalDay: key)
       #expect(plan.deadline == LorvexTaskRowPlan.dueLabel(day))
     }
   }

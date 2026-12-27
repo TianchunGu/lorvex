@@ -16,9 +16,7 @@ struct TodayScheduleToolbar: ToolbarContent {
   let clear: () -> Void
 
   var body: some ToolbarContent {
-    if #available(macOS 26, *) {
-      ToolbarSpacer(.flexible)
-    }
+    ToolbarFlexibleSpace()
 
     ToolbarItem(placement: .primaryAction) {
       Group {
@@ -60,46 +58,5 @@ struct TodayScheduleToolbar: ToolbarContent {
   private var label: some View {
     Label(TodayCalmCopy.suggestTimes, systemImage: "calendar.badge.clock")
       .labelStyle(.titleAndIcon)
-  }
-}
-
-// MARK: - Selection actions
-
-/// The batch-action menu for a multi-task selection on Today: the shared
-/// complete, defer, cancel, reopen, Someday, and move actions over
-/// `todaySelectedTasks`.
-struct TodaySelectionActionMenu: View {
-  @Bindable var store: AppStore
-  @Environment(\.undoManager) private var undoManager
-
-  var body: some View {
-    Menu {
-      TaskBatchActionMenuContent(
-        store: store,
-        selectionSurface: .today,
-        canActOnSelection: store.todaySelectedTasks.contains { $0.status.isActive },
-        canReopenSelection: store.todaySelectedTasks.contains {
-          $0.status.isResolved
-        },
-        canMoveSelectionToSomeday: store.todaySelectedTasks.contains { $0.status == .open },
-        complete: { Task { await store.completeTodaySelection(undoManager: undoManager) } },
-        deferToTomorrow: { Task { await store.deferTodaySelection(undoManager: undoManager) } },
-        cancel: { Task { await store.cancelTodaySelection() } },
-        reopen: { Task { await store.reopenTodaySelection() } },
-        moveToSomeday: { Task { await store.markTodaySelectionSomeday(undoManager: undoManager) } },
-        move: { listID in
-          Task { await store.moveTodaySelection(toListID: listID, undoManager: undoManager) }
-        }
-      )
-    } label: {
-      Label(
-        String(
-          localized: "today.selection.count", defaultValue: "\(store.todaySelectionCount) selected",
-          table: "Localizable", bundle: LorvexL10n.bundle),
-        systemImage: "checklist.checked"
-      )
-    }
-    .buttonStyle(.bordered)
-    .accessibilityIdentifier("today.selection.menu")
   }
 }

@@ -19,7 +19,7 @@ extension AppStore {
     return true
   }
 
-  /// Global quick capture from the command palette and the menu bar: get the
+  /// Global quick capture from the command palette: get the
   /// thought out of the user's head and into the default list (the Inbox unless
   /// the user chose another), then leave them exactly where they were.
   ///
@@ -43,7 +43,7 @@ extension AppStore {
   @discardableResult
   func captureLine(
     _ line: String, keepOriginalTitle: Bool = false,
-    corrections: LorvexCaptureCorrections = .init()
+    corrections: MacCaptureChoices = .init()
   ) async -> Bool {
     switch await commitCapture(line, keepOriginalTitle: keepOriginalTitle, corrections: corrections) {
     case nil:
@@ -67,14 +67,14 @@ extension AppStore {
   /// The write of ``captureLine(_:)``, without the toast and the
   /// fan-out: the line is read, the task is created and shown in the surfaces
   /// that list it, and the capture feedback plays. A caller with its own
-  /// confirmation, such as the Quick Capture window, shows it as soon as this
+  /// confirmation, like the menu bar or Quick Capture window, shows it as soon as this
   /// returns, then runs ``publishAfterTaskCreate()`` on its own time. Returns
   /// nil for a blank line, and otherwise where the task landed or why the
   /// write failed. A failure is not presented: the caller shows it, in the
   /// shared alert or in a window of its own.
   func commitCapture(
     _ line: String, keepOriginalTitle: Bool = false,
-    corrections: LorvexCaptureCorrections = .init()
+    corrections: MacCaptureChoices = .init()
   ) async
     -> Result<CaptureReceipt, any Error>?
   {
@@ -131,7 +131,7 @@ extension AppStore {
   @discardableResult
   func createInlineTask(
     _ text: String, destination: InlineCaptureDestination, keepOriginalTitle: Bool = false,
-    corrections: LorvexCaptureCorrections = .init()
+    corrections: MacCaptureChoices = .init()
   ) async -> Bool {
     guard let trimmed = text.trimmedNilIfEmpty else { return false }
     let draft = inlineDraft(for: destination)
@@ -164,7 +164,7 @@ extension AppStore {
   /// created task, or why the write failed, which it does not present.
   private func commitSerialized(
     _ trimmed: String, destination: InlineCaptureDestination, keepOriginalTitle: Bool,
-    corrections: LorvexCaptureCorrections
+    corrections: MacCaptureChoices
   ) async -> Result<LorvexTask, any Error> {
     let previous = inlineCaptureCommitTail
     let commit = Task { @MainActor in
@@ -182,10 +182,10 @@ extension AppStore {
   /// earlier commit, so a `#list` naming a list created a moment ago resolves.
   private func commitInlineTask(
     _ trimmed: String, destination: InlineCaptureDestination, keepOriginalTitle: Bool,
-    corrections: LorvexCaptureCorrections
+    corrections: MacCaptureChoices
   ) async -> Result<LorvexTask, any Error> {
     let original = keepOriginalTitle ? LorvexCaptureParser.plainTitle(trimmed) : captureParse(trimmed)
-    let parse = corrections.resolved(original, logicalDay: logicalTodayDateString)
+    let parse = corrections.resolved(original, logicalDay: logicalTodayDateString, destination: destination)
     let result: Result<LorvexTask, any Error>
     do {
       var draft = TaskCreateDraft(title: parse.title)
@@ -194,11 +194,8 @@ extension AppStore {
       draft.tags = parse.tags.isEmpty ? nil : parse.tags
       draft.rawInput = parse.hasDetails ? trimmed : nil
       draft.listID = parse.listID
-      if case .list(let listID) = destination, draft.listID == nil { draft.listID = listID }
       if let offset = parse.resolvedPlannedDayOffset {
         draft.plannedDate = try storageDate(daysFromLogicalToday: offset)
-      } else if destination == .today, original.resolvedPlannedDayOffset == nil {
-        draft.plannedDate = try storageDate(daysFromLogicalToday: 0)
       }
       draft.plannedTime = parse.plannedTime
       if let offset = parse.resolvedDueDayOffset {
@@ -287,13 +284,13 @@ extension AppStore {
   /// The fan-out a durable task create owes the rest of the system: the
   /// Spotlight index, reminders, the badge, the widget snapshot, and one sync
   /// cycle. Awaiting it means the local surfaces reflect the caller's write;
-  /// the sync cycle it starts runs on without being awaited
+  /// the index write and the sync cycle it starts run on without being awaited
   /// (``republishSurfacesAfterLocalMutation()``). A create that lands while a
   /// pass is in flight coalesces into one trailing pass rather than running a
   /// second reminder re-plan against the same notification center.
   func publishAfterTaskCreate() async {
     await taskCreateFanOutFlight.run {
-      await reindexTasksForSpotlight()
+      updateSystemSearch([.tasks])
       await republishSurfacesAfterLocalMutation()
     }
   }

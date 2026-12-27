@@ -54,6 +54,13 @@ extension MobileStore {
         && DailyReviewEntry.canEdit(on: selectedReviewDate, today: logicalTodayString))
   }
 
+  /// A tap belongs to the day the habit was drawn for, even if navigation
+  /// changes the selection before the button's task runs.
+  func checkInReviewHabit(_ habit: LorvexHabit, on date: String) async -> Bool {
+    guard date == selectedReviewDate, selectedReviewDayIsEditable, reviewDraftDate == date else { return false }
+    return await checkInHabit(habit, on: date)
+  }
+
   /// Share precisely the fields on screen, even before the next autosave.
   var selectedDailyReviewShareText: String? {
     guard !isLoadingDailyReviewDraft, reviewDraftDate == selectedReviewDate else { return nil }
@@ -138,6 +145,8 @@ extension MobileStore {
     if forEditing, !DailyReviewEntry.canEdit(on: date, today: logicalTodayString) { return }
     reviewDaySelectionID &+= 1
     let request = reviewDaySelectionID
+    pendingReviewDate = date
+    defer { if request == reviewDaySelectionID { pendingReviewDate = nil } }
     // A body-only edit (mood / energy / wins / blockers / learnings with no
     // summary) is a valid, savable review, so it never holds the user on the
     // current day. A write that fails does: the review stays on its day with the
@@ -146,10 +155,22 @@ extension MobileStore {
     guard await finishDailyReviewEdits(), request == reviewDaySelectionID, !Task.isCancelled else { return }
     editingPastReviewDate = forEditing && date != logicalTodayString ? date : nil
     selectedReviewDate = date
+    pendingReviewDate = nil
     // The destination owns its loading and retry UI. Move there once the previous
     // draft is safe, even while the new day's entry and activity are still on disk.
     onSelect()
     await loadDailyReviewDraft()
+  }
+
+  /// Repeated taps during a save advance from the requested day, while the
+  /// editor stays on the original date until the save succeeds.
+  func stepReviewDay(by days: Int) async {
+    let start = pendingReviewDate ?? selectedReviewDate
+    guard let day = LorvexDateFormatters.ymdUTCAddingDays(start, days: days) else { return }
+    let target = min(day, logicalTodayString)
+    guard target != start else { return }
+    let edit = selectedReviewDayIsEditable && DailyReviewEntry.canEdit(on: target, today: logicalTodayString)
+    await selectReviewDay(target, forEditing: edit)
   }
 
   public func returnReviewToToday() async {
@@ -215,7 +236,14 @@ extension MobileStore {
     guard !isNavigatingReviewWeek,
       let target = LorvexDateFormatters.ymdUTCAddingDays(viewedDay, days: weeks * 7)
     else { return }
-    let anchor = target < today ? target : nil
+    await selectReviewWeek(endingOn: target)
+  }
+
+  /// Moving back to today must restore the rolling window, not pin it to
+  /// today's date. Never show future days when advancing a partial week.
+  func selectReviewWeek(endingOn target: String) async {
+    guard !isNavigatingReviewWeek, LorvexDateFormatters.ymdUTC.date(from: target) != nil else { return }
+    let anchor = target < logicalTodayString ? target : nil
     guard anchor != weeklyReviewAnchor else { return }
     isNavigatingReviewWeek = true
     defer { isNavigatingReviewWeek = false }
@@ -377,6 +405,10 @@ extension MobileStore {
   /// typing debounce hasn't fired. A second flush on background entry joins
   /// an in-flight save and persists any newer text before syncing.
   public func flushAutosaveDraftsBeforeSuspension() async {
+    await openWriting.save()
     _ = await finishDailyReviewEdits()
   }
+
+  /// Whether ``flushAutosaveDraftsBeforeSuspension()`` has something to save.
+  public var hasUnsavedDrafts: Bool { !dailyReviewDraftMatchesLoaded || openWriting.hasEdits }
 }

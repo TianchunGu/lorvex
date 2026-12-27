@@ -39,7 +39,10 @@ day, works through Today's list, and drives keyboard-first workflows.
   row and a button to the Login Items pane, and, when a change did not take,
   says so in the footer and shows where the item really is. ✅
 - Full command menus + keyboard shortcuts. ✅
-- Command Palette (⌘K): fuzzy command and navigation palette. ✅
+- Command Palette (⌘K): search and navigation in one field, as tall as its
+  results. Return opens the best match; a line nothing matches, or one that
+  names a day, a time, a list or another detail, becomes a new task, and ⌘Return
+  creates one from any line. ✅
 - Settings: a sidebar of seven panes (General, Permissions, Calendar, Cloud
   Sync, Assistant, Data, Diagnostics), the current one named in the window's
   single toolbar row. Every control, action buttons included,
@@ -194,9 +197,9 @@ deep editing. Tab-first with `NavigationStack`.
   in every language. The grid's all-day row is as tall as its pills, up to a
   limit, then scrolls; on a phone on its side each column header puts the
   weekday and the date on one line. ✅
-- The grid draws each day's timed tasks as blocks beside the events — a dashed
-  accent outline with a ring that completes the task, a solid frame while the
-  block is running. A block opens its task; the day's times themselves are
+- The grid draws each day's timed tasks as blocks beside the events — a plain
+  outlined card with the task's priority ring, which completes it, in the accent
+  while the block is running. A block opens its task; the day's times themselves are
   suggested, saved, and cleared on Today. On the Mac a block also moves by
   drag, in 15-minute steps and across days, and a task dropped on a time in a
   day column takes that time, keeping its length; every placement goes through
@@ -238,12 +241,13 @@ deep editing. Tab-first with `NavigationStack`.
   — capture is an action, not a tab. ✅
 - Settings › Data Export exports the events from today through the next 30
   days as an `.ics` file (Export Calendar, then Share Calendar). ✅
-- Task detail lists the set fields as rows (icon, name, value; the same
-  order and symbols as the macOS inspector), each opening that one field's
-  editor, and ends with an Add Detail menu for unset fields, a checklist, and
-  a reminder; the checklist and reminder sections appear once they have an
-  item. Edit sheet for title and notes; create sheets for
-  task/list/habit/event. ✅
+- Task detail is edited where it stands. The circle beside the title
+  completes or reopens the task, a tap on the title or the notes writes in
+  place and leaving the field saves, and each set field is a row (icon, name,
+  value; the same order and symbols as the macOS inspector) that opens its
+  own editor. An Add Detail menu ends the list with the unset fields, notes,
+  a checklist, and a reminder; those sections appear once they have content.
+  Create sheets for task/list/habit/event. ✅
 - Memory opens from a row on the Tasks tab home, alongside Lists; Settings
   opens from a toolbar button on Today. ✅
 - Settings, diagnostics, privacy and acknowledgments, data export/import, and notification toggles. ✅
@@ -321,18 +325,29 @@ Complications on the face.
   commands whose acknowledgements arrived before the replica. A caught-up
   replica clears those applied commands from the journal. Older snapshots
   still use receipt time for pending habit check-ins.
+- A phone snapshot also carries the day after its own: the tasks that will be on
+  Today if nothing changes, the habits with nothing checked in, and the counts.
+  At midnight the watch app and the complications turn to it, since the phone
+  app is usually asleep then and the watch cannot read its database. The copy's
+  age keeps counting from when it was made. ✅
 - The Digital Crown moves through the watch's pages — Today, then habits, then
   capture — and scrolls each page's list, so every task is reachable without
   hidden gestures. ✅
+- A plus button beside the clock on Today and on the habits opens the system's
+  text input, and its Done adds the task: one tap from opening the app. A note
+  at the bottom repeats the title for three seconds, since dictation can
+  mishear and the task goes to the inbox, not to the page in view. A title that
+  could not be saved waits in the capture page's field with a button to try
+  again, and the plus button then leads there. ✅
 - The lead is the phone's: a task whose saved time contains the clock, else
   the first task on Today, so the wrist and Today's page agree on what leads.
   While the lead's time runs, it heads the page with its title, "Until" and
   the time it ends, and a ring that fills as the time passes and completes the
   task when tapped; every other task is a row whose circle completes it.
-  Tapping a task's title opens its actions — Start or Pause, Tomorrow, and
-  Cancel — forwarded to the phone over `WCSession`; a row's swipes reach the
-  same actions, leading Start or Pause and trailing Tomorrow. With nothing
-  left, the page says so and counts what got done. ✅
+  Tapping a task's title opens its actions — Complete, Start or Pause,
+  Tomorrow, and Cancel — forwarded to the phone over `WCSession`; a row's
+  swipes reach the same actions, leading Start or Pause and trailing Tomorrow.
+  With nothing left, the page says so and counts what got done. ✅
 - Headless QA: `script/watch_sim_build.sh` builds the watch app for the
   simulator and `script/watch_sim_screenshots.sh <outdir> today habits
   capture actions` launches it with `-lorvexUIPreview`, a DEBUG sample day the
@@ -351,7 +366,9 @@ A productivity app earns its home screen with more than one widget.
   opens with the lead's circle and title over a line naming the widget and
   the task's time ("Today · Until 10:30 AM"), then the tasks after it in
   Today's order, each with its own circle on the ring's axis and its time or
-  estimate at the trailing edge. Large opens with the widget's name and the
+  estimate at the trailing edge, then one of the day's events still ahead, a
+  timed one first; with fewer than two tasks under the lead it lists as many
+  events as fit. Large opens with the widget's name and the
   assistant's briefing in its serif voice, then the lead and the tasks after
   it, then up to three of the day's calendar events still ahead (an all-day
   event first, then by start), each with a bar in its calendar's color where
@@ -438,9 +455,10 @@ A productivity app earns its home screen with more than one widget.
   while the app the user came from stays frontmost behind it and gets the focus
   back when the panel closes. It hangs from the upper fifth of the screen the
   pointer is on. ✅
-- One field on a Liquid Glass card, with the recognized details (day, time,
-  length, list, priority, repeat) under it as the menu bar field shows them. The
-  card grows by the preview line and stays fixed at its top edge. ✅
+- One field on an opaque card, with the recognized details (day, time, length,
+  list, priority, repeat) under it as chips, the same as in the menu bar and the
+  command palette. The card grows by the preview and stays fixed at its top
+  edge. ✅
 - Return writes the task through the shared capture path (an undated inbox task
   unless the line names a day or a list), then the card swaps to a check and the
   list's name for a moment and closes. A failed write keeps the line and says
@@ -473,6 +491,9 @@ A productivity app earns its home screen with more than one widget.
   iPhone/iPad are read-only: they ingest the system calendar for
   display and planning and create Lorvex-native events only — they never write
   to Apple Calendar. ✅
+- The Mac also carries over changes its own window did not make (the assistant,
+  a shortcut, another device): see
+  [the copies in Apple Calendar](../../../docs/design/CALENDAR_BEHAVIOR.md#copies-in-apple-calendar). ✅
 - External provider-owned EventKit events remain read-only mirrors on every
   platform by design. ✅
 - The external EventKit mirror (`provider_calendar_events`) is a device-local,

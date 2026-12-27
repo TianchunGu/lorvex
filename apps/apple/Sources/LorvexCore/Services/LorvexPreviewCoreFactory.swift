@@ -106,7 +106,9 @@ public enum LorvexPreviewCoreFactory {
           _ = try await core.upsertMemory(
             key: text("work_rhythm"),
             content: text("Does deep work before lunch and keeps afternoons for meetings and email."))
+          if todaySchedule { try await seedEventMove(core) }
         }
+        try await seedArchivedDuplicate(core, text: text)
         let meditate = try await core.createHabit(
           name: text("Meditate"), cue: text("Mid-morning"), icon: "brain.head.profile", color: nil,
           targetCount: 2, cadence: .daily)
@@ -132,6 +134,23 @@ public enum LorvexPreviewCoreFactory {
       return core
     }
 
+    /// The assistant's move of the design review by half an hour, so Assistant Activity has an
+    /// event edit to review. The event ends where the sample day shows it.
+    private static func seedEventMove(_ core: SwiftLorvexCoreService) async throws {
+      let id = LorvexPreviewSeedID.previewDesignEvent
+      guard let event = try await core.getCalendarEvent(id: id) else { return }
+      func set(_ start: String?, _ end: String?) async throws {
+        _ = try await core.updateCalendarEvent(
+          id: id, title: nil, startDate: nil, endDate: nil, startTime: start, endTime: end, allDay: nil,
+          location: nil, notes: nil, recurrence: .unset, timezone: nil, url: nil, color: nil,
+          eventType: nil, personName: nil, attendees: .unset)
+      }
+      try await SwiftLorvexCoreService.$currentInitiator.withValue(
+        SwiftLorvexCoreService.ChangelogInitiator.user
+      ) { try await set("15:00", "16:00") }
+      try await set(event.startTime, event.endTime)
+    }
+
     /// The tasks ``seedTodayPool(_:text:)`` adds that the seeded day hands to
     /// the assistant.
     private struct TodayPool {
@@ -146,13 +165,22 @@ public enum LorvexPreviewCoreFactory {
       _ core: SwiftLorvexCoreService, text: LorvexSampleText
     ) async throws -> TodayPool {
       let anchor = logicalDayAnchor()
-      _ = try await core.createTask(
-        TaskCreateDraft(
-          title: text("Read the GRPO paper"), plannedDate: day(anchor, daysAgo: -3)))
-      _ = try await core.createTask(
-        TaskCreateDraft(
-          title: text("Renew passport"), dueDate: day(anchor, daysAgo: -7),
-          plannedDate: day(anchor, daysAgo: -5)))
+      // The assistant planned these two in one go, so Assistant Activity has a batch to review.
+      let paper = try await core.createTask(TaskCreateDraft(title: text("Read the GRPO paper")))
+      let passport = try await core.createTask(
+        TaskCreateDraft(title: text("Renew passport"), dueDate: day(anchor, daysAgo: -7)))
+      if let paperDay = day(anchor, daysAgo: -3), let passportDay = day(anchor, daysAgo: -5) {
+        try await SwiftLorvexCoreService.$currentInitiator.withValue(
+          SwiftLorvexCoreService.ChangelogInitiator.assistant
+        ) {
+          try await SwiftLorvexCoreService.$currentMCPTool.withValue("batch_update_tasks") {
+            _ = try await core.batchUpdateTasks([
+              TaskUpdateDraft(id: paper.id, plannedDate: .set(paperDay)),
+              TaskUpdateDraft(id: passport.id, plannedDate: .set(passportDay)),
+            ])
+          }
+        }
+      }
       _ = try await core.createTask(
         TaskCreateDraft(
           title: text("Renew the car registration"), priority: .p2, estimatedMinutes: 20,
@@ -171,6 +199,15 @@ public enum LorvexPreviewCoreFactory {
         }
       }
       return TodayPool(catering: catering.id, budget: budget.id)
+    }
+
+    /// A second copy of one of today's tasks that the assistant moved to the Trash, so Assistant
+    /// Activity has a task to restore.
+    private static func seedArchivedDuplicate(_ core: SwiftLorvexCoreService, text: LorvexSampleText) async throws {
+      let copy = try await core.createTask(TaskCreateDraft(title: text("Renew passport")))
+      try await SwiftLorvexCoreService.$currentInitiator.withValue(
+        SwiftLorvexCoreService.ChangelogInitiator.assistant
+      ) { _ = try await core.archiveTask(id: copy.id) }
     }
 
     /// Two of today's tasks handed to the assistant, so the rows and the

@@ -190,7 +190,15 @@ private struct TodayPage: View {
           VStack(spacing: 0) {
             ScrollViewReader { scroll in
               LorvexScrollView {
-                mainColumn(content)
+                if store.todayStorage.holdsDay {
+                  mainColumn(content)
+                } else if let failure = store.todayLoadFailureState() {
+                  LorvexEmptyStatePanel(model: failure)
+                    .frame(maxWidth: TodayPageMetrics.columnMaxWidth)
+                    .padding(.horizontal, TodayPageMetrics.columnLeadingInset)
+                    .padding(.vertical, LorvexDesign.Spacing.xl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
               }
               .workspaceTaskArrowKeyNavigation(
                 store.arrowKeyTaskNavigation(on: .today), proxy: scroll)
@@ -244,11 +252,9 @@ private struct TodayPage: View {
       ? TodayPageMetrics.columnTrailingInsetBesideRail : TodayPageMetrics.columnLeadingInset
   }
 
-  /// The day's column. Its date line is Today's title, so the column insets by
-  /// the amount every other workspace's title does
-  /// (``WorkspaceHeaderTitleMetrics/titleInset``) and the title stays on one
-  /// edge when the user switches workspaces. Beside the rail its trailing
-  /// inset is the smaller one a divider needs.
+  /// The day's column. Its rows and its date line, which is Today's title,
+  /// stand on the columns of every other page (``WorkspaceTaskColumns``), so
+  /// nothing moves sideways when the user switches between pages.
   private func mainColumn(_ content: TodayColumnContent) -> some View {
     TodayColumn(store: store, content: content)
       .padding(.leading, TodayPageMetrics.columnLeadingInset)
@@ -300,22 +306,13 @@ private struct TodayPage: View {
   /// complete, defer, move, cancel, and reopen actions over the selection.
   private var todaySelectionBar: some View {
     HStack(spacing: LorvexDesign.Spacing.s) {
-      TodaySelectionActionMenu(store: store)
-      Button {
-        store.setTodaySelection([])
-      } label: {
-        Label(
-          String(
-            localized: "common.clear", defaultValue: "Clear", table: "Localizable",
-            bundle: LorvexL10n.bundle), systemImage: "xmark.circle")
-      }
-      .buttonStyle(.bordered)
-      .accessibilityIdentifier("today.selection.clear")
+      TaskSelectionControls(store: store, surface: .today)
       Spacer(minLength: 0)
     }
     .controlSize(.small)
     .padding(.horizontal, LorvexDesign.Spacing.m)
     .padding(.vertical, LorvexDesign.Spacing.xs)
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("today.selection.bar")
   }
 }
@@ -409,8 +406,8 @@ struct TodayTaskRow: View {
   var timeLabel: String? = nil
   /// See ``LorvexTaskRow/timeIsRunning``.
   var timeIsRunning = false
-  /// See ``LorvexTaskRow/chips``.
-  var chips: [LorvexTaskRowChip] = []
+  /// See ``LorvexTaskRow/pushedLabel``.
+  var pushedLabel: String? = nil
 
   var workCue: TodayWorkCue? = nil
   var isFeatured = false
@@ -436,7 +433,7 @@ struct TodayTaskRow: View {
       showsRowStart: workCue == nil || task.status == .inProgress,
       timeLabel: timeLabel,
       timeIsRunning: timeIsRunning,
-      chips: chips, style: isFeatured ? .featured : .row
+      pushedLabel: pushedLabel, style: isFeatured ? .featured : .row
     ) {
       if let workCue {
         TodayWorkActionLine(store: store, task: task, cue: workCue)

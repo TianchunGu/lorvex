@@ -1,15 +1,38 @@
 import LorvexCore
 import SwiftUI
 
+/// Which fields of an edit a person leaves as they are. It holds when the edit is read again.
+struct AssistantEditChoice {
+  private var omitted: Set<String> = []
+  private var hasChosen = false
+
+  func includes(_ field: String) -> Bool { !omitted.contains(field) }
+
+  mutating func set(_ field: String, included: Bool) {
+    hasChosen = true
+    if included { omitted.remove(field) } else { omitted.insert(field) }
+  }
+
+  func selection(of edit: AssistantEdit) -> Set<String> { edit.restorable.subtracting(omitted) }
+
+  /// Also for the last field that can be put back, once it may be one the person left out.
+  func isOffered(for edit: AssistantEdit) -> Bool {
+    edit.allowsSelection || hasChosen && edit.canUndo && !edit.isDeferral
+  }
+}
+
 /// Compare the recorded change before acting. Once committed, show the
 /// actual saved values so the historic arrow cannot imply another edit.
 struct AssistantEditComparison: View {
-  let edit: AssistantTaskEdit
+  let edit: AssistantEdit
   let result: UndoAIChangeResult?
+  let timeZone: TimeZone
   let undo: (Set<String>) -> Void
-  @State private var omitted: Set<String> = []
+  @State private var choice = AssistantEditChoice()
 
-  private var selection: Set<String> { edit.restorable.subtracting(omitted) }
+  private var selection: Set<String> { choice.selection(of: edit) }
+  private var offersChoice: Bool { choice.isOffered(for: edit) }
+  private var fields: AssistantEditFields { AssistantEditFields(edit: edit, timeZone: timeZone) }
 
   private var undoTitle: String {
     String(
@@ -19,7 +42,7 @@ struct AssistantEditComparison: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
-      if edit.allowsSelection && result == nil {
+      if offersChoice && result == nil {
         Text(
           String(
             localized: "assistant.task_edits.choose", defaultValue: "Choose what to undo",
@@ -42,8 +65,9 @@ struct AssistantEditComparison: View {
         .foregroundStyle(.secondary)
       }
       ForEach(edit.fields, id: \.self) { field in
-        if let result, let saved = result.task {
-          outcome(field, saved: saved, restored: result.reverted.contains(field))
+        if let result {
+          outcome(
+            field, saved: result.subject, restored: edit.undone.contains(field) || result.reverted.contains(field))
         } else {
           comparison(field)
         }
@@ -55,7 +79,7 @@ struct AssistantEditComparison: View {
             undo(selection)
           } label: {
             Label {
-              if edit.allowsSelection {
+              if offersChoice {
                 Text(verbatim: "\(undoTitle) (\(selection.count.formatted()))")
                   .monospacedDigit()
               } else {
@@ -75,7 +99,7 @@ struct AssistantEditComparison: View {
     .background(LorvexDesign.Palette.insetFill, in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.card))
   }
 
-  private func outcome(_ field: String, saved: LorvexTask, restored: Bool) -> some View {
+  private func outcome(_ field: String, saved: UndoAIChangeResult.Subject, restored: Bool) -> some View {
     let locked = edit.protected.contains(field) || edit.isDeferral
     return VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       HStack(alignment: .firstTextBaseline) {
@@ -97,14 +121,13 @@ struct AssistantEditComparison: View {
 
   private func comparison(_ field: String) -> some View {
     let locked = edit.protected.contains(field)
+    let before = fields.text(field, of: edit.before)
+    let after = fields.text(field, of: edit.after)
     return VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-      if edit.allowsSelection && !locked {
+      if offersChoice && !locked {
         Toggle(
           isOn: Binding(
-            get: { !omitted.contains(field) },
-            set: { included in
-              if included { omitted.remove(field) } else { omitted.insert(field) }
-            }
+            get: { choice.includes(field) }, set: { choice.set(field, included: $0) }
           )
         ) {
           Text(label(field)).font(LorvexDesign.Typography.primaryEmphasis)
@@ -118,13 +141,17 @@ struct AssistantEditComparison: View {
       }
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
         HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
-          value(field, edit.before)
+          value(field, edit.before, text: before, comparedWith: after)
           Image(systemName: "arrow.forward").foregroundStyle(.tertiary).accessibilityHidden(true)
-          value(field, edit.after)
+          value(field, edit.after, text: after, comparedWith: before)
         }
         .font(LorvexDesign.Typography.primaryText)
-        .foregroundStyle(locked || omitted.contains(field) ? .secondary : .primary)
-        if locked {
+        .foregroundStyle(locked || !choice.includes(field) ? .secondary : .primary)
+        if edit.undone.contains(field) {
+          Label(AssistantEditCopy.undone, systemImage: "checkmark.circle")
+            .foregroundStyle(LorvexDesign.Palette.accent)
+            .font(LorvexDesign.Typography.secondaryText)
+        } else if locked {
           HStack(alignment: .firstTextBaseline) {
             Label(AssistantEditCopy.keep, systemImage: "lock.fill")
               .foregroundStyle(.secondary)
@@ -138,67 +165,37 @@ struct AssistantEditComparison: View {
     }
   }
 
-  private var unavailable: String {
-    String(
-      localized: "task_detail.dependencies.unavailable", defaultValue: "Unavailable",
-      table: "Localizable", bundle: LorvexL10n.bundle)
-  }
+  private func label(_ field: String) -> String { AssistantEditFields.label(field) }
 
-  private func label(_ field: String) -> String {
-    switch field {
-    case "title":
-      String(
-        localized: "tasks.column.title", defaultValue: "Title",
-        table: "Localizable", bundle: LorvexL10n.bundle)
-    case "notes":
-      String(
-        localized: "task_detail.notes.title", defaultValue: "Notes",
-        table: "Localizable", bundle: LorvexL10n.bundle)
-    case "status":
-      String(
-        localized: "tasks.column.status", defaultValue: "Status",
-        table: "Localizable", bundle: LorvexL10n.bundle)
-    case "list": TaskDetailSentenceCopy.addList
-    case "priority": TaskDetailSentenceCopy.addPriority
-    case "estimated_minutes": TaskDetailSentenceCopy.addLength
-    case "due_date": TaskDetailSentenceCopy.addDue
-    case "planned_date": TaskDetailSentenceCopy.addWhen
-    case "available_from": TaskDetailSentenceCopy.addHideUntil
-    case "tags": TaskDetailSentenceCopy.addTag
-    case "depends_on": TaskDetailSentenceCopy.addWaitsOn
-    default: TaskDetailSentenceCopy.addReminder
+  private func textValue(_ field: String, _ text: String, comparedWith other: String?) -> Text {
+    guard let other, ["content", "notes", "description"].contains(field),
+      let change = AssistantEditExcerpt.change(in: text, comparedWith: other)
+    else { return Text(userContent: text.isEmpty ? "—" : text) }
+    var marked = AttributedString(text)
+    if let range = Range<AttributedString.Index>(change, in: marked) {
+      marked[range].inlinePresentationIntent = .stronglyEmphasized
+      marked[range].backgroundColor = LorvexDesign.Palette.selectionFill
     }
+    return Text(userContent: marked)
   }
 
-  private func value(_ field: String, _ task: LorvexTask) -> some View {
-    let text = display(field, task)
-    return Text(userContent: text.isEmpty ? "—" : text)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .textSelection(.enabled)
-  }
-
-  private func display(_ field: String, _ task: LorvexTask) -> String {
-    func day(_ value: Date?) -> String {
-      value.map { LorvexDateFormatters.string($0, template: "yMMMd", timeZone: .gmt) } ?? ""
-    }
-    switch field {
-    case "title": return task.title
-    case "notes": return task.notes
-    case "status": return task.status.localizedName
-    case "list": return task.listID.flatMap { edit.listNames[$0] } ?? unavailable
-    case "priority": return task.priority.localizedName
-    case "estimated_minutes": return task.estimatedMinutes.map { LorvexDurationFormat.minutes($0) } ?? ""
-    case "due_date": return day(task.dueDate)
-    case "planned_date":
-      let date = day(task.plannedDate)
-      guard let time = task.plannedTime else { return date }
-      return date + " · " + TodayCalmCopy.timeRange(start: time.lowerBound, end: time.upperBound)
-    case "available_from": return day(task.availableFrom)
-    case "tags": return task.tags.joined(separator: " · ")
-    case "depends_on": return task.dependsOn.map { edit.dependencyTitles[$0] ?? unavailable }.joined(separator: " · ")
-    default:
-      guard let reminder = task.reminders.first(where: { "reminders." + $0.id == field }) else { return "" }
-      return TaskReminderDateTime.displayString(reminderAt: reminder.reminderAt, timeZone: .autoupdatingCurrent)
+  private func value(
+    _ field: String, _ item: UndoAIChangeResult.Subject, text: String? = nil, comparedWith other: String? = nil
+  ) -> some View {
+    let content = text ?? fields.text(field, of: item)
+    return HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.xs) {
+      if field == "color" {
+        Image(systemName: "circle.fill")
+          .imageScale(.small)
+          .foregroundStyle(LorvexDesign.Palette.eventTint(item.color))
+          .accessibilityHidden(true)
+      }
+      if let icon = AssistantEditFields.icon(field, of: item) {
+        Image(systemName: icon).imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true)
+      }
+      textValue(field, content, comparedWith: other)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
     }
   }
 }

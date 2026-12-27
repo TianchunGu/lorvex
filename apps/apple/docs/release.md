@@ -316,10 +316,9 @@ upload. See [build 241](../../../docs/releases/1.0.7-241.md).
    that disagrees. The marketing version stays unchanged between TestFlight
    builds. Run the AppMetadata tests, commit, and push the verified source to
    GitHub. Each authorized feature batch includes this delivery step; do not
-   finish with local-only changes. Then dispatch the hosted check on that
-   commit, `gh workflow run apple-ci.yml --ref <branch>`, and read its result
-   when it finishes, about 80 minutes later; the steps below do not wait for
-   it.
+   finish with local-only changes. The hosted gate runs on that push. The
+   steps up to the upload do not wait for it; read its result before the build
+   goes to testers.
 4. `script/release_testflight.sh validate <log-dir>` archives and signs both
    channels and has App Store Connect validate each package, without
    uploading (about 15 minutes). The archives compile the working tree, so
@@ -529,10 +528,10 @@ for every build would bury the ones people choose between.
 
 Check these at the start of a maintenance session. Dates are absolute.
 
-- **TestFlight builds expire 90 days after upload.** Apple lists March 22,
-  2027 for [iOS and Mac build 254](../../../docs/releases/1.0.8-254.md)
+- **TestFlight builds expire 90 days after upload.** Apple lists March 25,
+  2027 for [iOS and Mac build 256](../../../docs/releases/1.0.8-256.md)
   in Pacific time. Allow two weeks for distribution and Beta App Review
-  by uploading a fresh build by March 8 if testers still use TestFlight.
+  by uploading a fresh build by March 11 if testers still use TestFlight.
 - **Signing material.** The Apple Distribution and Mac installer certificates,
   and every iOS and Mac App Store profile that embeds them, expire on
   2027-07-23. The current Developer ID Application certificate expires on
@@ -570,7 +569,7 @@ Check these at the start of a maintenance session. Dates are absolute.
   resolve 7.11.1. Watch the next TestFlight build for database lock errors.
 - **Crash reports.** A tester who taps Share on TestFlight's "Did Lorvex crash?"
   prompt creates a crash submission whose log App Store Connect keeps; it is the
-  only crash log a TestFlight build has. `script/testflight_crashes.py <dir>`
+  only complete crash log a TestFlight build has. `script/testflight_crashes.py <dir>`
   lists them and saves each log (the variable names `ASC_KEY_ID`,
   `ASC_ISSUER_ID`, and `ASC_KEY_PATH` come from `secrets/apple-developer.env`).
   Read the exception and termination lines first: an unfamiliar class is the
@@ -579,18 +578,32 @@ Check these at the start of a maintenance session. Dates are absolute.
   database lock as the process was suspended; builds 129 and later refuse
   database work while the process is suspended
   (`docs/development/ENGINEERING_TRAPS.md`).
-- **Validation of record.** `script/verify_swift.sh`,
-  `script/verify_static_gates.sh`, and the release scripts are the gate before
-  every push and release. The hosted `Apple CI` run is dispatched on the
-  release commit as a second check from a clean checkout on a UTC machine; it
-  takes about 80 minutes and does not hold up the upload
-  (`docs/execution/CI_RELEASE_TRIGGER_POLICY.md`).
+
+  `script/testflight_feedback.py <dir>` lists the feedback testers sent with a
+  screenshot and saves the pictures, with the same variables. Both hold private
+  content: keep `<dir>` outside the repository.
+
+  A crash nobody shared is still in the device's own diagnostics (Settings, or
+  `get_recent_logs` with `include_details` on the Mac). Its `details` name the
+  build, the system and the stack of the thread that failed, each frame as
+  `binary+offset`. With the dSYM of that build, whose UUID is under `images`:
+
+  ```bash
+  atos -arch arm64 -o Lorvex.app.dSYM/Contents/Resources/DWARF/LorvexApple \
+    -offset "$(printf 0x%x 110324)"
+  ```
+- **Validation of record.** The hosted `Apple CI` run on the release commit,
+  from a clean checkout on a UTC machine
+  (`docs/execution/CI_RELEASE_TRIGGER_POLICY.md`), and on this Mac
+  `script/verify_swift.sh --core`, `script/verify_static_gates.sh` and the
+  release scripts.
 - After publishing the Mac DMG, run
   `gh workflow run mac-release-runtime.yml -f tag='v1.0.2+199'` with the
   published tag. A fresh Apple silicon runner on macOS 15 verifies the
   download, checks Gatekeeper, launches the installed app and verifies its
   widget extension registration.
-- On the commit a mobile release is cut from, run
+- On the commit a release is cut from, run
   `gh workflow run ios-minimum-runtime.yml --ref <branch>` and look at the
-  screenshots it keeps. It opens the main screens on iOS 18, the oldest
-  system the app supports (`docs/execution/CI_RELEASE_TRIGGER_POLICY.md`).
+  screenshots it keeps. It opens the iPhone app's main screens on iOS 18 and
+  the Mac app's on macOS 15, the oldest systems they support, and on macOS 26
+  (`docs/execution/CI_RELEASE_TRIGGER_POLICY.md`).

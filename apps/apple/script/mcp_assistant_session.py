@@ -40,6 +40,7 @@ sandboxed host would open the real App Group and is refused.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -225,6 +226,9 @@ def seed(store: Store, host: Path) -> int:
     def day(offset: int) -> str:
         return (today + datetime.timedelta(days=offset)).isoformat()
 
+    def weekday(offset: int) -> str:
+        return ("MO", "TU", "WE", "TH", "FR", "SA", "SU")[(today + datetime.timedelta(days=offset)).weekday()]
+
     def done_at(offset: int, hour: int) -> str:
         local = datetime.datetime.combine(today + datetime.timedelta(days=offset), datetime.time(hour, 0), zone)
         return local.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -264,10 +268,10 @@ def seed(store: Store, host: Path) -> int:
         return task(text, raw_input=text)
 
     tasks = [
-        task("Send Q4 roadmap draft to Priya", "Work", due_date=day(0), priority=1, estimated_minutes=60),
+        task("Send roadmap draft to Priya", "Work", due_date=day(0), priority=1, estimated_minutes=60),
         task("Review Dana's pricing proposal", "Work", due_date=day(-1), priority=2, estimated_minutes=30),
         task(
-            "Prepare slides for Wednesday's customer call",
+            "Prepare slides for the Northwind call",
             "Work",
             due_date=day(1),
             priority=1,
@@ -275,7 +279,7 @@ def seed(store: Store, host: Path) -> int:
             checklist=["Outline", "Usage charts", "Pricing slide", "Dry run"],
         ),
         task("Reply to legal about the vendor contract", "Work", due_date=day(-3), priority=1, estimated_minutes=20),
-        task("File October expense report", "Work", due_date=day(-4), priority=3, estimated_minutes=15),
+        task("File last month's expense report", "Work", due_date=day(-4), priority=3, estimated_minutes=15),
         task(
             "Write interview feedback for the backend candidate",
             "Work",
@@ -283,7 +287,7 @@ def seed(store: Store, host: Path) -> int:
             priority=2,
             estimated_minutes=25,
         ),
-        task("Draft 2027 hiring plan", "Work", due_date=day(-2), priority=2, estimated_minutes=90),
+        task("Draft next year's hiring plan", "Work", due_date=day(-2), priority=2, estimated_minutes=90),
         task("Update onboarding doc for new PMs", "Work", priority=3),
         task("Get offsite budget approved", "Work", due_date=day(2), priority=2, estimated_minutes=20),
         task("Book team offsite venue", "Work", due_date=day(10), priority=2, estimated_minutes=45),
@@ -294,7 +298,7 @@ def seed(store: Store, host: Path) -> int:
             status="in_progress",
             priority=2,
             estimated_minutes=45,
-            notes="Q3 vs Q4 cohorts. Half done: enterprise segment left.",
+            notes="Last two quarters' cohorts. Half done: enterprise segment left.",
         ),
         task("Follow up with Acme on renewal", "Work", due_date=day(4), priority=1, estimated_minutes=15),
         task("Clean up the Jira backlog", "Work", status="someday"),
@@ -307,9 +311,9 @@ def seed(store: Store, host: Path) -> int:
         task("Buy birthday gift for Mom", "Home", due_date=day(5), priority=2),
         task("Pay electricity bill", "Home", due_date=day(1), priority=2, estimated_minutes=5),
         task("Fix the squeaky door", "Home", status="someday"),
-        task("Plan Thanksgiving menu", "Home", due_date=day(1), priority=2, estimated_minutes=30),
+        task("Plan the birthday dinner menu", "Home", due_date=day(1), priority=2, estimated_minutes=30),
         task("Take out recycling", "Home", due_date=day(1), estimated_minutes=5),
-        task("Order turkey", "Home", status="completed", completed_at=done_at(-2, 10)),
+        task("Order the birthday cake", "Home", status="completed", completed_at=done_at(-2, 10)),
         task("Edit episode 12 audio", "Podcast", due_date=day(5), priority=2, estimated_minutes=120),
         task("Write show notes for episode 12", "Podcast", due_date=day(6), estimated_minutes=40),
         task("Email guest for episode 14 scheduling", "Podcast", due_date=day(0), priority=2),
@@ -325,7 +329,7 @@ def seed(store: Store, host: Path) -> int:
         captured("ask Priya about budget for a contractor"),
         captured("passport renewal???"),
         captured("idea: weekly digest email for customers"),
-        captured("book flights for December trip"),
+        captured("book flights for the spring trip"),
         captured("Dana mentioned a new analytics vendor, check it"),
         captured("cancel gym membership"),
         captured("thank-you note to Lee"),
@@ -357,13 +361,13 @@ def seed(store: Store, host: Path) -> int:
             },
         )
         # Deferred twice and then planned for today, so it reads as work that keeps slipping.
-        hiring_plan = ids["Draft 2027 hiring plan"]
+        hiring_plan = ids["Draft next year's hiring plan"]
         call("defer_task", {"id": hiring_plan, "until_date": day(1), "structured_reason": "low_energy"})
         call("defer_task", {"id": hiring_plan, "until_date": day(2), "structured_reason": "not_today"})
         call("update_task", {"id": hiring_plan, "planned_date": day(0)})
         call(
             "set_task_recurrence",
-            {"task_id": ids["Take out recycling"], "recurrence": {"freq": "WEEKLY", "byday": ["TU"]}},
+            {"task_id": ids["Take out recycling"], "recurrence": {"freq": "WEEKLY", "byday": [weekday(1)]}},
         )
         call(
             "set_task_ai_notes",
@@ -381,16 +385,21 @@ def seed(store: Store, host: Path) -> int:
             entry["all_day"] = True
         return entry
 
+    # A weekly event starts on one of its own weekdays.
+    def weekly(title: str, start: str, end: str, weekdays: list[str]) -> dict:
+        first = next(offset for offset in range(7) if weekday(offset) in weekdays)
+        return event(title, first, start, end, recurrence={"freq": "WEEKLY", "byday": weekdays})
+
     events = [
-        event("Team standup", 0, "09:30", "09:45", recurrence={"freq": "WEEKLY", "byday": ["MO", "TU", "WE"]}),
+        weekly("Team standup", "09:30", "09:45", ["MO", "TU", "WE"]),
         event("1:1 with Sam", 0, "14:00", "14:30"),
-        event("School pickup", 0, "17:15", "17:45", recurrence={"freq": "WEEKLY", "byday": ["MO", "WE"]}),
+        weekly("School pickup", "17:15", "17:45", ["MO", "WE"]),
         event("Product review", 1, "10:00", "11:30"),
         event("Lunch with Alex", 1, "12:30", "13:30", location="Tartine"),
         event("Interview: backend candidate (debrief)", 1, "15:00", "15:30"),
         event("Customer call: Northwind", 2, "11:00", "12:00"),
         event("Budget review with finance", 2, "15:00", "16:00"),
-        event("Thanksgiving", 3),
+        event("Public holiday", 3),
         event("Day off", 4),
         event("Record episode 13", 5, "10:00", "11:30"),
         event("Quarterly planning", 7, "13:00", "16:00"),
@@ -443,6 +452,13 @@ def seed(store: Store, host: Path) -> int:
     )
     print("overview stats:", json.dumps(call("get_overview", {}).get("stats")))
     client.close()
+    # What the app writes on a Mac with iCloud sync off. Without a report the server
+    # says that it cannot tell, which a person's Mac says only before the first launch.
+    report = {"mode": "off", "state": "stopped", "reportedAt": done_at(0, 8)}
+    with contextlib.closing(sqlite3.connect(store.database)) as database, database:
+        database.execute(
+            "INSERT INTO device_state (key, value) VALUES ('cloud_sync_app_report', ?)", (json.dumps(report),)
+        )
     return failures
 
 

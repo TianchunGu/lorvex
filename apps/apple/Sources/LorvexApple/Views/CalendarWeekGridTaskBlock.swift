@@ -1,17 +1,15 @@
 import LorvexCore
 import SwiftUI
 
-/// A timed task on the week grid, drawn at its time in the accent tint. It
-/// borrows the task row's vocabulary rather than the event block's: a leading
-/// circle that completes the task, and the calendar task surface
-/// (`lorvexCalendarTaskSurface`, a hollow dashed outline) instead of an
-/// event's solid fill and rail, so time set aside for the user's own work never
-/// reads like a meeting. The block opens the task. Dragging it moves the
-/// task's time and day (``taskMoveGesture(for:dayIndex:totalDays:columnWidth:)``),
-/// and dragging its top or bottom edge changes its start or end
+/// A timed task on the week grid, drawn at its time in the task row's
+/// vocabulary: its circle, which completes it
+/// (``CalendarTaskCompletionCircle``), on the plain card tasks wear on a
+/// calendar (`lorvexCalendarTaskSurface`). The block opens the task. Dragging
+/// it moves the task's time and day
+/// (``taskMoveGesture(for:dayIndex:totalDays:columnWidth:)``), and dragging
+/// its top or bottom edge changes its start or end
 /// (``taskResizeGesture(for:dayIndex:edge:)``); both leave a finished task's
-/// block alone. A time is also set in the task's detail or by suggested times
-/// on Today. While a drag is under way the block reads the time its release
+/// block alone. While a drag is under way the block reads the time its release
 /// would give it. A block in a lane that overlap has narrowed below
 /// ``LorvexDesign/CalendarMetrics/compactLaneWidth`` drops the circle and the
 /// time line and shows its title alone, with the full label as its tooltip; its
@@ -69,18 +67,22 @@ extension CalendarWeekGridView {
             startMinutes: landed?.lowerBound ?? block.startMin,
             endMinutes: landed?.upperBound ?? block.endMin),
           isDone: block.isDone, handoff: handoff,
+          titleFont: CalendarEventBlockMetrics.titleFont(
+            days: totalDays, lanes: block.laneCount, height: renderedHeight),
           verticalPadding: CalendarEventBlockMetrics.verticalPadding
         ) {
-          taskCompletionCircle(for: block.task)
+          CalendarTaskCompletionCircle(store: store, task: block.task)
             .accessibilityIdentifier("calendar.weekgrid.taskBlock.complete")
         }
       }
     }
+    .frame(maxWidth: LorvexDesign.TextColumn.page, alignment: .leading)
     .padding(.leading, LorvexDesign.Spacing.xs)
     .padding(
       .trailing,
       isCompact ? CalendarEventBlockMetrics.compactTrailingPadding : CalendarEventBlockMetrics.horizontalPadding
     )
+    .lorvexCalendarScrollingLabel(blockHeight: renderedHeight)
     .frame(
       width: blockWidth,
       height: renderedHeight,
@@ -91,8 +93,7 @@ extension CalendarWeekGridView {
       isDone: block.isDone,
       isEmphasized: isRunning || isSelected,
       cornerRadius: CalendarEventBlockMetrics.cornerRadius,
-      lineWidth: isSelected ? 1.5 : 1,
-      hidesContentBeneath: true
+      lineWidth: isSelected ? 1.5 : 1
     )
     .calendarPointingHandCursor()
     .onHover { inside in
@@ -151,7 +152,7 @@ extension CalendarWeekGridView {
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .accessibilityLabel(label)
     .accessibilityAction { openTask(block.task) }
-    .accessibilityAction(named: taskCompletionLabel(isDone: block.isDone)) {
+    .accessibilityAction(named: CalendarTaskCompletionCircle.label(isDone: block.isDone)) {
       toggleCompletion(of: block.task)
     }
     .accessibilitySortPriority(
@@ -159,35 +160,6 @@ extension CalendarWeekGridView {
         dayIndex: dayIndex, totalDays: totalDays, startMinutes: block.startMin)
     )
     .accessibilityIdentifier("calendar.weekgrid.taskBlock")
-  }
-
-  /// The leading circle a task carries on the grid, in a timed block or an
-  /// all-day pill: the same checkbox a task row carries, so completing a task
-  /// from the calendar is one click. A done task shows the filled circle with
-  /// its check. The circle keeps its glyph's own height, so it sits on the
-  /// baseline of the title beside it.
-  func taskCompletionCircle(for task: LorvexTask) -> some View {
-    let isDone = task.status == .completed
-    let label = taskCompletionLabel(isDone: isDone)
-    return Button {
-      toggleCompletion(of: task)
-    } label: {
-      Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-        .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
-        .foregroundStyle(LorvexDesign.Palette.accent.opacity(isDone ? 0.7 : 0.85))
-        .frame(width: 16)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .help(label)
-    .accessibilityLabel(label)
-  }
-
-  /// The name of the action that completes an open task or reopens a done one.
-  func taskCompletionLabel(isDone: Bool) -> String {
-    isDone
-      ? String(localized: "common.reopen", defaultValue: "Reopen", table: "Localizable", bundle: LorvexL10n.bundle)
-      : String(localized: "common.complete", defaultValue: "Complete", table: "Localizable", bundle: LorvexL10n.bundle)
   }
 
   func toggleCompletion(of task: LorvexTask) {
@@ -200,5 +172,62 @@ extension CalendarWeekGridView {
     guard day.dayKey == store.logicalTodayDateString, let now = store.nowMinutesInProductDay
     else { return false }
     return block.startMin <= now && now < block.endMin
+  }
+}
+
+/// A draft can open the real task. It has no completion control, drag
+/// gesture, resize handle or context menu that could act on its proposed time.
+struct TodaySuggestedBlock: View {
+  let block: CalendarGridTaskBlock
+  let laneWidth: CGFloat
+  let openTask: (LorvexTask) -> Void
+
+  var body: some View {
+    let hourHeight = CalendarWeekGridMetrics.hourHeight
+    let height = CGFloat(block.drawnEndMin - block.startMin) / 60 * hourHeight
+    let shape = RoundedRectangle(cornerRadius: CalendarEventBlockMetrics.cornerRadius, style: .continuous)
+    let label = lorvexDotJoined([
+      TodayCalmCopy.suggestionTitle,
+      calendarTimedTaskAccessibilityLabel(
+        title: block.task.title, startMinutes: block.startMin, endMinutes: block.endMin),
+    ])
+    return Button {
+      openTask(block.task)
+    } label: {
+      LorvexCalendarBlockText(
+        title: block.task.title, time: lorvexClockTimeLabel(minutes: block.startMin),
+        range: lorvexClockRangeLabel(startMinutes: block.startMin, endMinutes: block.endMin),
+        handoff: ScheduleHandoff(task: block.task, label: TaskDisplayText.delegation),
+        verticalPadding: CalendarEventBlockMetrics.verticalPadding
+      ) {
+        Image(systemName: "calendar.badge.clock")
+          .font(LorvexDesign.Typography.tertiaryText)
+          .foregroundStyle(.tint)
+      }
+      .padding(.leading, LorvexDesign.Spacing.s)
+      .padding(.trailing, LorvexDesign.Spacing.xs)
+      .frame(width: max(laneWidth - CalendarEventBlockMetrics.laneGap, 8), height: height, alignment: .topLeading)
+      .clipped()
+      .background(LorvexDesign.Palette.accent.opacity(0.09), in: shape)
+      .overlay(alignment: .leading) {
+        Path { path in
+          path.move(to: CGPoint(x: 1.5, y: 0))
+          path.addLine(to: CGPoint(x: 1.5, y: height))
+        }
+        .stroke(LorvexDesign.Palette.accent, style: StrokeStyle(lineWidth: 3, dash: [4, 2]))
+        .frame(width: 3, height: height)
+        .allowsHitTesting(false)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .calendarPointingHandCursor()
+    .accessibilityLabel(label)
+    .accessibilityIdentifier("today.rail.suggestion")
+    .accessibilitySortPriority(
+      CalendarWeekGridView.accessibilitySortPriority(dayIndex: 0, totalDays: 1, startMinutes: block.startMin)
+    )
+    .help(label)
+    .offset(x: CGFloat(block.lane) * laneWidth, y: CGFloat(block.startMin) / 60 * hourHeight)
   }
 }

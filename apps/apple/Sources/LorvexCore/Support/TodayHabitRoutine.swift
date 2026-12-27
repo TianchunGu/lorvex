@@ -52,6 +52,10 @@
               } label: {
                 HStack(spacing: LorvexDesign.Spacing.s) {
                   Image(systemName: RoutineCopy.symbol(period)).foregroundStyle(.secondary)
+                    #if os(macOS)
+                      .frame(width: Self.ringDiameter)
+                      .padding(.trailing, LorvexDesign.Spacing.m - LorvexDesign.Spacing.s)
+                    #endif
                   Text(RoutineCopy.name(period)).font(LorvexDesign.Typography.pageLabel)
                   let eligible = rows.filter { !$0.isSkipped }
                   if !eligible.isEmpty {
@@ -86,6 +90,7 @@
               }
               #if os(macOS)
                 .menuStyle(.borderlessButton)
+                .tint(.secondary)
               #endif
               .menuIndicator(.hidden).fixedSize()
               .accessibilityLabel(RoutineCopy.actions)
@@ -125,6 +130,11 @@
           .accessibilityIdentifier("today.routine.setup")
         }
       }
+      #if os(macOS)
+        // The rings stand in the task rows' circle column, the names in
+        // their text column.
+        .padding(.horizontal, LorvexDesign.Spacing.s)
+      #endif
       .frame(maxWidth: .infinity, alignment: .leading)
       .onChange(of: current) { _, _ in
         selection = nil
@@ -163,14 +173,14 @@
             LorvexHabitCheckRing(
               fraction: Double(count) / Double(target),
               tint: done ? LorvexDesign.Palette.done : LorvexHabitPalette.baseColor(for: habit),
-              diameter: 26, symbol: LorvexSymbol.name(for: habit.icon, fallback: "repeat"),
+              diameter: Self.ringDiameter, symbol: LorvexSymbol.name(for: habit.icon, fallback: "repeat"),
               segments: target, isSkipped: habit.isSkipped)
             Text(userContent: habit.name)
               .foregroundStyle(done || habit.isSkipped ? Color.secondary : .primary)
             Spacer(minLength: 0)
             if habit.isSkipped {
               Text(RoutineCopy.skipped).foregroundStyle(.secondary)
-            } else if target > 1 {
+            } else if habit.usesCheckInCount {
               Text(verbatim: "\(count.formatted())/\(target.formatted())").monospacedDigit()
                 .foregroundStyle(.secondary)
             }
@@ -178,17 +188,17 @@
           .frame(minHeight: Self.rowHeight).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(writing || (done && target > 1))
+        .disabled(writing || (done && habit.usesCheckInCount))
         .accessibilityValue(done ? RoutineCopy.done : "")
         .accessibilityIdentifier("today.routine.check.\(habit.id)")
-        if LorvexHabitSkip.action(for: habit) != nil || (target > 1 && count > 0) {
+        if LorvexHabitSkip.action(for: habit) != nil || (habit.usesCheckInCount && count > 0) {
           Menu {
             if let action = LorvexHabitSkip.action(for: habit) {
               Button(action == .skip ? RoutineCopy.skip : RoutineCopy.unskip) {
                 write { await skip(habit) }
               }
             }
-            if target > 1 && count > 0 {
+            if habit.usesCheckInCount && count > 0 {
               Button(RoutineCopy.undoOne) { write { await undoOne(habit) } }
             }
           } label: {
@@ -206,6 +216,12 @@
         }
       }
     }
+
+    #if os(macOS)
+      private static let ringDiameter: CGFloat = 24
+    #else
+      private static let ringDiameter: CGFloat = 26
+    #endif
 
     private static var rowHeight: CGFloat {
       #if os(iOS)

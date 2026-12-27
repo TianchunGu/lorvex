@@ -19,6 +19,7 @@ struct MobileCalendarColumnHeaders: View {
   let todayKey: String
   let gutterWidth: CGFloat
   var circlesToday = true
+  var chosenDay: Date? = nil
   var onOpenDay: ((Date) -> Void)? = nil
   @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -39,7 +40,7 @@ struct MobileCalendarColumnHeaders: View {
           }
           .buttonStyle(.plain)
           .accessibilityLabel(spokenDay)
-          .accessibilityAddTraits(.isButton)
+          .accessibilityAddTraits(isChosen(day) ? [.isButton, .isSelected] : .isButton)
         } else {
           // The weekday and the date are one stop that names the day, so a
           // swipe reads the columns left to right rather than every weekday
@@ -55,20 +56,22 @@ struct MobileCalendarColumnHeaders: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
+  private func isChosen(_ day: CalendarGridDay) -> Bool {
+    chosenDay.map { calendar.isDate($0, inSameDayAs: day.date) } ?? false
+  }
+
   private func label(for day: CalendarGridDay) -> some View {
+    let selected = isChosen(day)
+    let todayCircled = circlesToday && (chosenDay == nil || selected)
     let isToday = day.dayKey == todayKey
     let sidewaysPhone = verticalSizeClass == .compact
     let circle: CGFloat = sidewaysPhone ? 24 : 28
     let weekday = Text(LorvexDateFormatters.string(day.date, template: "EEE", timeZone: calendar.timeZone))
       .font(LorvexDesign.Typography.tertiaryText)
       .foregroundStyle(isToday ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-    let number = Text(LorvexDateFormatters.dayNumber(day.date, timeZone: calendar.timeZone))
-      .font(LorvexDesign.Typography.secondaryText.weight(.semibold).monospacedDigit())
-      .foregroundStyle(
-        isToday ? (circlesToday ? AnyShapeStyle(.white) : AnyShapeStyle(.tint)) : AnyShapeStyle(.primary)
-      )
-      .frame(width: circle, height: circle)
-      .background { if isToday && circlesToday { Circle().fill(.tint) } }
+    let number = MobileCalendarDayNumber(
+      date: day.date, calendar: calendar, size: circle, isToday: isToday,
+      circled: selected || (isToday && todayCircled), emphasized: true)
     return Group {
       if sidewaysPhone {
         HStack(spacing: LorvexDesign.Spacing.xs) {
@@ -99,7 +102,7 @@ struct MobileCalendarAllDayStrip: View {
   let onTapEvent: (CalendarTimelineEvent) -> Void
   /// Deletes an all-day event from its pill's context menu, asking first.
   let deletion: MobileCalendarEventDeletion
-  var onOpenWeekTasks: ((MobileCalendarWeekTasks) -> Void)? = nil
+  var onOpenWeekItems: ((MobileCalendarWeekItems) -> Void)? = nil
   let onTapTask: (LorvexTask) -> Void
   let onToggleTask: (LorvexTask) -> Void
   let onDropTask: (LorvexTaskRef, Date) -> Void
@@ -137,8 +140,13 @@ struct MobileCalendarAllDayStrip: View {
   /// chosen can be run off the main thread, where its main-actor closure traps.
   var body: some View {
     let hasContent = Self.hasContent(columns)
-    MobileScrollCapLayout(maxHeight: baseMaxHeight * (horizontalSizeClass == .regular ? 2 : 1)) {
-      ScrollView(.vertical) { rows(hasContent: hasContent) }
+    let spanRows = pageWidth > gutterWidth && columns.count > 1 ? CalendarAllDaySpans.rows(in: columns) : []
+    // Two wrapping bars can leave half a task button under the fade.
+    // Allow two more lines only when they are needed in a narrow week.
+    let narrowWeek = isCompact && columns.count == 7 && horizontalSizeClass != .regular
+    let allowance = narrowWeek && spanRows.count > 1 ? 2 * cellMinHeight : 0
+    MobileScrollCapLayout(maxHeight: baseMaxHeight * (horizontalSizeClass == .regular ? 2 : 1) + allowance) {
+      ScrollView(.vertical) { rows(hasContent: hasContent, spanRows: spanRows) }
         .scrollBounceBehavior(.basedOnSize)
         .onScrollGeometryChange(for: Bool.self) { scroll in
           scroll.contentOffset.y + scroll.containerSize.height < scroll.contentSize.height - 1
@@ -165,8 +173,7 @@ struct MobileCalendarAllDayStrip: View {
       bundle: MobileL10n.bundle)
   }
 
-  private func rows(hasContent: Bool) -> some View {
-    let spanRows = pageWidth > gutterWidth && columns.count > 1 ? CalendarAllDaySpans.rows(in: columns) : []
+  private func rows(hasContent: Bool, spanRows: [[CalendarAllDaySpans.Span]]) -> some View {
     let spansByColumn = spanRows.joined().reduce(into: [Int: Set<String>]()) { result, span in
       for column in span.columns {
         result[column, default: []].insert(span.event.id)
@@ -218,12 +225,16 @@ struct MobileCalendarAllDayStrip: View {
     let isFree = dayEvents.isEmpty && day.scheduledTasks.isEmpty
     let namingDay = columns.count > 1 ? day : nil
     return VStack(spacing: LorvexDesign.Spacing.xxs) {
-      ForEach(dayEvents) { event in
-        eventPill(event, on: day)
+      let narrowWeek = isCompact && columns.count == 7
+      let groupEvents = narrowWeek && dayEvents.count > 1 && onOpenWeekItems != nil
+      if !groupEvents {
+        ForEach(dayEvents) { event in
+          eventPill(event, on: day)
+        }
       }
-      if isCompact, columns.count == 7, day.scheduledTasks.count > 1, let onOpenWeekTasks {
-        MobileCalendarWeekTaskButton(
-          day: day, calendar: calendar, open: onOpenWeekTasks)
+      if narrowWeek, groupEvents || day.scheduledTasks.count > 1, let onOpenWeekItems {
+        MobileCalendarWeekItemButton(
+          day: day, events: groupEvents ? dayEvents : [], calendar: calendar, open: onOpenWeekItems)
       } else {
         LazyVStack(spacing: LorvexDesign.Spacing.xxs) {
           ForEach(day.scheduledTasks) { task in
@@ -289,9 +300,9 @@ struct MobileCalendarAllDayStrip: View {
 
   /// A task in the all-day strip speaks the timed blocks' task vocabulary,
   /// never an event pill's fill and rail: a leading ring that completes it,
-  /// on the calendar task surface. A finished task stays, struck through and
-  /// faded, as the day's record. A task past its due day ends with the
-  /// overdue clock Today's rows use, since the ring's tint already speaks for
+  /// on the plain card tasks wear on a calendar. A finished task stays, struck
+  /// through and faded, as the day's record. A task past its due day ends with the
+  /// overdue flag Today's rows use, since the ring's tint already speaks for
   /// priority. The pill opens the task. A compact pill (`isCompact`) keeps
   /// only its title, in the overdue color when the task is overdue; its
   /// context menu still completes it.
@@ -301,7 +312,7 @@ struct MobileCalendarAllDayStrip: View {
     let toggleLabel = MobileTaskActionCopy.completionToggle(isDone: isDone)
     return HStack(spacing: LorvexDesign.Spacing.xxs) {
       if !isCompact {
-        MobileCalendarTaskRing(isDone: isDone, font: LorvexDesign.Typography.tertiaryText, width: 18) {
+        MobileCalendarTaskRing(task: task, font: LorvexDesign.Typography.tertiaryText, width: 18) {
           onToggleTask(task)
         }
       }
@@ -316,7 +327,7 @@ struct MobileCalendarAllDayStrip: View {
         )
         .frame(maxWidth: .infinity, alignment: .leading)
       if isOverdue, !isCompact {
-        Image(systemName: "clock.badge.exclamationmark")
+        Image(systemName: "flag.fill")
           .font(LorvexDesign.Typography.tertiaryText)
           .foregroundStyle(LorvexDesign.Palette.overdue)
       }

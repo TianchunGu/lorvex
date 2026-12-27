@@ -76,6 +76,7 @@ final class StubCoreService: @unchecked Sendable, LorvexCoreServicing, EnvelopeS
   /// Optional deterministic task-read seam for detached-window race tests. The
   /// value is captured before the gate suspends, modelling a stale read that
   /// completes after the window closes or changes generation.
+  var loadTaskError: LorvexCoreError?
   var loadTaskOverride: LorvexTask?
   var loadTaskGate: (@Sendable () async -> Void)?
   var weeklySnapshotReadGate: (@Sendable (String?) async throws -> Void)?
@@ -90,6 +91,8 @@ final class StubCoreService: @unchecked Sendable, LorvexCoreServicing, EnvelopeS
   /// read, so a test can observe store state while a task-list read (a loaded
   /// Tasks workspace reloading after a mutation) is in flight.
   var listTasksGate: (@Sendable () async -> Void)?
+  /// Called with the words of a task search before it is answered.
+  var searchTasksGate: (@Sendable (String) async throws -> Void)?
   /// Optional async barrier invoked inside `loadWidgetStatsSource` and
   /// `loadWidgetSnapshotSource` before the delegated read, so a test can observe
   /// store state while the fan-out's read of the actionable tasks (it serves the
@@ -106,7 +109,7 @@ final class StubCoreService: @unchecked Sendable, LorvexCoreServicing, EnvelopeS
   var createTaskGate: (@Sendable () async -> Void)?
   /// Optional async barrier invoked inside `updateTask(_:)` (the draft form)
   /// before the delegated write, so a test can hold a task write mid-flight.
-  var updateTaskGate: (@Sendable () async -> Void)?
+  var updateTaskGate: (@Sendable () async throws -> Void)?
   /// Optional async barrier invoked inside `addTaskChecklistItem` before the
   /// delegated write, and an error it throws in place of the write.
   var addTaskChecklistItemGate: (@Sendable () async -> Void)?
@@ -150,6 +153,7 @@ final class StubCoreService: @unchecked Sendable, LorvexCoreServicing, EnvelopeS
   var loadCalendarTimelineCallCount = 0
   var loadCalendarSearchIndexCallCount = 0
   var loadCalendarTimelineError: LorvexCoreError?
+  var searchCalendarEventsError: LorvexCoreError?
   var loadCalendarTimelineGate: (@Sendable (String, String) async -> Void)?
   var forwardsCalendarCreates = false
   var forwardsCalendarUpdates = false
@@ -192,11 +196,13 @@ final class StubCoreService: @unchecked Sendable, LorvexCoreServicing, EnvelopeS
   func loadSearchIndexTasks() async throws -> [TaskSearchIndexEntry] {
     try await preview.loadSearchIndexTasks()
   }
-  func loadWidgetSnapshotSource(date: String?) async throws -> WidgetSnapshotSource {
+  func loadWidgetSnapshotSource(
+    date: String?, includesNextDay: Bool
+  ) async throws -> WidgetSnapshotSource {
     // The fan-out's one read of the actionable tasks serves the badge and the
     // widget snapshot, so the gate that marks it sits here as well.
     await widgetStatsGate?()
-    return try await preview.loadWidgetSnapshotSource(date: date)
+    return try await preview.loadWidgetSnapshotSource(date: date, includesNextDay: includesNextDay)
   }
   func batchCancelTasksInList(listID: LorvexList.ID, statuses: [String]?, cancelSeries: Bool)
     async throws -> [LorvexTask]

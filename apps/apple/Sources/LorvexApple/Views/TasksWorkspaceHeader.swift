@@ -22,6 +22,7 @@ struct TaskSearchCount: Equatable {
 
 struct TasksWorkspaceHeader: View {
   let store: AppStore
+  var searchAllTasks: LorvexEmptyStateAction? = nil
   let title: String
   let subtitle: String
   let icon: String
@@ -29,16 +30,53 @@ struct TasksWorkspaceHeader: View {
 
   var body: some View {
     WorkspacePlanHeaderChrome {
-      if let priority = store.taskWorkspacePriorityFilter {
+      if store.taskWorkspaceSelectionCount > 1 {
+        HStack(spacing: LorvexDesign.Spacing.s) {
+          identity
+          Spacer(minLength: 0)
+          if let priority = store.taskWorkspacePriorityFilter {
+            removeFilter(priority, showsTitle: false)
+          }
+          TaskSelectionControls(store: store, surface: .taskWorkspace)
+            .layoutPriority(1)
+        }
+      } else if let priority = store.taskWorkspacePriorityFilter {
         // Measure the full row together. A label that fits the button
         // alone can still push the title outside the workspace margins.
         ViewThatFits(in: .horizontal) {
           filteredHeader(priority, showsTitle: true)
           filteredHeader(priority, showsTitle: false)
         }
+      } else if let searchAllTasks {
+        ViewThatFits(in: .horizontal) {
+          scopedHeader(searchAllTasks, showsTitle: true)
+          scopedHeader(searchAllTasks, showsTitle: false)
+        }
       } else {
         identity
       }
+    }
+  }
+
+  private func scopedHeader(_ action: LorvexEmptyStateAction, showsTitle: Bool) -> some View {
+    HStack(spacing: LorvexDesign.Spacing.s) {
+      // Allow the title to yield its unused space before dropping the action label.
+      identity
+        .frame(idealWidth: WorkspaceHeaderTitleMetrics.minimumIdentityWidth, alignment: .leading)
+      Spacer(minLength: 0)
+      Button(action: action.handler) {
+        HStack(spacing: LorvexDesign.Spacing.xs) {
+          Image(systemName: action.systemImage)
+          if showsTitle { Text(action.title).lineLimit(1) }
+        }
+        .fixedSize()
+        .font(LorvexDesign.Typography.secondaryText)
+        .foregroundStyle(.tint)
+      }
+      .buttonStyle(WorkspaceToolbarButtonStyle())
+      .accessibilityLabel(action.title)
+      .accessibilityIdentifier("tasks.header.searchAll")
+      .help(action.title)
     }
   }
 
@@ -47,9 +85,10 @@ struct TasksWorkspaceHeader: View {
       title: title,
       subtitle: subtitle,
       icon: icon,
-      accessibilityIdentifier: "tasks.header.identity"
+      accessibilityIdentifier: "tasks.header.identity",
+      sharesSpaceWithSelection: store.taskWorkspaceSelectionCount > 1
     ) {
-      if store.hasActiveSearch, store.taskWorkspaceLoadFailureMessage == nil {
+      if store.hasActiveSearch, store.taskWorkspaceSelectionCount <= 1, store.taskWorkspaceLoadFailureMessage == nil {
         searchSummary
       }
     }
@@ -71,13 +110,15 @@ struct TasksWorkspaceHeader: View {
       table: "Localizable", bundle: LorvexL10n.bundle)
     let query = store.trimmedSearchText
     return HStack(spacing: LorvexDesign.Spacing.s) {
-      Image(systemName: "chevron.forward")
-        .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
-        .foregroundStyle(.tertiary)
-        .accessibilityHidden(true)
-      ViewThatFits(in: .horizontal) {
-        Text(results).lineLimit(1)
-        Image(systemName: "magnifyingglass").accessibilityLabel(results)
+      if searchAllTasks == nil {
+        Image(systemName: "chevron.forward")
+          .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+        ViewThatFits(in: .horizontal) {
+          Text(results).lineLimit(1)
+          Image(systemName: "magnifyingglass").accessibilityLabel(results)
+        }
       }
       if let count {
         Text(verbatim: count.label)
@@ -302,61 +343,5 @@ enum TasksAuditSortColumn: CaseIterable {
     case .due: KeyPathComparator(\.dueDate, comparator: OptionalDateComparator(), order: order)
     case .list: KeyPathComparator(\.listID, comparator: ListNameComparator(namesByID: listNames), order: order)
     }
-  }
-}
-
-/// Batch actions over the multi-selected queue rows, shown in the toolbar only
-/// while more than one row is selected.
-struct TasksSelectionActionMenu: View {
-  @Bindable var store: AppStore
-  @Environment(\.undoManager) private var undoManager
-
-  var body: some View {
-    Menu {
-      TaskBatchActionMenuContent(
-        store: store,
-        selectionSurface: .taskWorkspace,
-        canActOnSelection: store.taskWorkspaceSelectedTasks.contains {
-          $0.status.isActive
-        },
-        canReopenSelection: store.taskWorkspaceSelectedTasks.contains {
-          $0.status.isResolved
-        },
-        canMoveSelectionToSomeday: store.taskWorkspaceSelectedTasks.contains { $0.status == .open },
-        complete: { Task { await store.completeTaskWorkspaceSelection(undoManager: undoManager) } },
-        deferToTomorrow: { Task { await store.deferTaskWorkspaceSelection(undoManager: undoManager) } },
-        cancel: { Task { await store.cancelTaskWorkspaceSelection() } },
-        reopen: { Task { await store.reopenTaskWorkspaceSelection() } },
-        moveToSomeday: { Task { await store.markTaskWorkspaceSelectionSomeday(undoManager: undoManager) } },
-        move: { listID in
-          Task { await store.moveTaskWorkspaceSelection(toListID: listID, undoManager: undoManager) }
-        }
-      )
-    } label: {
-      Label(
-        selectionActionsLabel,
-        systemImage: "checklist.checked"
-      )
-      .labelStyle(.titleAndIcon)
-    }
-    .help(selectionActionsLabel)
-    .accessibilityLabel(selectionActionsAccessibilityLabel)
-    .accessibilityIdentifier("tasks.header.selectionActions")
-  }
-
-  private var selectionActionsLabel: String {
-    String(
-      localized: "tasks.header.selection_actions",
-      defaultValue: "Selection Actions",
-      table: "Localizable",
-      bundle: LorvexL10n.bundle
-    )
-  }
-
-  private var selectionActionsAccessibilityLabel: String {
-    String(
-      localized: "tasks.selection.count",
-      defaultValue: "\(store.taskWorkspaceSelectionCount) selected",
-      table: "Localizable", bundle: LorvexL10n.bundle)
   }
 }

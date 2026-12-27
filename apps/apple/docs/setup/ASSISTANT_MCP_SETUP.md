@@ -39,6 +39,15 @@ skills: `/lorvex:plan-day`, `/lorvex:capture`, `/lorvex:daily-review`,
 Lorvex to Claude Code by hand earlier, remove that entry with
 `claude mcp remove lorvex` so the tools are not listed twice.
 
+**Claude desktop app: one step**
+
+Open **Lorvex** → **Settings** → **Assistant** and click **Add…** beside
+**Claude**. Claude shows what the extension is and asks before installing it. The
+row appears on a Mac that has the Claude app. The extension holds a launcher that
+finds the installed Lorvex by itself, so moving or updating the app does not break
+the connection. If you added Lorvex to `claude_desktop_config.json` earlier, remove
+that entry so the tools are not listed twice.
+
 **Any client: from the app**
 
 1. Open **Lorvex** → **Settings** → **Assistant**
@@ -158,8 +167,8 @@ renewed on a decision.
 A task the person has already captured can cover a suggestion. If a
 same-title task might be different, the Mac shows the existing list and
 timing alongside the proposal. A one-off task on Wednesday, for example,
-does not cover a new weekly series. **Keep existing** dismisses the
-proposal. **Add separately** saves a new task and leaves the existing one
+does not cover a new weekly series. **Keep Existing** dismisses the
+proposal. **Add Separately** saves a new task and leaves the existing one
 untouched. A new match during editing or sync can prompt another comparison.
 These choices are local to the person reviewing the draft.
 Treat `offered: false` as final. The helper exposes no acceptance tool.
@@ -358,7 +367,7 @@ any local credential.
 
 ### ai_changelog — Audit Trail
 
-Every MCP mutation passes through the canonical `ai_changelog` funnel. Unless the user has selected the `"off"` retention policy, the mutation transaction records a human-readable summary, the tool name, and a before/after state snapshot (each capped at 4,000 bytes). This log is visible in the app (Settings → Diagnostics → AI Changelog) and readable via the `get_ai_changelog` MCP tool; an assistant uses it to find a change it made and to take it back with `undo_ai_change`. The log is device-local: each device keeps the record of the assistant writes it executed, and nothing in it is uploaded or synced. Retention is the user's setting, in the same panel: `"maximum"` keeps up to 10,000 entries, a number of days keeps that many days, and `"off"` stops recording and deletes the entries on that device. An assistant can read `ai_changelog_retention_policy` with `get_preference` but cannot set or delete it, so it cannot turn off the record of what it did.
+Every MCP mutation passes through the canonical `ai_changelog` funnel. Unless the user has selected the `"off"` retention policy, the mutation transaction records a human-readable summary, the tool name, and a before/after state snapshot (each capped at 4,000 bytes, or at 250,000 for a change that can be undone). The Mac app lists it by day in the Assistant Activity window (Workspace menu, or Settings → Assistant), and it is readable via the `get_ai_changelog` MCP tool; an assistant uses it to find a change it made and to take it back with `undo_ai_change`. The log is device-local: each device keeps the record of the assistant writes it executed, and nothing in it is uploaded or synced. Retention is the user's setting, in Settings → Assistant: `"maximum"` keeps up to 10,000 entries, a number of days keeps that many days, and `"off"` stops recording and deletes the entries on that device. An assistant can read `ai_changelog_retention_policy` with `get_preference` but cannot set or delete it, so it cannot turn off the record of what it did.
 
 ## Environment Variables
 

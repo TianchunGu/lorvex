@@ -4,29 +4,37 @@ import SwiftUI
 
 /// A task's detail: the title, actions, notes and the task's fields with an
 /// Add Detail menu for the rest, the tasks it depends on, assistant context,
-/// the checklist and reminders when it has any, and assistant handoff. As
-/// a screen of its own it carries the "Task" title and a More toolbar menu.
-/// A split detail pane places More beside the status transition and Edit.
+/// the checklist and reminders when it has any, and assistant handoff.
+///
+/// Everything is edited where it stands: the circle completes or reopens the
+/// task, a tap on the title or the notes edits them, and each field opens its
+/// own editor. As a screen of its own the page's bar holds a More menu, which
+/// gives way to Done while the person writes, and the task's title once the
+/// headline has scrolled under it. A split's pane has them beside the title.
 ///
 /// `actions` receives whether a task the detail's task waits on is still
 /// unfinished (``LorvexTask/isHeldUp(by:)``), judged from the same resolved
 /// tasks the Waits On rows show. A nil answer means the read is still pending.
-struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
+struct MobileTaskDetailContent<Actions: View>: View {
   let task: LorvexTask
+  let suggestedTime: Range<Int>?
   let timeZone: TimeZone
   /// The product's logical today, `yyyy-MM-dd`, which the reminders' days
   /// are named relative to.
   let logicalDay: String
   let toggleChecklistItem: ((TaskChecklistItem) async -> Void)?
   let addChecklistItem: ((String) async -> Bool)?
+  let editChecklistItem: ((TaskChecklistItem) -> Void)?
   let removeChecklistItem: ((TaskChecklistItem) async -> Void)?
-  let addReminder: ((Date) async -> Void)?
+  let notificationsDenied: Bool
+  let addReminder: ((Date) async throws -> Void)?
   let removeReminder: ((TaskReminder) async -> Void)?
   let resolveDependencyTasks: (([LorvexTask.ID]) async -> [LorvexTask])?
   /// Changes whenever the store's task data may have changed, which reads
   /// the tasks this task waits on again.
   let dependencyRefreshKey: UInt64
-  let completeDependency: ((LorvexTask) async -> Void)?
+  let dependencyLists: [LorvexList]
+  let toggleDependency: ((LorvexTask) async -> Void)?
   let isDependencyMutating: (LorvexTask.ID) -> Bool
   /// The task's fields, whose rows and Add menu open one field each through
   /// `editField`.
@@ -35,20 +43,32 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
   let listName: String?
   let editField: (MobileTaskField) -> Void
   let isMutating: Bool
+  let complete: () async -> Void
+  let reopen: () async -> Void
+  let saveTitle: (String) async -> Bool
+  let saveNotes: (String) async -> Bool
+  let writing: MobileOpenWriting
   let cancel: () async -> Void
   let cancelRecurring: (RecurringTaskCancelScope) async -> Void
   let deleteTask: () async -> Void
   @ViewBuilder let actions: (_ isHeldUp: Bool?) -> Actions
-  @ViewBuilder let headerActions: () -> HeaderActions
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-  @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.mobileDetailPresentation) private var presentation
 
   // A task with no checklist or reminders shows neither section; the Add
   // Detail menu unfolds the section with its composer open. A section that
   // has items keeps an "Add …" row for the next one.
   @State private var isComposingChecklistItem = false
-  @State private var isComposingReminder = false
+  // List can reuse the composer rows when another reminder is added.
+  // Each opening owns an independent save and any failure it reports.
+  @State private var reminderSubmission: MobileReminderSubmission?
+  private var isComposingReminder: Bool { reminderSubmission != nil }
+  @State private var noteEntry: MobileTaskNotesSection.Entry?
+  @FocusState private var writingTitle: Bool
+  @State private var writingNotes = false
+  /// Observe the keyboard outside the scroll reader. On iOS 26 a focus
+  /// read only inside the closure can leave More in place of Done.
+  @State private var isWriting = false
   @State private var isConfirmingDelete = false
   @State private var isChoosingCancelScope = false
   /// The tasks this task waits on, as the Waits On section last resolved them.
@@ -65,50 +85,66 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
 
   init(
     task: LorvexTask,
+    suggestedTime: Range<Int>? = nil,
     timeZone: TimeZone = .autoupdatingCurrent,
     logicalDay: String,
     toggleChecklistItem: ((TaskChecklistItem) async -> Void)? = nil,
     addChecklistItem: ((String) async -> Bool)? = nil,
+    editChecklistItem: ((TaskChecklistItem) -> Void)? = nil,
     removeChecklistItem: ((TaskChecklistItem) async -> Void)? = nil,
-    addReminder: ((Date) async -> Void)? = nil,
+    notificationsDenied: Bool = false,
+    addReminder: ((Date) async throws -> Void)? = nil,
     removeReminder: ((TaskReminder) async -> Void)? = nil,
     resolveDependencyTasks: (([LorvexTask.ID]) async -> [LorvexTask])? = nil,
     dependencyRefreshKey: UInt64 = 0,
-    completeDependency: ((LorvexTask) async -> Void)? = nil,
+    dependencyLists: [LorvexList] = [],
+    toggleDependency: ((LorvexTask) async -> Void)? = nil,
     isDependencyMutating: @escaping (LorvexTask.ID) -> Bool = { _ in false },
     properties: MobileTaskProperties,
     delegate: @escaping (LorvexTaskDelegationAction) async -> Void,
     listName: String?,
     editField: @escaping (MobileTaskField) -> Void,
     isMutating: Bool,
+    complete: @escaping () async -> Void,
+    reopen: @escaping () async -> Void,
+    saveTitle: @escaping (String) async -> Bool,
+    saveNotes: @escaping (String) async -> Bool,
+    writing: MobileOpenWriting,
     cancel: @escaping () async -> Void,
     cancelRecurring: @escaping (RecurringTaskCancelScope) async -> Void,
     deleteTask: @escaping () async -> Void,
-    @ViewBuilder actions: @escaping (_ isHeldUp: Bool?) -> Actions,
-    @ViewBuilder headerActions: @escaping () -> HeaderActions
+    @ViewBuilder actions: @escaping (_ isHeldUp: Bool?) -> Actions
   ) {
     self.task = task
+    self.suggestedTime = suggestedTime
     self.timeZone = timeZone
     self.logicalDay = logicalDay
     self.toggleChecklistItem = toggleChecklistItem
     self.addChecklistItem = addChecklistItem
+    self.editChecklistItem = editChecklistItem
     self.removeChecklistItem = removeChecklistItem
+    self.notificationsDenied = notificationsDenied
     self.addReminder = addReminder
     self.removeReminder = removeReminder
     self.resolveDependencyTasks = resolveDependencyTasks
     self.dependencyRefreshKey = dependencyRefreshKey
-    self.completeDependency = completeDependency
+    self.dependencyLists = dependencyLists
+    self.toggleDependency = toggleDependency
     self.isDependencyMutating = isDependencyMutating
     self.properties = properties
     self.delegate = delegate
     self.listName = listName
     self.editField = editField
     self.isMutating = isMutating
+    self.complete = complete
+    self.reopen = reopen
+    self.saveTitle = saveTitle
+    self.saveNotes = saveNotes
+    self.writing = writing
     self.cancel = cancel
     self.cancelRecurring = cancelRecurring
     self.deleteTask = deleteTask
     self.actions = actions
-    self.headerActions = headerActions
   }
 
   var body: some View {
@@ -121,6 +157,7 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
           if open { reveal(.reminder, in: scroll) }
         }
     }
+    .onChange(of: writingTitle || writingNotes) { _, active in isWriting = active }
     // Start is visible even when the dependency rows are far below the fold.
     // Read from the detail itself, and discard late results after a change.
     .task(id: dependencyKey) {
@@ -154,24 +191,21 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
       MobileTaskDependenciesSection(
         task: task,
         resolvedDependencies: dependencies,
-        completeDependency: completeDependency,
+        lists: dependencyLists,
+        edit: { editField(.waitsOn) },
+        isMutating: isMutating,
+        toggleDependency: toggleDependency,
         isDependencyMutating: isDependencyMutating)
       if checklistLeads { checklistSection }
-      if !task.notes.isEmpty {
-        Section {
-          taskNotes
-        } header: {
-          Text(
-            String(
-              localized: "task_detail.notes.title", defaultValue: "Notes",
-              table: "Localizable", bundle: MobileL10n.bundle)
-          )
-          .foregroundStyle(Color.primary.opacity(0.72))
-        }
+      if !task.notes.isEmpty || noteEntry != nil {
+        MobileTaskNotesSection(
+          notes: task.notes, of: task.id, entry: $noteEntry, focus: $writingNotes, writing: writing,
+          save: saveNotes)
       }
       MobileTaskPropertiesSection(
         properties: properties,
         edit: editField,
+        addNotes: !task.notes.isEmpty || noteEntry != nil ? nil : { noteEntry = .init() },
         addChecklist: showsChecklist || addChecklistItem == nil
           ? nil : { setComposingChecklistItem(true) },
         addReminder: showsReminders || addReminder == nil
@@ -194,16 +228,21 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
               reminder: reminder,
               logicalDay: logicalDay,
               timeZone: timeZone,
-              removeReminder: removeReminder)
+              removeReminder: removeReminder
+            )
+            .accessibilityIdentifier("task.detail.reminders.saved.\(reminder.id)")
           }
           if let addReminder {
-            if isComposingReminder {
+            if let submission = reminderSubmission {
               MobileReminderComposerRow(
                 timeZone: timeZone,
-                dismiss: { setComposingReminder(false) }
-              ) { date in
-                await addReminder(date)
-              }
+                submission: submission,
+                dismiss: {
+                  if reminderSubmission === submission { setComposingReminder(false) }
+                },
+                addReminder: addReminder
+              )
+              .disabled(isMutating)
             } else {
               addRow(
                 String(
@@ -214,27 +253,41 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
             }
           }
         } header: {
-          // While the composer is open, its Cancel sits at the trailing end of
-          // the section's label line, as section actions do.
-          HStack(alignment: .firstTextBaseline) {
-            Text(
+          let heading = Text(
+            String(
+              localized: "task_detail.section.reminders", defaultValue: "Reminders",
+              table: "Localizable", bundle: MobileL10n.bundle)
+          )
+          .foregroundStyle(Color.primary.opacity(0.72))
+          if isComposingReminder {
+            let cancel = Button(
               String(
-                localized: "task_detail.section.reminders", defaultValue: "Reminders",
-                table: "Localizable", bundle: MobileL10n.bundle)
-            )
-            .foregroundStyle(Color.primary.opacity(0.72))
-            Spacer()
-            if isComposingReminder {
-              Button(
-                String(
-                  localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-                  bundle: MobileL10n.bundle)
-              ) { setComposingReminder(false) }
-              .font(LorvexDesign.Typography.secondaryText)
-              .foregroundStyle(LorvexDesign.Palette.accent)
-              .textCase(nil)
-              .accessibilityIdentifier("task.detail.reminders.cancel")
+                localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
+                bundle: MobileL10n.bundle)
+            ) { setComposingReminder(false) }
+            .font(LorvexDesign.Typography.secondaryText)
+            .foregroundStyle(LorvexDesign.Palette.accent)
+            .textCase(nil)
+            .disabled(isMutating || reminderSubmission?.pending == true)
+            .accessibilityIdentifier("task.detail.reminders.cancel")
+            ViewThatFits(in: .horizontal) {
+              HStack(alignment: .firstTextBaseline) {
+                heading.fixedSize()
+                Spacer()
+                cancel.fixedSize()
+              }
+              VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+                heading
+                cancel
+              }
+              .fixedSize(horizontal: false, vertical: true)
             }
+          } else {
+            heading
+          }
+        } footer: {
+          if notificationsDenied, !task.reminders.isEmpty, !isComposingReminder {
+            MobileReminderPermissionNotice()
           }
         }
       }
@@ -252,70 +305,67 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
         // one composer so its expanded state can be captured without a tap.
         switch MobileTaskDetailDebugState.takeInitialComposer() {
         case .checklist?: isComposingChecklistItem = true
-        case .reminder?: isComposingReminder = true
+        case .reminder?: reminderSubmission = MobileReminderSubmission()
+        case .notes?: noteEntry = .init()
         case nil: break
         }
       }
     #endif
-    // The task's own title is the headline of the content; the generic
-    // navigation title stays small so it does not compete with it.
-    .mobileDetailScreenChrome(
-      title: String(
-        localized: "detail.task", defaultValue: "Task", table: "Localizable",
-        bundle: MobileL10n.bundle),
-      titleDisplayMode: .inline
-    ) {
-      ToolbarItem(placement: .automatic) {
-        moreMenu
-      }
+    .mobileDetailScreenChrome(title: task.title) {
+      ToolbarItem(placement: .primaryAction) { barAction }
     }
   }
 
-  @ViewBuilder private var titleAndControls: some View {
-    let title = VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-      Text(userContent: task.title)
-        .font(LorvexDesign.Typography.detailTitle)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityAddTraits(.isHeader)
-      if let statusChip {
-        detailChip(statusChip.text, systemImage: statusChip.icon, tint: statusChip.tint)
-      }
-    }
-    ViewThatFits(in: .horizontal) {
-      if widthClass == .regular && !dynamicTypeSize.isAccessibilitySize {
-        HStack(spacing: LorvexDesign.Spacing.m) {
-          title.fixedSize()
-          Spacer(minLength: 0)
-          titleControls.fixedSize()
+  private var titleAndControls: some View {
+    HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.m) {
+      MobileTaskCompletionCircle(
+        task: task, isMutating: isMutating, complete: complete, reopen: reopen, font: .title2
+      )
+      .accessibilityIdentifier(task.status.isResolved ? "task.detail.reopen" : "task.detail.complete")
+      VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+        MobileTaskTitleField(task: task, focus: $writingTitle, writing: writing, save: saveTitle)
+        if let suggestedTime {
+          let range = lorvexClockRangeLabel(
+            startMinutes: suggestedTime.lowerBound, endMinutes: suggestedTime.upperBound)
+          detailChip(
+            MobileTodayCalmCopy.suggestionTitle + " · " + MobileCaptureCopy.today + " " + range, systemImage: "clock",
+            tint: .accentColor
+          )
+          .accessibilityIdentifier("task.detail.suggestedTime")
+        }
+        if let statusChip {
+          detailChip(statusChip.text, systemImage: statusChip.icon, tint: statusChip.tint)
         }
       }
-      VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-        title
-        titleControls
-      }.frame(maxWidth: .infinity, alignment: .leading)
+      if presentation == .pane {
+        MobileDetailPaneActions { barAction }
+      }
     }
   }
 
-  @ViewBuilder private var titleControls: some View {
-    if presentation == .pane { paneControls } else { headerActions() }
+  /// More, or Done while the title or the notes hold the keyboard.
+  @ViewBuilder private var barAction: some View {
+    if isWriting {
+      Button(MobileTaskFieldCopy.done) {
+        writingTitle = false
+        writingNotes = false
+      }
+      .mobileProminentToolbarButtonStyle()
+      .accessibilityIdentifier("task.detail.writing.done")
+    } else {
+      moreMenu
+    }
   }
 
   private var checklistLeads: Bool {
     task.status == .inProgress && showsChecklist
   }
 
-  private var taskNotes: some View {
-    Text(userContent: LorvexLinkedText.webAttributed(task.notes))
-      .font(LorvexDesign.Typography.primaryText)
-      .textSelection(.enabled)
-      .foregroundStyle(Color.primary.opacity(0.8))
-      .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
   private var checklistSection: some View {
     Section {
       MobileTaskChecklistRows(
-        task: task, isMutating: isMutating, toggle: toggleChecklistItem, remove: removeChecklistItem
+        task: task, isMutating: isMutating, toggle: toggleChecklistItem, edit: editChecklistItem,
+        remove: removeChecklistItem
       )
       .id(task.id)
       if let addChecklistItem {
@@ -367,19 +417,6 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
     !task.reminders.isEmpty || isComposingReminder
   }
 
-  private var paneControls: some View {
-    let layout =
-      dynamicTypeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: LorvexDesign.Spacing.s))
-      : AnyLayout(HStackLayout(spacing: LorvexDesign.Spacing.s))
-    return layout {
-      headerActions()
-      moreMenu
-        .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
-    }
-  }
-
   private var moreMenu: some View {
     Menu {
       shareActions
@@ -410,7 +447,7 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
     } label: {
       Label(
         String(localized: "common.more", defaultValue: "More", table: "Localizable", bundle: MobileL10n.bundle),
-        systemImage: "ellipsis.circle")
+        systemImage: "ellipsis")
     }
     .accessibilityIdentifier("task.detail.more")
     .mobileRecurringCancelDialog(isPresented: $isChoosingCancelScope) { scope in
@@ -461,7 +498,9 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
   }
 
   private func setComposingReminder(_ isComposing: Bool) {
-    lorvexAnimated(LorvexDesign.Motion.standard) { isComposingReminder = isComposing }
+    lorvexAnimated(LorvexDesign.Motion.standard) {
+      reminderSubmission = isComposing ? MobileReminderSubmission() : nil
+    }
   }
 
   private var handoff: LorvexTaskDelegationMarker? { LorvexTaskDelegationMarker(task: task) }
@@ -516,9 +555,13 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
         }
         if leadsWithReply, let notes = assistantNotes {
           VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-            Text(MobileTaskPropertyCopy.assistantContext)
-              .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
-              .foregroundStyle(.secondary)
+            // Beside a request the two texts need telling apart. Alone, the
+            // section's own heading already says whose words these are.
+            if task.visibleHandoffRequest != nil {
+              Text(MobileTaskPropertyCopy.assistantContext)
+                .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
+                .foregroundStyle(.secondary)
+            }
             assistantText(notes)
           }
         }
@@ -582,7 +625,10 @@ struct MobileTaskDetailContent<Actions: View, HeaderActions: View>: View {
     case .inProgress:
       return (LorvexTask.Status.inProgress.localizedName, "play.fill", Color.accentColor)
     case .completed:
-      return (LorvexTask.Status.completed.localizedName, "checkmark.circle.fill", LorvexDesign.Palette.done)
+      return (
+        task.completionLabel(timeZone: timeZone) ?? LorvexTask.Status.completed.localizedName,
+        "checkmark.circle.fill", LorvexDesign.Palette.done
+      )
     case .cancelled:
       return (LorvexTask.Status.cancelled.localizedName, "xmark.circle.fill", Color.secondary)
     case .someday:

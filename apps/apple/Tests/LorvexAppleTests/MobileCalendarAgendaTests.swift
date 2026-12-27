@@ -302,39 +302,6 @@ func agendaOrdersTimedAfterUntimedThenByStartTimeAndTitle() {
   #expect(ordered.map(\.id) == ["allday", "eight", "nine2", "nine"])
 }
 
-/// A task under an agenda day states its time that day, else its estimate,
-/// then "Due" on its due date, and breaks only after a span's dash or a dot.
-@Test
-func agendaTaskFactsBreakOnlyBetweenFacts() {
-  let day = "2026-09-30"
-  let midnight = LorvexDateFormatters.ymdUTC.date(from: day)!
-  func task(time: Range<Int>? = nil, estimate: Int? = nil, due: Date? = nil) -> LorvexTask {
-    LorvexTask(
-      id: "t", title: "Task", notes: "", priority: .p2, status: .open, dueDate: due,
-      plannedDate: time == nil ? nil : midnight, plannedTime: time, estimatedMinutes: estimate,
-      tags: [])
-  }
-  func facts(_ task: LorvexTask, on key: String = day) -> String? {
-    MobileCalendarAgendaTaskRow.subtitle(for: task, dayKey: key)
-  }
-  let span = lorvexUnbreakable(lorvexClockRangeLabel(startMinutes: 585, endMinutes: 630))
-  let estimate = lorvexUnbreakable(LorvexDurationFormat.minutes(45))
-
-  #expect(facts(task(time: 585..<630, estimate: 45, due: midnight)) == "\(span)\u{00A0}· Due")
-  #expect(facts(task(estimate: 45)) == estimate)
-  #expect(facts(task(due: midnight)) == "Due")
-  #expect(facts(task()) == nil)
-  // A time or a due date on another day says nothing about this one.
-  #expect(facts(task(time: 585..<630, estimate: 45), on: "2026-10-01") == estimate)
-  #expect(facts(task(due: midnight.addingTimeInterval(86_400))) == nil)
-  // A blocked task says so last.
-  let blocked = MobileTaskDisplayText.blocked
-  #expect(
-    MobileCalendarAgendaTaskRow.subtitle(for: task(due: midnight), dayKey: day, isBlocked: true)
-      == "Due\u{00A0}· \(blocked)")
-  #expect(MobileCalendarAgendaTaskRow.subtitle(for: task(), dayKey: day, isBlocked: true) == blocked)
-}
-
 @MainActor
 @Test func pastCalendarSearchFindsActualEarlierOccurrences() async throws {
   let core = try await makeSeededInMemoryCore()
@@ -357,8 +324,45 @@ func agendaTaskFactsBreakOnlyBetweenFacts() {
 @Test("A failed event lookup must reach the retry state instead of an empty mobile agenda")
 func mobileCalendarSearchDoesNotHideReadFailure() async throws {
   let core = StubCoreService(preview: try await makeSeededInMemoryCore())
+  core.searchCalendarEventsError = .unsupportedOperation("Injected event search failure.")
   let store = MobileStore(core: core, todayString: { "2026-05-25" })
   await #expect(throws: LorvexCoreError.self) {
     try await store.searchCalendarAgenda(matching: "meeting", calendar: .current)
   }
+}
+
+@MainActor @Test
+func mobileCalendarAgendaClockKeepsOnlyTheSelectedDaysPlan() throws {
+  let key = "2026-11-01"
+  var task = makeAgendaTask(id: "Outline", plannedDate: LorvexDateFormatters.ymdUTC.date(from: key))
+  #expect(MobileAgendaClock(task: task, day: key) == nil)
+  task.plannedTime = 555..<610
+  let clock = try #require(MobileAgendaClock(task: task, day: key))
+  #expect(clock.start == 555 && clock.end == 610)
+  #expect(MobileAgendaClock(task: task, day: "2026-11-02") == nil)
+  task.status = .completed
+  #expect(MobileAgendaClock(task: task, day: key) == nil)
+}
+
+@MainActor @Test
+func mobileCalendarAgendaClockPreservesDayAndOffsetWording() throws {
+  let key = "2026-11-01"
+  let day = makeAgendaEvent(id: "day", title: "Away", startDate: key)
+  #expect(MobileAgendaClock(event: day, day: key) == nil)
+  var event = makeAgendaEvent(id: "trip", title: "Travel", startDate: key, startTime: "01:30")
+  let startOnly = try #require(MobileAgendaClock(event: event, day: key))
+  #expect(startOnly.start == 90 && startOnly.end == nil)
+  event.endDate = "2026-11-02"
+  event.endTime = "00:00"
+  #expect(MobileAgendaClock(event: event, day: key)?.end == 1440)
+  event.endTime = "01:30"
+  #expect(MobileAgendaClock(event: event, day: key) == nil)
+  #expect(MobileAgendaClock(event: event, day: "2026-11-02") == nil)
+
+  // Two occurrences of 1:30 on the same day. The offsets distinguish them.
+  event.endDate = key
+  let first = try #require(ISO8601DateFormatter().date(from: "2026-11-01T08:30:00Z"))
+  event.projection = CalendarEventProjection(
+    timezone: "America/Los_Angeles", start: first, end: first.addingTimeInterval(3600))
+  #expect(MobileAgendaClock(event: event, day: key) == nil)
 }

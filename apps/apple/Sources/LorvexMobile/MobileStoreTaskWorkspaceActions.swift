@@ -2,6 +2,10 @@ import Foundation
 import LorvexCore
 
 extension MobileStore {
+  func browsingOrder(for scope: MobileTasksScope) -> TaskListOrdering.Order {
+    scope == .scheduled ? .date : listOrdering[scope.listID]
+  }
+
   func taskWorkspacePage(
     scope: MobileTasksScope,
     query: String,
@@ -46,13 +50,17 @@ extension MobileStore {
       let status = scope.baseStatus
       let priority = scope == .priority ? 1 : nil
       let requiresDate = scope == .scheduled
+      let isFinished = TaskListQueryRequest.finishedStatuses.contains(status.coreStatus)
       let page: MobileTaskWorkspacePage
       if trimmed.isEmpty {
         let result = try await core.listTasks(
           query: TaskListQueryRequest(
             status: status.coreStatus, listID: scope.listID, priority: priority,
             requiresScheduledDate: requiresDate,
-            sortBy: requiresDate ? "scheduled_date" : listOrdering[scope.listID].rawValue,
+            sortBy: isFinished
+              ? TaskListQueryRequest.finishedOrder
+              : browsingOrder(for: scope).rawValue,
+            sortDirection: isFinished ? "desc" : "asc",
             limit: limit, offset: offset))
         page = MobileTaskWorkspacePage(
           tasks: result.tasks, totalMatching: result.totalMatching,

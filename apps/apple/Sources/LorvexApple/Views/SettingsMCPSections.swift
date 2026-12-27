@@ -3,20 +3,13 @@ import LorvexCore
 import SwiftUI
 
 extension SettingsView {
-  /// Connecting an assistant, the assistants that have used Lorvex here, and,
-  /// last, the manual setup most people never need.
+  /// Connecting an assistant, the assistants that have used Lorvex here, what
+  /// they changed, and, last, the setups most people never need.
   var mcpSection: some View {
     Group {
       SettingsAssistantConnectSection()
-      Section {
-        Button {
-          showingAssistantEdits = true
-        } label: {
-          Label(AssistantEditCopy.title, systemImage: "clock.arrow.circlepath")
-        }
-        .accessibilityIdentifier("settings.assistantEdits")
-      }
       SettingsAssistantSessionsSection(loadSessions: store.core.loadAssistantSessions)
+      SettingsAssistantActivitySection(store: store)
       SettingsRemoteAccessSection(report: store.cloudSyncStatusReport, queue: store.runtimeDiagnostics?.sync)
       SettingsMCPConnectionPanel(setup: MCPClientSetup.current())
     }
@@ -26,6 +19,8 @@ extension SettingsView {
 /// How to point an external AI client at this app's MCP host: the setup prompt
 /// the assistant applies to its own config, copied from the row's trailing
 /// button, with what the helper does and whom to trust as the footer under it.
+/// The Claude desktop app, which cannot apply a prompt to itself, has a row of
+/// its own where it is installed (``SettingsClaudeExtensionRow``).
 /// The JSON snippet and raw command path for manual setup are a group of their
 /// own at the end of the pane (``SettingsMCPConnectionPanel``).
 ///
@@ -37,6 +32,9 @@ extension SettingsView {
 struct SettingsAssistantConnectSection: View {
   @State private var helperStatus: MCPHelperProbeStatus = .ready
   @State private var copied = false
+  /// The Claude desktop app, looked for again as the person comes back, perhaps
+  /// from installing it.
+  @State private var claude: URL?
 
   var body: some View {
     Section {
@@ -47,7 +45,7 @@ struct SettingsAssistantConnectSection: View {
         Button {
           copy(MCPClientSetup.current().setupPrompt)
         } label: {
-          SettingsCopyButtonTitle(copied: copied)
+          CopyButtonTitle(copied: copied)
         }
         .buttonStyle(.borderedProminent)
         .accessibilityLabel(
@@ -63,6 +61,7 @@ struct SettingsAssistantConnectSection: View {
             bundle: LorvexL10n.bundle),
           systemImage: "sparkles")
       }
+      if let claude { SettingsClaudeExtensionRow(client: claude) }
     } header: {
       Text(
         String(
@@ -70,19 +69,33 @@ struct SettingsAssistantConnectSection: View {
           table: "Localizable",
           bundle: LorvexL10n.bundle))
     } footer: {
-      Text(
-        LocalizedStringResource(
-          "settings.mcp.connect_blurb",
-          defaultValue:
-            "Paste the prompt into your assistant. It can read, change and delete Lorvex data. Manage tool approvals in your assistant.",
-          table: "Localizable",
-          bundle: LorvexL10n.bundle
-        ))
+      FormFooter {
+        Text(
+          LocalizedStringResource(
+            "settings.mcp.connect_blurb",
+            defaultValue:
+              "Paste the prompt into your assistant. It can read, change and delete Lorvex data. Manage tool approvals in your assistant.",
+            table: "Localizable",
+            bundle: LorvexL10n.bundle
+          ))
+      }
+    }
+    .onAppear { claude = Self.installedClaude() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      claude = Self.installedClaude()
     }
     .task {
       let status = await Self.currentStatus()
       lorvexAnimated(LorvexDesign.Motion.quick) { helperStatus = status }
     }
+  }
+
+  private static func installedClaude() -> URL? {
+    #if DEBUG
+      // A capture shows the row whether or not the Mac it runs on has the app.
+      if LorvexUIPreview.isActive { return URL(fileURLWithPath: "/Applications/Claude.app") }
+    #endif
+    return ClaudeExtension.installedClient()
   }
 
   /// The bundled helper's status. A DEBUG `--ui-preview` run is a bare binary
@@ -217,7 +230,7 @@ private struct SettingsMCPConnectionPanel: View {
             Button {
               copy(setup.commandPath, kind: "command")
             } label: {
-              SettingsCopyButtonTitle(
+              CopyButtonTitle(
                 title: String(
                   localized: "settings.mcp.copy_command", defaultValue: "Copy Command Path", table: "Localizable",
                   bundle: LorvexL10n.bundle),
@@ -228,7 +241,7 @@ private struct SettingsMCPConnectionPanel: View {
             Button {
               copy(setup.jsonSnippet, kind: "config")
             } label: {
-              SettingsCopyButtonTitle(
+              CopyButtonTitle(
                 title: String(
                   localized: "settings.mcp.copy_config", defaultValue: "Copy Config", table: "Localizable",
                   bundle: LorvexL10n.bundle),

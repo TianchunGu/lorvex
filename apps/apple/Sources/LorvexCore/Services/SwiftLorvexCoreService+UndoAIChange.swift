@@ -12,17 +12,23 @@ extension SwiftLorvexCoreService {
   }
 
   func applyUndo(
-    _ db: Database, hlc: HlcSession, deviceId: String, change: RecordedUpdate
+    _ db: Database, hlc: HlcSession, deviceId: String, change: RecordedUpdate,
+    selecting selection: Set<String>? = nil
   ) throws -> UndoAIChangeResult {
     switch change.kind {
     case .task:
-      return try self.undoTaskUpdate(db, hlc: hlc, deviceId: deviceId, change: change)
+      return try self.undoTaskUpdate(
+        db, hlc: hlc, deviceId: deviceId, change: change, selecting: selection)
     case .taskDeferral:
       return try self.undoTaskDeferral(
         db, hlc: hlc, deviceId: deviceId, taskID: change.entityID,
         before: change.before, after: change.after)
     case .calendarEvent:
-      return try self.undoCalendarEventUpdate(db, hlc: hlc, deviceId: deviceId, change: change)
+      return try self.undoCalendarEventUpdate(
+        db, hlc: hlc, deviceId: deviceId, change: change, selecting: selection)
+    case .list, .habit, .memory:
+      return try self.undoCatalogUpdate(
+        db, hlc: hlc, deviceId: deviceId, change: change, selecting: selection)
     }
   }
 
@@ -42,8 +48,9 @@ extension SwiftLorvexCoreService {
     }
 
     var input = TaskUpdateInput(id: change.entityID)
+    let blocked: Set<String> = try Self.earlierListIsAway(db, change) ? ["list_id"] : []
     let (reverted, kept) = Self.putBack(
-      Self.undoableTaskFields, change, now: now, selecting: selection, into: &input)
+      Self.undoableTaskFields, change, now: now, selecting: selection, except: blocked, into: &input)
     guard !reverted.isEmpty else {
       return UndoAIChangeResult(
         task: try SwiftLorvexTaskDeserializers.task(current), reverted: [], kept: kept)
@@ -54,13 +61,22 @@ extension SwiftLorvexCoreService {
     return UndoAIChangeResult(task: restored, reverted: reverted, kept: kept)
   }
 
+  /// True when the change moved the task out of a list that has been deleted or archived since. A task
+  /// moved back to an archived list would be in none of the lists a person sees.
+  static func earlierListIsAway(_ db: Database, _ change: RecordedUpdate) throws -> Bool {
+    guard let earlier = text(change.before["list_id"]),
+      let list = try ListRepo.getList(db, id: ListId(trusted: earlier))
+    else { return true }
+    return list.archivedAt != nil
+  }
+
   // MARK: - A calendar event
 
-  /// A one-off event only. Undoing a change to a repeating event or to one occurrence of a series
-  /// would have to put back the series' bookkeeping with it (its occurrence grid, its decisions),
-  /// which is not a field restore, so those stay refused.
+  /// An event ``canPutBack(_:now:)`` accepts. An edit of a whole series can also have discarded
+  /// occurrences that differed from it; those stay as the edit left them.
   private func undoCalendarEventUpdate(
-    _ db: Database, hlc: HlcSession, deviceId: String, change: RecordedUpdate
+    _ db: Database, hlc: HlcSession, deviceId: String, change: RecordedUpdate,
+    selecting selection: Set<String>?
   ) throws -> UndoAIChangeResult {
     guard let row = try CalendarTimelineQueries.getStoredCalendarEvent(db, id: change.entityID),
       let current = try CalendarEventLoad.loadCalendarEventJSON(db, eventId: change.entityID),
@@ -68,14 +84,15 @@ extension SwiftLorvexCoreService {
     else {
       throw Self.undoRefusal("The calendar event that change belongs to no longer exists.")
     }
-    guard [change.before, change.after, now].allSatisfy(Self.isOneOffEvent) else {
+    guard Self.canPutBack(change, now: now) else {
       throw Self.undoRefusal(
-        "Only an update to a one-off calendar event can be undone; this event repeats or belongs "
-          + "to a series.")
+        "That change, or a later one, gave the event another first day or pattern to repeat by, or it "
+          + "covers only part of a series, so it cannot be undone.")
     }
 
     var input = CalendarEventUpdateInput(id: change.entityID)
-    let (reverted, kept) = Self.putBack(Self.undoableEventFields, change, now: now, into: &input)
+    let (reverted, kept) = Self.putBack(
+      Self.undoableEventFields, change, now: now, selecting: selection, into: &input)
     guard !reverted.isEmpty else {
       return UndoAIChangeResult(
         event: SwiftLorvexCalendarDeserializers.event(row), reverted: [], kept: kept)
@@ -86,17 +103,30 @@ extension SwiftLorvexCoreService {
     return UndoAIChangeResult(event: restored, reverted: reverted, kept: kept)
   }
 
-  /// Series bookkeeping that makes an event more than a one-off: all of it absent.
-  private static let seriesKeys = [
-    "recurrence", "series_id", "series_cutover_id", "recurrence_instance_date", "occurrence_state",
+  /// Whether the earlier values are plain fields: the event is a one-off, or a whole series that kept
+  /// its first day and its pattern. Another first day or pattern gives a series new occurrences and
+  /// drops what was decided for the old ones, and one occurrence or a later part of a series depends on
+  /// the rest of it, so taking those back takes more than its fields.
+  static func canPutBack(_ change: RecordedUpdate, now: [String: JSONValue]) -> Bool {
+    let states = [change.before, change.after, now]
+    guard states.allSatisfy({ event in partOfSeriesKeys.allSatisfy { isAbsent(event[$0]) } }) else { return false }
+    if states.allSatisfy({ isAbsent($0["recurrence"]) }) { return true }
+    return states.allSatisfy { !isAbsent($0["recurrence"]) }
+      && seriesGridKeys.allSatisfy { change.before[$0] == change.after[$0] }
+  }
+
+  /// What only one occurrence or a later part of a series has.
+  static let partOfSeriesKeys = [
+    "series_id", "series_cutover_id", "recurrence_instance_date", "occurrence_state",
   ]
 
-  private static func isOneOffEvent(_ event: [String: JSONValue]) -> Bool {
-    seriesKeys.allSatisfy { key in
-      switch event[key] {
-      case nil, .null?: return true
-      default: return false
-      }
+  /// What decides on which days a whole series has occurrences.
+  static let seriesGridKeys = ["recurrence", "start_date"]
+
+  private static func isAbsent(_ value: JSONValue?) -> Bool {
+    switch value {
+    case nil, .null?: return true
+    default: return false
     }
   }
 
@@ -104,17 +134,26 @@ extension SwiftLorvexCoreService {
 
   struct RecordedUpdate {
     enum Kind {
-      case task, taskDeferral, calendarEvent
+      case task, taskDeferral, calendarEvent, list, habit, memory
 
       init?(operation: String, entityType: String) {
         switch (operation, entityType) {
-        case ("update", EntityName.task): self = .task
+        case ("update", EntityName.task), ("move", EntityName.task): self = .task
         case ("defer", EntityName.task): self = .taskDeferral
         case ("update", EntityName.calendarEvent): self = .calendarEvent
+        case ("update", EntityName.list): self = .list
+        case ("update", EntityName.habit): self = .habit
+        case (SyncNaming.opUpsert, EntityName.memory), ("rename", EntityName.memory): self = .memory
         default: return nil
         }
       }
     }
+
+    /// What an assistant did stays undoable; what a person did is theirs.
+    static func isUndoable(operation: String, entityType: String, initiatedBy: String?) -> Bool {
+      initiatedBy == ChangelogInitiator.assistant && Kind(operation: operation, entityType: entityType) != nil
+    }
+
     var kind: Kind
     var entityID: String
     var before: [String: JSONValue]
@@ -141,7 +180,9 @@ extension SwiftLorvexCoreService {
     guard let kind = RecordedUpdate.Kind(operation: operation, entityType: entityType),
       let entityID: String = row["entity_id"]
     else {
-      throw undoRefusal("Only an update to a task or a calendar event, or a task deferral, can be undone.")
+      throw undoRefusal(
+        "Only an update to a task, calendar event, list, habit or memory, a move of a task to another "
+          + "list, or a task deferral can be undone.")
     }
     // What a person did stays theirs: an assistant never undoes it.
     let initiator: String? = row["initiated_by"]
@@ -162,7 +203,7 @@ extension SwiftLorvexCoreService {
     return RecordedUpdate(kind: kind, entityID: entityID, before: before, after: after)
   }
 
-  private static func undoRefusal(_ message: String) -> LorvexCoreError {
+  static func undoRefusal(_ message: String) -> LorvexCoreError {
     LorvexCoreError.validation(field: "changelog_id", message: message)
   }
 
@@ -201,17 +242,20 @@ extension SwiftLorvexCoreService {
   }
 
   /// Writes the earlier value of every field the change moved and `now` still holds as the change
-  /// set it into `input`. A field edited since is not touched; both lists carry wire names.
-  private static func putBack<Input>(
+  /// set it into `input`. A field edited since is not touched, nor is one of `blocked`, whose earlier
+  /// value can no longer be stored; both lists carry wire names.
+  static func putBack<Input>(
     _ fields: [UndoableField<Input>], _ change: RecordedUpdate, now: [String: JSONValue],
-    selecting selection: Set<String>? = nil, into input: inout Input
+    selecting selection: Set<String>? = nil, except blocked: Set<String> = [], into input: inout Input
   ) -> (reverted: [String], kept: [String]) {
     var reverted: [String] = []
     var kept: [String] = []
     for field in fields where field.moved(change.before, change.after) {
       // Only what the change set is put back: a field that holds something else now was
       // edited since, by a person or another assistant, and stays as it is.
-      if selection?.contains(field.name) != false, field.holds(now, matching: change.after) {
+      if selection?.contains(field.name) != false, !blocked.contains(field.name),
+        field.holds(now, matching: change.after)
+      {
         field.restore(change.before, &input)
         reverted.append(field.name)
       } else {
@@ -221,12 +265,12 @@ extension SwiftLorvexCoreService {
     return (reverted, kept)
   }
 
-  private static func text(_ value: JSONValue?) -> String? {
+  static func text(_ value: JSONValue?) -> String? {
     if case .string(let text)? = value { return text }
     return nil
   }
 
-  private static func integer(_ value: JSONValue?) -> Int64? {
+  static func integer(_ value: JSONValue?) -> Int64? {
     switch value {
     case .int(let number)?: return number
     case .uint(let number)?: return Int64(exactly: number)
@@ -240,7 +284,7 @@ extension SwiftLorvexCoreService {
     return names.count == items.count ? names : nil
   }
 
-  private static func textPatch(_ before: [String: JSONValue], _ key: String) -> Patch<String> {
+  static func textPatch(_ before: [String: JSONValue], _ key: String) -> Patch<String> {
     if let value = text(before[key]) { return .set(value) }
     return .clear
   }
@@ -287,9 +331,12 @@ extension SwiftLorvexCoreService {
     UndoableField(name: "depends_on", keys: ["depends_on"]) { before, input in
       input.dependsOn = names(before["depends_on"]) ?? []
     },
+    UndoableField(name: "list_id", keys: ["list_id"]) { before, input in
+      if let list = text(before["list_id"]) { input.listId = .set(list) }
+    },
   ]
 
-  private static let undoableEventFields: [UndoableField<CalendarEventUpdateInput>] = [
+  static let undoableEventFields: [UndoableField<CalendarEventUpdateInput>] = [
     UndoableField(name: "title", keys: ["title"]) { before, input in
       if let title = text(before["title"]) { input.title = title }
     },
@@ -339,4 +386,13 @@ extension SwiftLorvexCoreService {
         })
     },
   ]
+}
+
+extension AIChangelogEntry {
+  /// True for a change `undoAIChange(changelogID:)` can take back, as far as the entry tells. The undo
+  /// itself still refuses one whose record is incomplete.
+  public var isUndoable: Bool {
+    SwiftLorvexCoreService.RecordedUpdate.isUndoable(
+      operation: operation, entityType: entityType, initiatedBy: initiatedBy) && hasBefore && hasAfter
+  }
 }

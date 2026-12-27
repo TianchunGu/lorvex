@@ -68,22 +68,32 @@ public struct DayTimesProposal: Equatable, Sendable {
   /// Working minutes left free by the day's events, from the suggestion's
   /// start.
   public var availableMinutes: Int
+  /// The longest uninterrupted part of ``availableMinutes``, before any task
+  /// takes its time.
+  public var longestFreeMinutes: Int
   /// The placed tasks, in start order.
   public var placements: [Placement]
   /// The events the suggestion worked around, in start order.
   public var events: [Event]
   /// The tasks that did not fit, in Today's order.
   public var unscheduled: [LorvexTask]
+  /// For a day after today, how many unfinished tasks of earlier days will be
+  /// on that day's list too unless they are finished or moved first, and the
+  /// first of them in Today's order. None of them is placed.
+  public var carriedOverCount = 0
+  public var carriedOver: [LorvexTask] = []
+  static let carriedOverLimit = 10
   public var eventKitCache: EventKitCacheCoverage
 
   public init(
-    date: String, workingHours: Range<Int>, availableMinutes: Int, placements: [Placement],
-    events: [Event] = [], unscheduled: [LorvexTask] = [],
+    date: String, workingHours: Range<Int>, availableMinutes: Int, longestFreeMinutes: Int = 0,
+    placements: [Placement], events: [Event] = [], unscheduled: [LorvexTask] = [],
     eventKitCache: EventKitCacheCoverage = .init(status: .unavailable)
   ) {
     self.date = date
     self.workingHours = workingHours
     self.availableMinutes = availableMinutes
+    self.longestFreeMinutes = longestFreeMinutes
     self.placements = placements
     self.events = events
     self.unscheduled = unscheduled
@@ -154,6 +164,22 @@ public struct DayTimesProposal: Equatable, Sendable {
 
   public var placesNothing: Bool { !hasSuggestedTimes && !unscheduled.isEmpty }
 
+  /// Show only times that accepting this draft could still change.
+  public func suggestedTime(for task: LorvexTask, on day: String) -> Range<Int>? {
+    guard date == day, let placement = placements.first(where: { $0.id == task.id }),
+      change(for: placement) != .unchanged, matches(placement.task, task)
+    else { return nil }
+    return placement.time
+  }
+
+  private func matches(_ task: LorvexTask, _ current: LorvexTask) -> Bool {
+    current.status.isActionable
+      && current.delegation?.state != .assistant && current.delegation?.state == task.delegation?.state
+      && current.status == task.status && current.plannedDate == task.plannedDate
+      && current.plannedTime == task.plannedTime && current.availableFrom == task.availableFrom
+      && current.dueDate == task.dueDate && current.estimatedMinutes == task.estimatedMinutes
+  }
+
   /// Proposals carry the tasks read in the same transaction as the
   /// suggested slots. Compare scheduling inputs, so a later change to
   /// notes or tags doesn't invalidate a slot.
@@ -162,12 +188,7 @@ public struct DayTimesProposal: Equatable, Sendable {
     let live = Dictionary(today.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     return Set(
       (placements.map(\.task) + unscheduled).compactMap { task in
-        guard let current = live[task.id], current.status.isActionable,
-          current.delegation?.state != .assistant, current.delegation?.state == task.delegation?.state,
-          current.status == task.status, current.plannedDate == task.plannedDate,
-          current.plannedTime == task.plannedTime, current.availableFrom == task.availableFrom,
-          current.dueDate == task.dueDate, current.estimatedMinutes == task.estimatedMinutes
-        else { return nil }
+        guard let current = live[task.id], matches(task, current) else { return nil }
         return task.id
       })
   }
@@ -269,4 +290,56 @@ public struct DayTimesUndo: Sendable {
 struct DayTimesPlan: Equatable, Sendable {
   var date: String?
   var time: Range<Int>?
+}
+
+extension DayTimesProposal {
+  /// The preview and the commit resolve the same set of edits. A commit
+  /// always re-evaluates them against its own transaction's snapshot.
+  func scheduleTargets(in today: TodaySnapshot) throws -> [LorvexTask.ID: DayTimesPlan] {
+    var targets: [LorvexTask.ID: DayTimesPlan] = [:]
+    let eligible = unchangedTasks(in: today)
+    for placement in placements where eligible.contains(placement.id) {
+      guard targets[placement.id] == nil, placement.time.lowerBound >= 0,
+        placement.time.upperBound <= 1440, !placement.time.isEmpty
+      else {
+        throw LorvexCoreError.validation(field: "times", message: "Invalid or repeated suggested time.")
+      }
+      targets[placement.id] = DayTimesPlan(date: date, time: placement.time)
+    }
+    // A task outside the reviewed set may have been added by another
+    // writer. Never use its absence from the preview as a clear command.
+    for task in losingTimes where eligible.contains(task.id) {
+      targets[task.id] = DayTimesPlan(date: date, time: nil)
+    }
+    return targets
+  }
+
+  /// Only the differences from the saved clock. Keep the task itself intact
+  /// so opening a proposed block can never pass an edited task to the inspector.
+  public struct Preview: Equatable, Sendable {
+    public let date: String
+    public let addedOrMoved: [LorvexTask.ID: Range<Int>]
+    let removed: Set<LorvexTask.ID>
+    let newToGrid: [LorvexTask]
+  }
+
+  public func preview(in today: TodaySnapshot) -> Preview? {
+    guard hasSuggestedTimes, let targets = try? scheduleTargets(in: today) else { return nil }
+    var changed: [LorvexTask.ID: Range<Int>] = [:]
+    var removed: Set<LorvexTask.ID> = []
+    var newToGrid: [LorvexTask] = []
+    for task in today.tasks {
+      guard let edit = targets[task.id] else { continue }
+      let saved = task.time(on: date)
+      guard saved != edit.time else { continue }
+      if let time = edit.time {
+        changed[task.id] = time
+        if saved == nil { newToGrid.append(task) }
+      } else {
+        removed.insert(task.id)
+      }
+    }
+    guard !changed.isEmpty || !removed.isEmpty else { return nil }
+    return Preview(date: date, addedOrMoved: changed, removed: removed, newToGrid: newToGrid)
+  }
 }

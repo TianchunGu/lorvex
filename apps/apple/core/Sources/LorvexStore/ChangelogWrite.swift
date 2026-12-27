@@ -14,6 +14,10 @@ public enum ChangelogWrite {
   /// part of the sync payload contract; a raw prefix plus `…` is not JSON.
   public static let maxChangelogStateJsonBytes = 4000
 
+  /// The cap for a change that can be undone. It has room for the longest notes a task can hold, since
+  /// the log is the only place that keeps what an assistant wrote over.
+  public static let maxUndoableStateJsonBytes = 250_000
+
   /// Maximum character count for an `ai_changelog.summary` cell after
   /// sanitization.
   public static let maxChangelogSummaryLen = 512
@@ -159,6 +163,48 @@ public enum ChangelogWrite {
     return trimmed
   }
 
+  /// The key under which both snapshots of a change name the values left out of them.
+  public static let omittedKey = "_lorvex_omitted"
+
+  /// The values of an item that can be long and that nothing needs from a change that left them alone.
+  private static let omissible = ["body", "ai_notes", "raw_input", "description", "checklist_items"]
+
+  /// Serialize an item as it was before and after a change, each within the byte budget.
+  ///
+  /// An undo and a comparison need only what the change moved. When the pair is over the budget, the
+  /// longest of the values the change left alone are taken out of both, and named under
+  /// ``omittedKey``. A pair that is still too large is kept up to ``maxUndoableStateJsonBytes`` when
+  /// the change can be undone, and cut to sentinels otherwise.
+  public static func encodeStateJson(
+    before: JSONValue?, after: JSONValue?, isUndoable: Bool = false
+  ) throws -> (before: String?, after: String?) {
+    guard case .object(var old)? = before, case .object(var new)? = after else {
+      return (try encodeStateJson(before), try encodeStateJson(after))
+    }
+    var unmoved: [(key: String, bytes: Int)] = []
+    for key in omissible {
+      guard let value = old[key], value == new[key] else { continue }
+      unmoved.append((key, try canonicalizeJSON(value).utf8.count))
+    }
+    unmoved.sort { $0.bytes > $1.bytes }
+
+    var omitted: [JSONValue] = []
+    while true {
+      let state = (before: try canonicalizeJSON(.object(old)), after: try canonicalizeJSON(.object(new)))
+      let bytes = max(state.before.utf8.count, state.after.utf8.count)
+      if bytes <= maxChangelogStateJsonBytes { return state }
+      guard omitted.count < unmoved.count else {
+        if isUndoable, bytes <= maxUndoableStateJsonBytes { return state }
+        break
+      }
+      let key = unmoved[omitted.count].key
+      omitted.append(.string(key))
+      (old[key], new[key]) = (nil, nil)
+      (old[omittedKey], new[omittedKey]) = (.array(omitted), .array(omitted))
+    }
+    return (try encodeStateJson(before), try encodeStateJson(after))
+  }
+
   /// Serialize a state snapshot to a size-capped JSON string. Returns `nil`
   /// when the input is `nil`. An over-budget payload is replaced by a valid
   /// JSON sentinel whose `preview` ends in `…`; downstream readers can therefore
@@ -167,9 +213,22 @@ public enum ChangelogWrite {
   public static func encodeStateJson(_ value: JSONValue?) throws -> String? {
     guard let value else { return nil }
     let raw = try canonicalizeJSON(value)
-    let originalByteCount = raw.utf8.count
-    if originalByteCount <= maxChangelogStateJsonBytes { return raw }
+    if raw.utf8.count <= maxChangelogStateJsonBytes { return raw }
 
+    // `defer_history` reads the reason and the note of a deferral from here, so they stay readable.
+    var kept: [String: JSONValue] = [:]
+    if case .object(let object) = value {
+      kept = object.filter { $0.key == AiChangelogDeferHistory.deferDetailKey }
+    }
+    let shortened = try kept.isEmpty ? nil : truncationSentinel(raw, keeping: kept)
+    guard let sentinel = try shortened ?? truncationSentinel(raw, keeping: [:]) else {
+      throw StoreError.invariant("changelog truncation sentinel exceeds byte budget")
+    }
+    return sentinel
+  }
+
+  /// The longest sentinel for `raw` within the byte budget; nil when `kept` leaves no room for one.
+  private static func truncationSentinel(_ raw: String, keeping kept: [String: JSONValue]) throws -> String? {
     // Binary-search a Unicode-scalar prefix because JSON string escaping can
     // expand quotes, backslashes, and controls. Measuring the final canonical
     // sentinel on every probe is the only reliable byte-budget calculation.
@@ -179,13 +238,11 @@ public enum ChangelogWrite {
     var best: String?
     while lowerBound <= upperBound {
       let count = lowerBound + (upperBound - lowerBound) / 2
-      let prefix = String(String.UnicodeScalarView(scalars.prefix(count))) + "…"
-      let candidate = try canonicalizeJSON(
-        .object([
-          "_lorvex_truncated": .bool(true),
-          "original_bytes": .int(Int64(originalByteCount)),
-          "preview": .string(prefix),
-        ]))
+      var sentinel = kept
+      sentinel["_lorvex_truncated"] = .bool(true)
+      sentinel["original_bytes"] = .int(Int64(raw.utf8.count))
+      sentinel["preview"] = .string(String(String.UnicodeScalarView(scalars.prefix(count))) + "…")
+      let candidate = try canonicalizeJSON(.object(sentinel))
       if candidate.utf8.count <= maxChangelogStateJsonBytes {
         best = candidate
         lowerBound = count + 1
@@ -193,9 +250,6 @@ public enum ChangelogWrite {
         if count == 0 { break }
         upperBound = count - 1
       }
-    }
-    guard let best else {
-      throw StoreError.invariant("changelog truncation sentinel exceeds byte budget")
     }
     return best
   }

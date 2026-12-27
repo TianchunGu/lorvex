@@ -31,6 +31,7 @@ struct CreateHabitSheet: View {
           bundle: LorvexL10n.bundle),
         isConfirmDisabled: draft.trimmedName.isEmpty || draft.targetCountBlocksConfirm
           || draft.saveState.isSubmitted,
+        holdsWriting: draft.holdsWriting,
         cancel: { isPresented = false },
         confirm: {
           Task {
@@ -43,5 +44,6 @@ struct CreateHabitSheet: View {
     // as it was while it slides away.
     .disabled(draft.saveState.isSubmitted)
     .interactiveDismissDisabled(draft.saveState.isSubmitted)
+    .lorvexSheetErrorAlert(store)
   }
 }

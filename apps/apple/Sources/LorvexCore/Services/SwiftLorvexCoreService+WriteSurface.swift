@@ -173,7 +173,9 @@ extension SwiftLorvexCoreService {
               transactionClock.reserveAfterDeterministicMerge(value)
             }) {
               let session = HlcSession(handle: transactionClock)
-              let result = try body(db, session, deviceId)
+              let result = try Self.$currentWriteTime.withValue(SyncTimestampFormat.syncTimestampNow()) {
+                try body(db, session, deviceId)
+              }
               try reconcilePendingInboxAfterLocalWrite(
                 db, hlc: session, deviceId: deviceId)
               // Same BEGIN IMMEDIATE as the domain effect: a crash can expose
@@ -434,6 +436,14 @@ extension SwiftLorvexCoreService {
     return resolved
   }
 
+  /// `Deleted list 'Groceries'`. The name is how a person knows the item, and once the item is gone
+  /// the log is the only place on this device that still has it.
+  static func deletionSummary(_ kind: String, id: String, was snapshot: JSONValue?) -> String {
+    guard case .object(let fields)? = snapshot, case .string(let name)? = fields["name"] ?? fields["title"]
+    else { return "Deleted \(kind) '\(id)'" }
+    return "Deleted \(kind) '\(name)'"
+  }
+
   /// Write one `ai_changelog` row inside the current transaction. Every
   /// mutation is recorded (Core Design Rule 2); the row's `initiated_by`
   /// provenance is resolved by ``resolveInitiator(_:)`` (fail-closed — a write
@@ -447,19 +457,24 @@ extension SwiftLorvexCoreService {
     _ db: Database, _ entry: ChangelogEntry, deviceId: String
   ) throws {
     guard AuditRetention.recordsAudit(db) else { return }
+    let initiator = resolveInitiator(entry.initiatedBy)
+    let state = try ChangelogWrite.encodeStateJson(
+      before: entry.before, after: entry.after,
+      isUndoable: RecordedUpdate.isUndoable(
+        operation: entry.operation, entityType: entry.entityType, initiatedBy: initiator))
     let row = ChangelogWrite.ChangelogRow(
       id: EntityID.newEntityIDString(),
-      timestamp: SyncTimestampFormat.syncTimestampNow(),
+      timestamp: Self.currentWriteTime ?? SyncTimestampFormat.syncTimestampNow(),
       operation: entry.operation,
       entityType: entry.entityType,
       entityId: entry.entityId,
       entityIds: entry.entityIds,
       summary: entry.summary,
-      initiatedBy: resolveInitiator(entry.initiatedBy),
+      initiatedBy: initiator,
       mcpTool: Self.currentMCPTool,
       sourceDeviceId: deviceId,
-      beforeJson: try ChangelogWrite.encodeStateJson(entry.before),
-      afterJson: try ChangelogWrite.encodeStateJson(entry.after))
+      beforeJson: state.before,
+      afterJson: state.after)
     try ChangelogWrite.writeChangelogRow(db, row)
   }
 }

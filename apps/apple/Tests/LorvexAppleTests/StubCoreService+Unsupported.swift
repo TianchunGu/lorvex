@@ -14,6 +14,7 @@ extension StubCoreService {
     try await preview.resolveTaskSuggestion(id: id, decision: decision)
   }
   func loadTask(id: LorvexTask.ID) async throws -> LorvexTask {
+    if let loadTaskError { throw loadTaskError }
     if let task = loadTaskOverride {
       await loadTaskGate?()
       return task
@@ -53,6 +54,9 @@ extension StubCoreService {
     -> LorvexTask
   {
     try await preview.removeTaskReminder(taskID: taskID, reminderID: reminderID)
+  }
+  func clearReviewedTaskAINotes(_ reviewed: LorvexTask) async throws -> LorvexTask {
+    try await preview.clearReviewedTaskAINotes(reviewed)
   }
   func setTaskAINotes(taskID: LorvexTask.ID, notes: String) async throws -> LorvexTask {
     throw unsupportedStubCoreOperation()
@@ -108,7 +112,7 @@ extension StubCoreService {
       rawInput: rawInput)
   }
   func updateTask(_ draft: TaskUpdateDraft) async throws -> LorvexTask {
-    await updateTaskGate?()
+    try await updateTaskGate?()
     return try await preview.updateTask(draft)
   }
   func markTaskSomeday(id: LorvexTask.ID) async throws -> LorvexTask {
@@ -132,13 +136,8 @@ extension StubCoreService {
     await dayTimesProposalResultGate?()
     return proposal
   }
-  func proposeDayTimes(
-    date: String, workingHoursStart: String?, workingHoursEnd: String?,
-    includeCalendarEvents: Bool?
-  ) async throws -> DayTimesProposal {
-    try await preview.proposeDayTimes(
-      date: date, workingHoursStart: workingHoursStart, workingHoursEnd: workingHoursEnd,
-      includeCalendarEvents: includeCalendarEvents)
+  func proposeDayTimes(date: String, options: DayTimesOptions) async throws -> DayTimesProposal {
+    try await preview.proposeDayTimes(date: date, options: options)
   }
   func commitDayTimes(_ edit: DayTimesEdit) async throws -> DayTimesCommit {
     try await beforeDayTimesWrite?()
@@ -285,6 +284,12 @@ extension StubCoreService {
   {
     try await preview.batchCompleteHabits(ids: ids, date: date)
   }
+
+  func batchCompleteHabitsWithReceipt(ids: [LorvexHabit.ID], date: String) async throws
+    -> McpHabitBatchCompletionReceipt
+  {
+    try await preview.batchCompleteHabitsWithReceipt(ids: ids, date: date)
+  }
   func getHabitReminderPolicies(id: LorvexHabit.ID) async throws -> [HabitReminderPolicy] {
     try await preview.getHabitReminderPolicies(id: id)
   }
@@ -365,11 +370,6 @@ extension StubCoreService {
   func deleteCalendarEvent(id: CalendarTimelineEvent.ID) async throws -> CalendarTimelineEvent? {
     throw unsupportedStubCoreOperation()
   }
-  func searchCalendarEvents(query: String, from: String?, to: String?, limit: Int?, offset: Int)
-    async throws -> [CalendarTimelineEvent]
-  {
-    throw unsupportedStubCoreOperation()
-  }
   func linkTaskToProviderEvent(
     taskID: LorvexTask.ID, providerEventID: String, providerSource: String
   ) async throws -> TaskCalendarEventLink {
@@ -390,10 +390,16 @@ extension StubCoreService {
   func exportCalendarICS(from: String?, to: String?) async throws -> String {
     throw unsupportedStubCoreOperation()
   }
-  func previewAssistantEdit(id: String) async throws -> AssistantTaskEdit {
+  func loadAssistantActivity(limit: Int) async throws -> AssistantActivityPage {
+    try await preview.loadAssistantActivity(limit: limit)
+  }
+  func tasksBeforeAssistantFinished(_ finishIDs: [String]) async throws -> [LorvexTask] {
+    try await preview.tasksBeforeAssistantFinished(finishIDs)
+  }
+  func previewAssistantEdit(id: String) async throws -> AssistantEdit {
     try await preview.previewAssistantEdit(id: id)
   }
-  func undoAssistantEdit(_ reviewed: AssistantTaskEdit, fields: Set<String>?) async throws -> UndoAIChangeResult? {
+  func undoAssistantEdit(_ reviewed: AssistantEdit, fields: Set<String>?) async throws -> UndoAIChangeResult? {
     try await preview.undoAssistantEdit(reviewed, fields: fields)
   }
   func undoAIChange(changelogID: String) async throws -> UndoAIChangeResult {
@@ -475,13 +481,13 @@ extension StubCoreService {
     guard forwardsBatchMoves else { throw unsupportedStubCoreOperation() }
     return try await preview.batchMoveTasks(ids: ids, toListID: listID)
   }
-  func batchDeferTasks(ids: [LorvexTask.ID], until date: Date, reason: String?, note: String?)
+  func batchDeferTasks(_ moves: [TaskDeferralMove], reason: String?, note: String?)
     async throws -> TaskBatchLifecycleResult
   {
     if batchTaskDelayNanoseconds > 0 {
       try await Task.sleep(nanoseconds: batchTaskDelayNanoseconds)
     }
-    return try await preview.batchDeferTasks(ids: ids, until: date, reason: reason, note: note)
+    return try await preview.batchDeferTasks(moves, reason: reason, note: note)
   }
   func appendToTaskBody(taskID: LorvexTask.ID, additionalNotes: String) async throws -> LorvexTask {
     throw unsupportedStubCoreOperation()

@@ -55,8 +55,10 @@ final class ReviewTomorrowPlanTests: XCTestCase {
       NSPredicate(format: "identifier BEGINSWITH 'review.plan.task.' AND label CONTAINS 'Q3'")
     ).firstMatch
     let list = app.collectionViews.firstMatch
-    for _ in 0..<6 where !row.isHittable { list.swipeUp() }
+    // A row partly under the button counts as hittable, and a tap on its middle then lands on the button.
+    for _ in 0..<6 where !row.isHittable || row.frame.midY > move.frame.minY { list.swipeUp(velocity: .slow) }
     XCTAssertTrue(row.isHittable)
+    XCTAssertLessThan(row.frame.midY, move.frame.minY)
     XCTAssertFalse(row.isSelected)
     row.tap()
     XCTAssertTrue(row.isSelected)
@@ -70,7 +72,7 @@ final class ReviewTomorrowPlanTests: XCTestCase {
 
   @MainActor func testTomorrowEventEditsReturnToDayAndWeek() throws {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexScrollReviewToEnd",
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -93,6 +95,9 @@ final class ReviewTomorrowPlanTests: XCTestCase {
     XCTAssertTrue(title.waitForExistence(timeout: 6))
     let original = try XCTUnwrap(title.value as? String)
     XCTAssertTrue(dayLabel.contains(original) && !original.isEmpty)
+    // The first tap of three only opens the keyboard when the field is not being edited yet.
+    title.tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
     title.tap(withNumberOfTaps: 3, numberOfTouches: 1)
     let newTitle = "Customer planning call"
     title.typeText(newTitle)
@@ -126,7 +131,7 @@ final class ReviewTomorrowPlanTests: XCTestCase {
   }
 
   @MainActor private func openPlanner(arguments: [String] = []) -> XCUIApplication {
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
     ]

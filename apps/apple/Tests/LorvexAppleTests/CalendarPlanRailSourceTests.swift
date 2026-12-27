@@ -29,8 +29,7 @@ func planRailReusesTheSharedTaskRowAndFollowsTaskChanges() throws {
   let workspaceActions = try source("Sources/LorvexApple/Stores/AppStoreTaskWorkspaceActions.swift")
   let unplanned = try source("Sources/LorvexApple/Stores/AppStoreCalendarUnplannedActions.swift")
 
-  #expect(rail.contains("TaskRowItem(store: store, task: task, isBlocked: store.isBlocked(task))"))
-  #expect(rail.contains("WorkspaceTaskContextMenu(store: store, task: task)"))
+  #expect(rail.contains("WorkspaceTaskContextMenu(store: store, task: task, planPage: planPage)"))
   let reload = try #require(workspaceActions.range(of: "func reloadTaskWorkspaceIfLoaded() async {"))
   #expect(
     workspaceActions[reload.upperBound...].prefix(120)
@@ -45,7 +44,7 @@ func monthGridCellsDragAndAcceptTasks() throws {
   let month = try source("Sources/LorvexApple/Views/CalendarMonthGridView.swift")
 
   #expect(cell.contains(".dropDestination(for: LorvexTaskRef.self)"))
-  #expect(cell.contains("openingAndDraggable(task, open: onOpenTask)"))
+  #expect(cell.contains("base.draggable(LorvexTaskRef(id: task.id, title: task.title))"))
   #expect(cell.contains("if task.status.isActionable"))
   // A task dropped on a month cell keeps its time of day: the cell cannot say
   // which time on the day it meant.
@@ -57,7 +56,6 @@ func taskContextMenuOffersPlanTaskDayChoices() throws {
   let menu = try source("Sources/LorvexApple/Views/WorkspaceTaskViews.swift")
 
   #expect(menu.contains("Label(AppStore.planTaskTitle, systemImage: \"calendar.badge.plus\")"))
-  #expect(menu.contains("ForEach(TaskPlanDayChoice.allCases)"))
   #expect(menu.contains("ids: [task.id], daysFromToday: choice.daysFromToday, undoManager: undoManager"))
   // A finished or cancelled task cannot be planned.
   let plan = try #require(menu.range(of: "AppStore.planTaskTitle"))

@@ -40,11 +40,14 @@ struct MobileCalendarWeekOverlapButton: View {
         .frame(maxWidth: .infinity)
         .background(tint.opacity(0.09))
         ForEach(group.entries.prefix(room)) { entry in
-          LorvexCalendarCompactBlockTitle(entry.title, width: width - 2 - inset * 2)
+          LorvexCalendarCompactBlockTitle(entry.title, width: width - 2 - inset * 2, inStack: true)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, inset)
         }
       }
+      .lorvexCalendarScrollingLabel(
+        blockHeight: height, topMargin: LorvexCalendarHourScale.topClearance(hourHeight: hourHeight)
+      )
       .frame(width: max(1, width - 2), height: height, alignment: .topLeading)
       .clipShape(RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
       .lorvexOpaqueTintBackground(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))

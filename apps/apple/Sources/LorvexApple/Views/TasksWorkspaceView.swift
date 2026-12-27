@@ -55,7 +55,7 @@ struct TasksView: View {
 
   private var quickAdd: some View {
     quickAddRow
-      .padding(.horizontal, LorvexDesign.Spacing.m)
+      .padding(.horizontal, WorkspaceTaskColumns.edge)
       .padding(.top, LorvexDesign.Spacing.s)
   }
 
@@ -65,15 +65,20 @@ struct TasksView: View {
         && (store.todayStorage.hasSuggestions || !suggestionSession.added.isEmpty))
   }
 
+  var workspaceHeader: TasksWorkspaceHeader {
+    TasksWorkspaceHeader(
+      store: store,
+      searchAllTasks: store.hasActiveSearch && !allSectionsEmpty ? searchAllTasks : nil,
+      title: headerTitle,
+      subtitle: headerSubtitle,
+      icon: headerIcon,
+      iconTint: headerIconTint
+    )
+  }
+
   var body: some View {
     VStack(spacing: 0) {
-      TasksWorkspaceHeader(
-        store: store,
-        title: headerTitle,
-        subtitle: headerSubtitle,
-        icon: headerIcon,
-        iconTint: headerIconTint
-      )
+      workspaceHeader
 
       WorkspaceReviewLane {
         quickAdd
@@ -83,7 +88,7 @@ struct TasksView: View {
       if showsSuggestions {
         WorkspaceReviewLane {
           TaskSuggestionsEntry(store: store, session: suggestionSession)
-            .padding(.horizontal, LorvexDesign.Spacing.m)
+            .padding(.horizontal, WorkspaceTaskColumns.edge)
             .padding(.bottom, LorvexDesign.Spacing.s)
         }
       }
@@ -181,7 +186,6 @@ struct TasksView: View {
         }
       }
     }
-    .background(LorvexDesign.Palette.card)
     .task(id: store.taskWorkspaceLoadSignature) {
       // A typed query waits for a typing pause, so a keystroke doesn't fire a
       // six-query workspace load each time; `loadTaskWorkspace` discards the
@@ -209,9 +213,6 @@ struct TasksView: View {
     .toolbar {
       // Leading edge: the window's search field holds the trailing one.
       ToolbarItemGroup(placement: .primaryAction) {
-        if store.taskWorkspaceSelectionCount > 1 {
-          TasksSelectionActionMenu(store: store)
-        }
         TasksReviewOptionsMenu(
           isTableMode: $isTableMode,
           listOrder: store.taskWorkspaceListScopeID != nil && !store.hasActiveSearch

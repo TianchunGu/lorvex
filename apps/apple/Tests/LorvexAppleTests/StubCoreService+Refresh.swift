@@ -124,7 +124,8 @@ extension StubCoreService {
   func searchTasks(query: String, status: String, limit: Int, offset: Int) async throws
     -> TaskSearchResult
   {
-    try await preview.searchTasks(query: query, status: status, limit: limit, offset: offset)
+    if let searchTasksGate { try await searchTasksGate(query) }
+    return try await preview.searchTasks(query: query, status: status, limit: limit, offset: offset)
   }
   func listTasks(
     status: String,
@@ -163,5 +164,12 @@ extension StubCoreService {
   }
   func blockedTaskIDs(among taskIDs: [LorvexTask.ID]) async throws -> Set<LorvexTask.ID> {
     try await preview.blockedTaskIDs(among: taskIDs)
+  }
+  func taskIDsWaiting(on taskID: LorvexTask.ID) async throws -> Set<LorvexTask.ID> {
+    try await preview.taskIDsWaiting(on: taskID)
+  }
+
+  func openOccurrence(inSeriesOf taskID: LorvexTask.ID) async throws -> LorvexTask? {
+    try await preview.openOccurrence(inSeriesOf: taskID)
   }
 }

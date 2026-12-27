@@ -1,3 +1,4 @@
+import LorvexCore
 import SwiftUI
 
 struct LorvexWorkspaceWindowView: View {
@@ -6,16 +7,11 @@ struct LorvexWorkspaceWindowView: View {
 
   var body: some View {
     content
+      .background(windowID == .taskDetail ? LorvexDesign.Palette.groupedBackground : LorvexDesign.Palette.card)
       .lorvexRefreshableWindow(windowID, store: store)
       .tint(.accentColor)
       .focusedSceneValue(\.lorvexTaskCommandContext, taskCommandContext)
-      .lorvexRecurringCancelDialog(store)
-      .lorvexPermanentDeleteDialog(store)
-      .lorvexSnoozeDaySheet(store)
-      // Standalone workspace windows present their own surface, so a failed
-      // core mutation here would otherwise drop silently (rule 5). ContentView
-      // and the detached task/list windows already mount this alert.
-      .lorvexErrorAlert(store)
+      .lorvexStoreDialogs(store)
   }
 
   private var taskCommandContext: LorvexTaskCommandContext? {
@@ -26,7 +22,7 @@ struct LorvexWorkspaceWindowView: View {
       LorvexTaskCommandContext(store: store, selectionSurface: .taskWorkspace)
     case .taskDetail:
       LorvexTaskCommandContext(store: store, selectionSurface: nil)
-    case .main, .calendar, .lists, .habits, .reviews:
+    case .main, .calendar, .lists, .habits, .reviews, .assistantActivity:
       nil
     }
   }
@@ -49,6 +45,8 @@ struct LorvexWorkspaceWindowView: View {
       DetachedReviewWorkspace(store: store)
     case .taskDetail:
       TaskDetailView(store: store)
+    case .assistantActivity:
+      AssistantActivityView(store: store)
     case .main:
       EmptyView()
     }

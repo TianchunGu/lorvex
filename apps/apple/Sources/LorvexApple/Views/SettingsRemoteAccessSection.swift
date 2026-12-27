@@ -37,25 +37,25 @@ struct SettingsRemoteAccessSection: View {
 
   var body: some View {
     Section {
-      DisclosureGroup(isExpanded: $expanded) {
-        remoteOptions
-      } label: {
-        Label(
-          String(
-            localized: "settings.mcp.remote_title", defaultValue: "Remote Access",
-            table: "Localizable", bundle: LorvexL10n.bundle), systemImage: "network")
-      }
-      .accessibilityIdentifier("settings.mcp.remote")
+      SettingsAdvancedDisclosureButton(
+        isExpanded: $expanded,
+        title: LocalizedStringResource(
+          "settings.mcp.remote_title", defaultValue: "Remote Access", table: "Localizable", bundle: LorvexL10n.bundle),
+        systemImage: "network",
+        accessibilityIdentifier: "settings.mcp.remote")
+      if expanded { remoteOptions }
     } footer: {
-      if expanded {
-        Text(
-          String(
-            localized: "settings.mcp.remote_warning",
-            defaultValue:
-              "Keep this Mac awake and Lorvex open for iCloud sync. Only connect trusted assistants. They can read, change and delete your data.",
-            table: "Localizable", bundle: LorvexL10n.bundle)
-        )
-        .fixedSize(horizontal: false, vertical: true)
+      FormFooter {
+        if expanded {
+          Text(
+            String(
+              localized: "settings.mcp.remote_warning",
+              defaultValue:
+                "Keep this Mac awake and Lorvex open for iCloud sync. Only connect trusted assistants. They can read, change and delete your data.",
+              table: "Localizable", bundle: LorvexL10n.bundle)
+          )
+          .fixedSize(horizontal: false, vertical: true)
+        }
       }
     }
   }
@@ -167,7 +167,7 @@ struct SettingsRemoteAccessSection: View {
       NSPasteboard.general.clearContents()
       if NSPasteboard.general.setString(text, forType: .string) { copied = name }
     } label: {
-      SettingsCopyButtonTitle(title: title, copied: copied == name)
+      CopyButtonTitle(title: title, copied: copied == name)
     }
     .disabled(text == nil)
     .accessibilityIdentifier("settings.mcp.remote.\(name)")

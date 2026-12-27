@@ -6,93 +6,28 @@ import SwiftUI
 /// width. A year boundary can wrap the date without moving the controls.
 struct MobileCalendarWeekHeader: View {
   let title: String
+  let selectedDay: Date
+  let today: Date
+  let choose: (Date) -> Void
   let showsAgenda: Bool
   @Binding var offset: Int
   let pageRange: ClosedRange<Int>
   let isOnToday: Bool
+  var modePicker: MobileCalendarModePicker? = nil
   let goToToday: () -> Void
   let toggleLayout: () -> Void
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    Group {
-      if typeSize > .xLarge {
-        VStack(alignment: .leading, spacing: 0) {
-          HStack(spacing: LorvexDesign.Spacing.s) {
-            paging
-            Spacer(minLength: 0)
-            layoutButton
-          }
-          // Only the symbols share this cap. The full date below scales freely.
-          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-          dateTitle
-        }
-      } else {
-        HStack(alignment: .top, spacing: LorvexDesign.Spacing.s) {
-          dateTitle
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-          paging.fixedSize()
-          layoutButton
-        }
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, LorvexDesign.Spacing.m)
-  }
-
-  private var dateTitle: some View {
-    Text(verbatim: title)
-      .font(LorvexDesign.Typography.sectionHeader)
-      .monospacedDigit()
-      .fixedSize(horizontal: false, vertical: true)
-      .accessibilityAddTraits(.isHeader)
-      .accessibilityIdentifier("mobileCalendar.header")
-  }
-
-  private var paging: some View {
-    HStack(spacing: 0) {
-      Button {
-        offset -= 1
-      } label: {
-        Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-      }
-      .disabled(offset <= pageRange.lowerBound)
-      .accessibilityLabel(
-        String(
-          localized: "calendar.nav.previous_week", defaultValue: "Previous week",
-          table: "Localizable", bundle: MobileL10n.bundle)
-      )
-      .accessibilityIdentifier("mobileCalendar.week.previous")
-      Button(action: goToToday) {
-        Image(systemName: "calendar.badge.clock").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-      }
-      .disabled(isOnToday)
-      .accessibilityLabel(
-        String(
-          localized: "calendar.today", defaultValue: "Today", table: "Localizable",
-          bundle: MobileL10n.bundle)
-      )
-      .accessibilityIdentifier("mobileCalendar.today")
-      Button {
-        offset += 1
-      } label: {
-        Image(systemName: "chevron.forward").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-      }
-      .disabled(offset >= pageRange.upperBound)
-      .accessibilityLabel(
-        String(
-          localized: "calendar.nav.next_week", defaultValue: "Next week", table: "Localizable",
-          bundle: MobileL10n.bundle)
-      )
-      .accessibilityIdentifier("mobileCalendar.week.next")
-    }
-    .font(LorvexDesign.Typography.primaryEmphasis)
-    .buttonStyle(.plain)
-    .background {
-      Capsule().fill(LorvexDesign.Palette.insetFill)
-        .padding(.vertical, LorvexDesign.Spacing.xs)
-    }
+    MobileCalendarHeaderRow(
+      title: title, selectedDay: selectedDay, today: today, choose: choose,
+      paging: MobilePeriodPager(
+        today: today, step: .week, identifier: "mobileCalendar", canGoBack: offset > pageRange.lowerBound,
+        canGoForward: offset < pageRange.upperBound, isOnToday: isOnToday,
+        previous: { offset -= 1 }, goToToday: goToToday, next: { offset += 1 }),
+      modePicker: modePicker
+    ) { layoutButton }
   }
 
   private var layoutButton: some View {

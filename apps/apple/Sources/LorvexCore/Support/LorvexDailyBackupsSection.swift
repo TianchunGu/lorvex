@@ -9,7 +9,8 @@ import SwiftUI
 /// date of the latest backup, and a way to reach the files. On iPhone and iPad
 /// the latest backup row opens the list of backups, each with a share button;
 /// on the Mac it reveals the newest backup in Finder. If a local backup exists,
-/// Recover Tasks can copy a missing task back into the workspace. Turning backups off while
+/// Recover Deleted Items copies a missing item back into the workspace. It also restores tasks an
+/// assistant archived, which needs no backup. Turning backups off while
 /// some are kept asks first, because it deletes them. The latest backup row
 /// shows while backups are on or any are still kept.
 ///
@@ -19,8 +20,10 @@ import SwiftUI
 /// `\(idPrefix).toggle`, `\(idPrefix).latest`, `\(idPrefix).recover`, `\(idPrefix).error`, and, on the
 /// Mac, `\(idPrefix).showInFinder`.
 public struct LorvexDailyBackupsSection: View {
+  public static var title: String { Strings.title }
+
   private let service: (any LorvexDailyBackupServicing)?
-  private let recovery: (any LorvexBackupTaskRecovering)?
+  private let recovery: (any LorvexBackupItemRecovering)?
   private let isDisabled: Bool
   private let idPrefix: String
   private let backUpNow: @MainActor () async -> Void
@@ -29,6 +32,7 @@ public struct LorvexDailyBackupsSection: View {
 
   @State private var isEnabled = true
   @State private var backups: [LorvexDailyBackup] = []
+  @State private var hasArchivedTasks = false
   @State private var isLoaded = false
   @State private var isApplying = false
   @State private var isConfirmingTurnOff = false
@@ -52,7 +56,7 @@ public struct LorvexDailyBackupsSection: View {
     describeError: @escaping @MainActor (Error) async -> String
   ) {
     self.service = core as? any LorvexDailyBackupServicing
-    self.recovery = core as? any LorvexBackupTaskRecovering
+    self.recovery = core as? any LorvexBackupItemRecovering
     self.isDisabled = isDisabled
     self.idPrefix = idPrefix
     self.backUpNow = backUpNow
@@ -88,7 +92,7 @@ public struct LorvexDailyBackupsSection: View {
 
         if isLoaded, isEnabled || !backups.isEmpty { latestRow }
         #if os(macOS) || os(iOS)
-          if isEnabled, !backups.isEmpty, let recovery {
+          if hasArchivedTasks || (isEnabled && !backups.isEmpty), let recovery {
             Button {
               isShowingRecovery = true
             } label: {
@@ -111,7 +115,9 @@ public struct LorvexDailyBackupsSection: View {
             .accessibilityIdentifier("\(idPrefix).error")
         }
       } header: {
-        Text(Strings.title)
+        #if os(macOS)
+          Text(Strings.title)
+        #endif
       } footer: {
         VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
           Text(Strings.footer)
@@ -205,6 +211,7 @@ public struct LorvexDailyBackupsSection: View {
     guard let service else { return }
     if let enabled = try? await service.dailyBackupsEnabled() { isEnabled = enabled }
     backups = (try? service.dailyBackups()) ?? []
+    hasArchivedTasks = ((try? await recovery?.archivedTasks()) ?? []).isEmpty == false
     isLoaded = true
   }
 }
@@ -323,9 +330,9 @@ private enum Strings {
     String(
       localized: "settings.daily_backups.restore_guide",
       defaultValue:
-        "Backups include every export category. Recover Tasks copies one missing task. For habits, events, reviews, and other data, open the backup ZIP in Import Data. Import keeps existing records and skips records marked as deleted. Settings included in the backup can replace your current settings.",
+        "Backups include every export category. Recover Deleted Items brings back a task, habit, or event as a copy. For reviews and other data, open the backup ZIP in Import Data. Import keeps existing records and skips records marked as deleted. Settings included in the backup can replace your current settings.",
       table: "Localizable", bundle: CoreL10n.bundle,
-      comment: "How to recover tasks individually or import other categories from a daily backup.")
+      comment: "How to recover tasks, habits and events one at a time, or import other categories from a daily backup.")
   }
 
   static var listFooter: String {

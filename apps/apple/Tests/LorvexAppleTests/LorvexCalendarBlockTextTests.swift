@@ -4,6 +4,58 @@
   import SwiftUI
   import Testing
 
+  @MainActor
+  @Test("A tall lane gives its title more than two lines and keeps the time")
+  func tallCalendarBlockUsesSpareHeight() {
+    let title = "Quarterly planning workshop"
+    func height(_ title: String, time: String?) -> CGFloat {
+      let text = LorvexCalendarBlockText(title: title, time: time)
+      return NSHostingController(rootView: text).sizeThatFits(in: CGSize(width: 70, height: 100)).height
+    }
+    #expect(height(title, time: "10:00") > height("Quarterly planning", time: "10:00"))
+    #expect(height(title, time: "10:00") > height(title, time: nil))
+  }
+
+  @MainActor
+  @Test("The room is visible in a short wide meeting but never crowds out its title or time")
+  func shortMeetingPlace() throws {
+    func pixels(_ location: String?, width: CGFloat) throws -> Data {
+      let label = LorvexCalendarBlockText(
+        title: "Design review", time: "13:00", range: "13:00–13:30", location: location,
+        titleFont: LorvexDesign.Typography.primaryText
+      ) { EmptyView() }
+      let image = try #require(ImageRenderer(content: label.frame(width: width, height: 24)).cgImage)
+      return try #require(image.dataProvider?.data) as Data
+    }
+    let wide = try pixels(nil, width: 480)
+    let room = try pixels("Studio", width: 480)
+    #expect(room != wide)
+    let multiline = try pixels("Studio\nUpstairs", width: 480)
+    #expect(multiline == wide)
+    let narrow = try pixels(nil, width: 140)
+    let crowded = try pixels("Studio", width: 140)
+    #expect(crowded == narrow)
+  }
+
+  @MainActor
+  @Test("Event locations yield to the clock in narrow and short lanes")
+  func eventLocationFitsWithoutIncreasingTheClockRow() {
+    for width: CGFloat in [100, 180, 320] {
+      for height: CGFloat in [18, 36, 54, 72] {
+        let proposal = CGSize(width: width, height: height)
+        for location in ["Studio", "First floor\nAt the desk", String(repeating: "Station ", count: 20)] {
+          let event = LorvexCalendarBlockText(
+            title: "Visit", time: "16:30", range: "16:30–17:30", location: location,
+            titleFont: LorvexDesign.Typography.secondaryText
+          ) { EmptyView() }
+          let size = NSHostingController(rootView: event).sizeThatFits(in: proposal)
+          #expect(size.height <= height)
+          #expect(size.width <= width)
+        }
+      }
+    }
+  }
+
   /// A grid block's text arranges itself inside the room the block gives it:
   /// whatever the block's height and width, the title's script, or whether it
   /// wraps, the arrangement drawn asks for no more height than the block has,

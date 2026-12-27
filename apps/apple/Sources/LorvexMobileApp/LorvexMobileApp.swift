@@ -23,6 +23,9 @@ struct LorvexMobileApp: App {
   #endif
 
   init() {
+    #if DEBUG && targetEnvironment(simulator)
+      DebugFreshStore.eraseIfRequested()
+    #endif
     #if DEBUG && os(macOS)
       DevelopmentMobileInbox.runPeerIfRequested()
     #endif
@@ -79,6 +82,25 @@ struct LorvexMobileApp: App {
       },
       habitReminderSchedulerFactory: {
         UserNotificationHabitReminderScheduler(body: MobileHabitReminderStrings.body)
+      },
+      searchIndexerFactory: {
+        #if DEBUG && targetEnvironment(simulator)
+          // The simulator's search index outlives a test's disposable store.
+          if CommandLine.arguments.contains("-lorvexFreshStore"),
+            CommandLine.arguments.contains("-lorvexIsolateSearch")
+          {
+            return (NoopTaskSearchIndexer(), NoopContentSearchIndexer())
+          }
+          #if os(iOS)
+            if DebugSearchProbe.enabled {
+              return (DebugSearchProbe(), SpotlightContentSearchIndexer())
+            }
+          #endif
+        #endif
+        return (SpotlightTaskSearchIndexer(), SpotlightContentSearchIndexer())
+      },
+      clearDeliveredNotifications: {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
       },
       setBadge: BadgeCoordinator.liveBadgeSetter,
       notificationAuthorizationStatusProvider: {
@@ -147,10 +169,16 @@ struct LorvexMobileApp: App {
         // app is suspended. The scene can already be active when this observer
         // attaches, so its initial value must take the database back too.
         DatabaseSuspension.resume()
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+          if DebugSearchProbe.enabled { DebugSearchProbe.didBecomeActive() }
+        #endif
         Task { await store.refreshOnActivation() }
       }
       #if os(iOS)
         if phase == .background, previousPhase != .background {
+          #if DEBUG && targetEnvironment(simulator)
+            if DebugSearchProbe.enabled { DebugSearchProbe.log.notice("entered background") }
+          #endif
           // Ask iOS for a periodic background wake to re-arm the rolling reminder
           // window while the app is suspended (see ``ReminderBackgroundRefresh``).
           ReminderBackgroundRefresh.schedule()
@@ -192,6 +220,7 @@ private extension Scene {
           await store.syncInBackgroundWake()
           await store.replenishReminderWindow()
           await store.publishWidgetSnapshotInBackgroundWake()
+          await store.updateSystemSearch()
         }
       }
     #else

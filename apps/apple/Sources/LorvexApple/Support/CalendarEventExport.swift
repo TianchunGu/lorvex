@@ -11,12 +11,16 @@ struct CalendarEventExport: Equatable, Sendable {
   var location: String?
   var notes: String?
   var recurrence: String?
+}
 
-  init?(event: CalendarTimelineEvent, notes: String?, calendar deviceCalendar: Calendar = .current) {
+extension CalendarEventExport {
+  /// `event` as Apple Calendar stores it. The event's day and clock fields are
+  /// Gregorian, whatever calendar the device shows dates in, and are read in the
+  /// event's own time zone, or in `deviceTimeZone` when it has none.
+  init?(event: CalendarTimelineEvent, notes: String?, deviceTimeZone: TimeZone = .current) {
     let projection = event.allDay ? nil : event.projection
     let timeZone = event.allDay ? nil : event.timezone.flatMap(TimeZone.init(identifier:))
-    var calendar = deviceCalendar
-    if let timeZone { calendar.timeZone = timeZone }
+    let calendar = LorvexDateFormatters.gregorianCalendar(timeZone: timeZone ?? deviceTimeZone)
     guard
       let startDate = projection?.start ?? Self.date(from: event.startDate, time: event.startTime, calendar: calendar)
     else { return nil }

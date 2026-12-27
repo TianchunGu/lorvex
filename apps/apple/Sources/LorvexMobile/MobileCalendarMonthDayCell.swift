@@ -8,12 +8,12 @@ import SwiftUI
 /// accent on today, the primary color elsewhere), as Apple Calendar marks
 /// them. Under it the day's entries follow in reading order
 /// (``CalendarMonthGridDay/entries``). The `.marks` style draws up to three
-/// marks: a dot in the event's color for an event, a ring in the accent for a
-/// task, faded once the task is done. The `.titled` style draws chips that
+/// marks: a dot in the event's color for an event, a ring in the priority's color
+/// for a task, faded once the task is done. The `.titled` style draws chips that
 /// name their entries and open them: an event's chip in its color with a
 /// rail and its time where the width allows (its start, or "Until 6:00 AM"
-/// on the day a longer event ends), a task's on the dashed task surface,
-/// struck through once done, and "+N" for the entries that do not fit.
+/// on the day a longer event ends), a task's circle and title on the bare
+/// cell, struck through once done, and "+N" for the entries that do not fit.
 ///
 /// Tapping the cell chooses the day, and tapping a chip opens its entry. The
 /// cell resolves the tap itself (``chipIndex(atY:dayNumberSize:chipHeight:count:)``)
@@ -103,29 +103,11 @@ struct MobileCalendarMonthDayCell: View, Equatable {
   // MARK: Day number
 
   private var dayNumber: some View {
-    Text(LorvexDateFormatters.dayNumber(day.date, timeZone: calendar.timeZone))
-      .font(
-        LorvexDesign.Typography.secondaryText
-          .weight(isToday || isSelected ? .semibold : .regular).monospacedDigit()
-      )
-      .foregroundStyle(numberStyle)
-      .lineLimit(1)
-      .minimumScaleFactor(0.6)
-      .frame(width: dayNumberSize, height: dayNumberSize)
-      .background {
-        if isSelected {
-          Circle().fill(isToday ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-            // The default blue is too light for a small white numeral.
-            .overlay { if isToday { Circle().fill(.black.opacity(0.22)) } }
-        }
-      }
-      .reduceMotionAnimation(LorvexDesign.Motion.quick, value: isSelected)
-  }
-
-  private var numberStyle: AnyShapeStyle {
-    if isSelected { return isToday ? AnyShapeStyle(.white) : AnyShapeStyle(.background) }
-    if isToday { return AnyShapeStyle(.tint) }
-    return day.isCurrentMonth ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.primary.opacity(0.57))
+    MobileCalendarDayNumber(
+      date: day.date, calendar: calendar, size: dayNumberSize, isToday: isToday, circled: isSelected,
+      dimmed: !day.isCurrentMonth
+    )
+    .reduceMotionAnimation(LorvexDesign.Motion.quick, value: isSelected)
   }
 
   // MARK: Marks
@@ -154,8 +136,7 @@ struct MobileCalendarMonthDayCell: View, Equatable {
     case .task(let task), .timedTask(let task, _):
       Circle()
         .strokeBorder(
-          LorvexDesign.Palette.accent.opacity(task.status == .completed ? 0.4 : 0.85),
-          lineWidth: 1.25
+          task.priority.priorityTint.opacity(task.status == .completed ? 0.4 : 1), lineWidth: 1.25
         )
         .frame(width: Self.markSize, height: Self.markSize)
     }
@@ -196,27 +177,28 @@ struct MobileCalendarMonthDayCell: View, Equatable {
 
   // MARK: Chips
 
+  /// On a day of another month the fills and circles fade, and the words are
+  /// only quieter, so they can still be read.
+  private var markOpacity: Double { day.isCurrentMonth ? 1 : 0.55 }
+
   private func titledContent(maxChips: Int) -> some View {
     let chips = CalendarMonthGridModel.chips(for: day, maxVisible: maxChips)
     return VStack(spacing: Self.chipSpacing) {
       dayNumber
-      Group {
-        ForEach(chips.visible) { entry in
-          chip(for: entry)
-        }
-        if chips.overflowCount > 0 {
-          Text(
-            verbatim: "+"
-              + chips.overflowCount.formatted(.number.locale(LorvexClockFormat.displayLocale))
-          )
-          .font(LorvexDesign.CalendarMetrics.compactBlockText.weight(.semibold))
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, LorvexDesign.Spacing.xs)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .frame(height: chipHeight)
-        }
+      ForEach(chips.visible) { entry in
+        chip(for: entry)
       }
-      .opacity(day.isCurrentMonth ? 1 : 0.55)
+      if chips.overflowCount > 0 {
+        Text(
+          verbatim: "+"
+            + chips.overflowCount.formatted(.number.locale(LorvexClockFormat.displayLocale))
+        )
+        .font(LorvexDesign.CalendarMetrics.compactBlockText.weight(.semibold))
+        .foregroundStyle(LorvexDesign.Palette.quietText)
+        .padding(.horizontal, LorvexDesign.Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: chipHeight)
+      }
     }
     .padding(.horizontal, LorvexDesign.Spacing.xxs)
     .padding(.top, Self.titledTopInset)
@@ -236,30 +218,38 @@ struct MobileCalendarMonthDayCell: View, Equatable {
 
   private func eventChip(_ event: CalendarTimelineEvent) -> some View {
     let color = eventColor(event)
-    return LorvexCalendarStripLabel(title: event.title, time: event.pillTimeLabel(on: day.dayKey))
-      .font(LorvexDesign.CalendarMetrics.compactBlockText)
-      .padding(.leading, LorvexDesign.Spacing.sm)
-      .padding(.trailing, LorvexDesign.Spacing.xxs)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .frame(height: chipHeight)
-      .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
-      .overlay(alignment: .leading) {
-        Rectangle().fill(color).frame(width: 2)
-          .clipShape(RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
-      }
+    return LorvexCalendarStripLabel(
+      title: event.title, time: event.pillTimeLabel(on: day.dayKey), isQuiet: !day.isCurrentMonth
+    )
+    .font(LorvexDesign.CalendarMetrics.compactBlockText)
+    .padding(.leading, LorvexDesign.Spacing.sm)
+    .padding(.trailing, LorvexDesign.Spacing.xxs)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(height: chipHeight)
+    .background(color.opacity(0.18 * markOpacity), in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
+    .overlay(alignment: .leading) {
+      Rectangle().fill(color.opacity(markOpacity)).frame(width: 2)
+        .clipShape(RoundedRectangle(cornerRadius: LorvexDesign.Radius.s))
+    }
   }
 
+  /// A task's circle and title on the bare cell, where an event fills its
+  /// line with its calendar's color. The line is too short to aim at, so the
+  /// circle only marks the task.
   private func taskChip(_ task: LorvexTask, time: String?) -> some View {
     let isDone = task.status == .completed
-    return LorvexCalendarStripLabel(title: task.title, time: time)
-      .font(LorvexDesign.CalendarMetrics.compactBlockText)
-      .strikethrough(isDone)
-      .foregroundStyle(isDone ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-      .padding(.horizontal, LorvexDesign.Spacing.xs)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .frame(height: chipHeight)
-      .lorvexCalendarTaskSurface(isDone: isDone, cornerRadius: LorvexDesign.Radius.s)
-      .draggable(LorvexTaskRef(id: task.id, title: task.title))
+    return HStack(spacing: LorvexDesign.Spacing.xs) {
+      LorvexTaskStatusCircle(task: task)
+        .opacity(markOpacity)
+      LorvexCalendarStripLabel(title: task.title, time: time, isQuiet: isDone || !day.isCurrentMonth)
+        .strikethrough(isDone)
+    }
+    .font(LorvexDesign.CalendarMetrics.compactBlockText)
+    .padding(.trailing, LorvexDesign.Spacing.xxs)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(height: chipHeight)
+    .contentShape(Rectangle())
+    .draggable(LorvexTaskRef(id: task.id, title: task.title))
   }
 
   private func eventColor(_ event: CalendarTimelineEvent) -> Color {

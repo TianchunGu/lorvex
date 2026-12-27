@@ -62,7 +62,7 @@ struct MobileTodayAppointment: Equatable {
     minutesAway: Int, style: LorvexDurationFormat.Style = .compact,
     locale: Locale = LorvexClockFormat.displayLocale
   ) -> String {
-    let duration = LorvexDurationFormat.hoursAndMinutes(minutesAway, style: style, locale: locale)
+    let duration = LorvexDurationFormat.minutes(minutesAway, style: style, locale: locale)
     return String(
       localized: "today.appointment.in_duration", defaultValue: "In \(duration)",
       table: "Localizable", bundle: MobileL10n.bundle)
@@ -80,7 +80,8 @@ struct MobileTodayAppointmentRow: View {
     MobileTodayAgendaLink(
       title: event.title,
       time: event.listTimeLabel(on: day, range: MobileTodayCalmCopy.timeRange) ?? event.timedSpanLabel,
-      phase: appointment.label, minutesAway: minutesAway, eventTint: LorvexDesign.Palette.eventTint(event.color)
+      phase: appointment.label, minutesAway: minutesAway, eventTint: LorvexDesign.Palette.eventTint(event.color),
+      isCurrent: appointment.phase == .now
     ) { open(event) }
     .accessibilityIdentifier("today.appointment")
   }
@@ -94,7 +95,18 @@ struct MobileTodayAgendaLink: View {
   let phase: String
   let minutesAway: Int?
   let eventTint: Color?
+  var isCurrent = false
   let open: () -> Void
+
+  private var timeInk: Color {
+    isCurrent ? LorvexDesign.Palette.textTint(LorvexDesign.Palette.accent) : LorvexDesign.Palette.taskMetadata
+  }
+
+  private var surface: Color {
+    guard minutesAway == nil else { return .clear }
+    let card = LorvexDesign.Palette.card
+    return isCurrent ? card.mix(with: LorvexDesign.Palette.accent, by: 0.12) : card
+  }
 
   private var timingLabel: String {
     guard let minutesAway else { return phase }
@@ -103,27 +115,25 @@ struct MobileTodayAgendaLink: View {
 
   private var timing: some View {
     Text(verbatim: timingLabel)
-      .fontWeight(.medium)
+      .fontWeight(isCurrent ? .semibold : .medium)
       .accessibilityLabel(
         minutesAway.map { MobileTodayAppointment.countdown(minutesAway: $0, style: .spoken) }
           ?? timingLabel)
   }
 
-  private var destination: some View {
-    VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-      timing
-        .font(LorvexDesign.Typography.secondaryText)
-        .foregroundStyle(LorvexDesign.Palette.taskMetadata)
-      Text(verbatim: title)
-        .font(LorvexDesign.Typography.primaryEmphasis)
-    }
+  @ViewBuilder private var destination: some View {
+    timing
+      .font(LorvexDesign.Typography.secondaryText)
+      .foregroundStyle(timeInk)
+    Text(verbatim: title)
+      .font(LorvexDesign.Typography.primaryEmphasis)
   }
 
   private func clock(_ time: String) -> some View {
     Text(verbatim: time)
       .monospacedDigit()
       .font(LorvexDesign.Typography.secondaryText)
-      .foregroundStyle(LorvexDesign.Palette.taskMetadata)
+      .foregroundStyle(timeInk)
   }
 
   var body: some View {
@@ -140,8 +150,13 @@ struct MobileTodayAgendaLink: View {
             .accessibilityHidden(true)
         }
         ViewThatFits(in: .horizontal) {
-          HStack(spacing: LorvexDesign.Spacing.m) {
+          HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
             destination.fixedSize()
+            Spacer(minLength: 0)
+            if let time { clock(time).fixedSize() }
+          }
+          HStack(spacing: LorvexDesign.Spacing.m) {
+            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) { destination }.fixedSize()
             Spacer(minLength: 0)
             if let time { clock(time).fixedSize() }
           }
@@ -158,8 +173,9 @@ struct MobileTodayAgendaLink: View {
       }
       .fixedSize(horizontal: false, vertical: true)
       .padding(minutesAway == nil ? LorvexDesign.Spacing.m : 0)
+      .frame(minHeight: 44)
       .background(
-        minutesAway == nil ? LorvexDesign.Palette.card : Color.clear,
+        surface,
         in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.card)
       )
       .contentShape(Rectangle())

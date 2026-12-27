@@ -26,10 +26,9 @@ struct HabitsWorkspaceView: View {
     let groups = habitGroups(habits)
     return VStack(spacing: 0) {
       HabitsWorkspaceHeader(stats: HabitCatalogProgress(habits: habits))
-      Divider()
 
       GeometryReader { area in
-        let width = min(area.size.width, WorkspaceDashboardLaneMetrics.maxWidth) - 2 * LorvexDesign.Spacing.l
+        let width = min(area.size.width, WorkspaceDashboardLaneMetrics.maxWidth) - 2 * WorkspaceTaskColumns.edge
         LorvexScrollView {
           WorkspaceDashboardLane {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -47,26 +46,26 @@ struct HabitsWorkspaceView: View {
                       Spacer(minLength: 0)
                       HabitBoardDates(board: board)
                     }
-                    .padding(.horizontal, LorvexDesign.Spacing.m)
+                    .padding(.leading, LorvexTaskRow.titleInset)
+                    .padding(.trailing, LorvexDesign.Spacing.m)
                     .padding(.vertical, LorvexDesign.Spacing.s)
-                    .background(LorvexDesign.Palette.groupedBackground)
+                    .background(LorvexDesign.Palette.card)
                   } else if groups.count > 1 {
                     habitGroupHeader(group.bucket)
                       .frame(maxWidth: .infinity, alignment: .leading)
                       .padding(.vertical, LorvexDesign.Spacing.s)
-                      .background(LorvexDesign.Palette.groupedBackground)
+                      .background(LorvexDesign.Palette.card)
                   }
                 }
               }
             }
-            .padding(.horizontal, LorvexDesign.Spacing.l)
+            .padding(.horizontal, WorkspaceTaskColumns.edge)
             .padding(.top, LorvexDesign.Spacing.sm)
           }
 
           archivedSection
         }
       }
-      .background(LorvexDesign.Palette.groupedBackground)
       .overlay {
         if invitesFirstHabit {
           WorkspaceInvitation(
@@ -85,9 +84,7 @@ struct HabitsWorkspaceView: View {
       String(localized: "sidebar.item.habits", defaultValue: "Habits", table: "Localizable", bundle: LorvexL10n.bundle)
     )
     .toolbar {
-      if #available(macOS 26, *) {
-        ToolbarSpacer(.flexible)
-      }
+      ToolbarFlexibleSpace()
 
       if !invitesFirstHabit {
         ToolbarItem(placement: .primaryAction) {

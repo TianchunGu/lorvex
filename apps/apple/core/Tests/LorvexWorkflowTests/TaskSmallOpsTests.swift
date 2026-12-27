@@ -297,9 +297,34 @@ final class TaskSmallOpsTests: XCTestCase {
           input: TaskChecklist.AddInput(taskId: id, text: "   "))
       }
     ) { e in
-      guard case StoreError.validation = e else {
-        XCTFail("expected validation, got \(e)"); return
+      XCTAssertEqual(e as? ValidationError, .empty("task_checklist_item.text"))
+    }
+  }
+
+  func testChecklistRefusesTextAndCountsPastTheirLimits() throws {
+    let store = try freshStore()
+    let id = try seedTaskWithLowWatermark(store, id: "task-cl-limits")
+    let session = makeSession()
+    func add(_ text: String) throws {
+      _ = try store.writer.write { db in
+        try TaskChecklist.addTaskChecklistItem(
+          db, hlc: session, input: TaskChecklist.AddInput(taskId: id, text: text))
       }
+    }
+    XCTAssertThrowsError(try add(String(repeating: "x", count: maxTaskChecklistItemTextLength + 1))) {
+      XCTAssertEqual(
+        $0 as? ValidationError,
+        .tooLong(
+          field: "task_checklist_item.text", max: maxTaskChecklistItemTextLength,
+          actual: maxTaskChecklistItemTextLength + 1))
+    }
+    for number in 1...maxTaskChecklistItems { try add("Item \(number)") }
+    XCTAssertThrowsError(try add("One more")) {
+      XCTAssertEqual(
+        $0 as? ValidationError,
+        .tooMany(
+          field: "task_checklist_items", max: maxTaskChecklistItems,
+          actual: maxTaskChecklistItems + 1))
     }
   }
 
@@ -901,7 +926,9 @@ final class TaskSmallOpsTests: XCTestCase {
     }
   }
 
-  func testDeferWithoutReasonLeavesLastDeferReasonUnchanged() throws {
+  /// `last_defer_reason` goes with `last_deferred_at`: both are about the last
+  /// deferral, so one that gives no reason clears the reason of the one before.
+  func testDeferWithoutReasonClearsTheEarlierReason() throws {
     let store = try setupDeferralStore()
     _ = try store.writer.write { db in
       try TaskDeferral.deferTask(
@@ -921,7 +948,7 @@ final class TaskSmallOpsTests: XCTestCase {
     try store.writer.read { db in
       let row = try Row.fetchOne(
         db, sql: "SELECT last_defer_reason FROM tasks WHERE id = 't1'")
-      XCTAssertEqual(row?["last_defer_reason"] as String?, "blocked")
+      XCTAssertNil(row?["last_defer_reason"] as String?)
     }
   }
 

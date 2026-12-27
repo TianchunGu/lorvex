@@ -39,27 +39,66 @@ To skip the initial layout commit in local blame output, run
   `script/ios_sim_build.sh` to generate the project under
   `dist/xcode-LorvexMobileApp`.
 
+- `script/ios_ui_tests.sh [class[/test] ...]` builds the iPhone app, runs its
+  interface tests without Simulator.app and names the ones that failed. The
+  recording and the element tree of a failure are in `dist/ui-tests`. A test
+  launches `LorvexApp`, which passes `-lorvexFreshStore`: the simulator app
+  empties its store and settings once for each test, so a test never meets what
+  another one wrote. The hosted gate runs all of them on iOS 26.
+  A run that prints nothing for eight minutes is stopped, because a simulator
+  can leave the test process suspended at its launch; if no test had started,
+  the simulator is restarted and the run tried once more.
+  On a hosted machine the same single restart applies if Xcode timed out
+  launching the app and the retry stalled on that launch before any UI
+  interaction. Look for the warning and, on failure, the before-restart
+  log alongside the final test log. A stall after a UI action still fails.
+  On this Mac, the scripts that run the iPhone app first start Settings in the
+  simulator and stop when it does not start within 90 seconds: the simulator
+  service then starts no app at all until it or the Mac restarts.
+  On a hosted runner a failed test runs once more, and one that passes only then
+  is named as a warning on the run's page. On this Mac a failure stands.
 - `script/verify_swift.sh` is the one command for the whole Swift tree: it runs
-  `swift build -j 4 --build-tests`, `script/compile_xcstrings.sh`, and
-  `swift test --skip-build -j 4`, passes its arguments to `swift test`, and
-  `--core` adds the core package's suite. The native SwiftPM build system
+  `swift build --build-tests`, `script/compile_xcstrings.sh`, and
+  `swift test --skip-build`, passes its arguments to `swift test`, and
+  `--core` adds the core package's suite. `--changed` runs only the tests that
+  name a type, a function or a file that differs from `next`
+  (`script/changed_suites.py`). It can miss a test that reaches the change
+  through other code; the hosted gate runs the whole suite. The native SwiftPM build system
   (`--build-system native`) copies the string catalogs without compiling them,
   so a plain `swift build && swift test` there fails about thirty localization
   tests ("1 tasks", a missing `zh-Hans.lproj`). Swift Build, the default in
   Xcode 27, compiles them itself. A failing run of that shape means the compile
   step was skipped, not that the code is wrong.
+- `script/typecheck.py` checks that the changed modules, the modules that use
+  them and the tests that name them compile, against the modules of an earlier
+  build of this checkout or of another worktree. A module that build made from
+  other code is checked as well. It is one process of low
+  priority and does not wait for the queue; `--ios` does the same for the iPhone
+  app and its interface tests. It does not link, run or check the resources, and
+  it does not check the watchOS build.
 - `swift build` does not compile test targets, so `swift test --skip-build`
   afterward runs the previous test binary. Build with
   `swift build -j 4 --build-tests`, and confirm a new test's name appears in
   the output.
+- The tests compare English text and Gregorian dates, so on a Mac set to another
+  language some fail for that reason alone (on 2026-12-23, 93 checks in German
+  and about 330 in Arabic). This sets the language of the test tools only:
+
+  ```bash
+  for tool in swiftpm-testing-helper xctest com.apple.dt.xctest.tool; do
+    defaults write "$tool" AppleLanguages -array en-US
+    defaults write "$tool" AppleLocale en_US
+  done
+  ```
 - `swift build --product LorvexApple` compiles neither `LorvexMobile`'s
   iOS-only branches nor watchOS code. `#if os(iOS)` test files never compile
   under SwiftPM. Check iOS code with `script/ios_sim_build.sh` and watchOS code
   with `script/watch_sim_build.sh`.
-- Run the full `swift test -j 4` before every commit that touches Swift.
+- The full suite runs hosted on each push to `next`
+  ([how we work](../../../../docs/development/WORKFLOW.md#what-runs-where)).
   Some source checks still depend on file names and source fragments. The
   Python hygiene gate folds Swift line wraps. Prefer testing the behavior
-  directly when changing an implementation. Run the full suite before pushing.
+  directly when changing an implementation.
 - `--filter` matches type and function names, never a `@Suite("display name")`.
 - Gate on the test command's own exit code, never on a `grep` of its log.
 - A language server's background index (an editor's, or one an agent starts
@@ -117,7 +156,7 @@ throwaway probe `ZZ<Topic>Tests.swift` and delete it afterward; never overwrite
 | `ZZAppEntityWalkProbeTests` | Mac entities, Reviews, calendar, planning | the same with the prefix `AENTITY_` |
 | `ZZCaptureParserFuzzProbeTests` | quick-add parser in every language, from mutated test lines | `FUZZ_RUN=1` (required), `FUZZ_SEED`, `FUZZ_PER_LANG`, `FUZZ_STRICT`, `FUZZ_NFD`, `FUZZ_SHOW` with `FUZZ_INPUT` and `FUZZ_LANG` |
 | `ZZImportMutationFuzzProbeTests` | the backup importer, from the golden v1 fixture with fields deleted, retyped, hostile, or truncated; an import may refuse or restore in part but must not trap or take over 5 s, and nothing it restores may hold text the write boundary would strip | `IMPORTFUZZ_RUN=1` (required), `IMPORTFUZZ_SEED`, `IMPORTFUZZ_ROUNDS` |
-| `ZZUndoRoundTripProbeTests` | `undo_ai_change` after random assistant updates to tasks and one-off events, with a person's edit in between half the time: what the update moved comes back, what the person changed stays, a second undo writes nothing, and an undo only succeeds or refuses in plain words | `UNDOFUZZ_RUN=1` (required), `UNDOFUZZ_SEED`, `UNDOFUZZ_ROUNDS` |
+| `ZZUndoRoundTripProbeTests` | `undo_ai_change` after random assistant updates to tasks, one-off events, lists, habits and memories, with a person's edit in between half the time: what the update moved comes back, what the person changed stays, a second undo writes nothing, and an undo only succeeds or refuses in plain words | `UNDOFUZZ_RUN=1` (required), `UNDOFUZZ_SEED`, `UNDOFUZZ_ROUNDS` |
 | `ZZTwoWritersContentionProbeTests` | two services on one on-disk database, as the app and the MCP host are two processes on one file, writing and reading at the same time (updates, long batch creates, preferences, exports): no write may fail with a busy error, none may be lost, and `integrity_check` must stay `ok` | `CONTENTION_RUN=1` (required), `CONTENTION_ROUNDS`, `CONTENTION_SHARED=1` (one service, as a baseline) |
 | `ZZMCPToolFuzzProbeTests` | every MCP tool with schema-generated hostile arguments | `MCPFUZZ_RUN=1` (required), `MCPFUZZ_SEED`, `MCPFUZZ_ROUNDS`, `MCPFUZZ_ONLY=a,b`, `MCPFUZZ_SHOW` with `MCPFUZZ_SHOW_FILE`; modes `MCPFUZZ_HOSTS=1`, `MCPFUZZ_RECUR=1`, `MCPFUZZ_PARITY=1`, `MCPFUZZ_HABITS=1` |
 | `ZZMarkdownDepthProbeTests` | deeply nested markdown | `PROBE_KIND=quote\|dash\|ordered\|emph\|quotedash\|spawn`, `PROBE_N` |
@@ -422,7 +461,7 @@ off, clears the app's App Group data after install, captures each route, and
 shuts down. Read the script for the route list (`today`, `tasks`,
 `calendar-day`, `calendar-week`, `calendar-month`, `habits`, `review`,
 `settings`, `widgets…`, or raw `lorvex://` URLs such as
-`lorvex://findtask/<url-encoded title>/edit` and
+`lorvex://findtask/<url-encoded title>/compose/notes` and
 `lorvex://sheet/capture/<text>`).
 
 `event-detail-zone` and `event-edit-zone` show a visual-only recurring event:
@@ -553,7 +592,9 @@ sample day, through the `AccessibilityAuditTests` UI test. It writes
 `findings-<appearance>.txt`, one line per finding, and a screenshot of each
 screen; the test's header lists the fields and the screen names. Seventeen
 screens take about five minutes. `LORVEX_AUDIT_TEXT_SIZE` launches the app at
-a text size, for example `UICTContentSizeCategoryAccessibilityXL`.
+a text size, for example `UICTContentSizeCategoryAccessibilityXL`,
+`LORVEX_AUDIT_LANGUAGE` in one of its languages, for example `de`, and
+`LORVEX_AUDIT_LANDSCAPE=1` turns the device on its side.
 
 The audit reports and never fails: each finding is judged beside the
 screenshot of its screen.

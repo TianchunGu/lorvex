@@ -33,13 +33,11 @@ struct MobileStoreEditCalendarEventSheet: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(
-            String(
-              localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-              bundle: MobileL10n.bundle)
-          ) {
-            isPresented = false
-          }
+          MobileDraftCancelButton(
+            requiresConfirmation: { store.calendarDraft.requiresDiscardConfirmation() },
+            discard: { isPresented = false }
+          )
+          .disabled(store.isMutatingCalendarEvent || saved)
           .accessibilityIdentifier("mobileEditCalendarEvent.cancel")
         }
 
@@ -49,6 +47,8 @@ struct MobileStoreEditCalendarEventSheet: View {
     .interactiveDismissDisabled(store.calendarDraft.hasUnsavedChanges())
     // The event form is a dense form, so it opens at full height.
     .mobileFullEditorSheetPresentation()
+    .onAppear { store.beginCalendarEditing() }
+    .onDisappear { store.endCalendarEditing() }
   }
 
   // Each confirmation dialog is attached to the button that raises it: on the

@@ -31,6 +31,9 @@ extension MobileStore {
     _ scope: LocalChangeScope? = nil
   ) async -> MobileCloudSyncLifecycleResult {
     guard !DatabaseSuspension.isSuspended else { return .noData }
+    // A shortcut or another process can commit a task without going
+    // through this store's capture or edit actions.
+    if scope?.changesSearchedTasks != false { scheduleTaskSearchUpdate() }
     // A failed refresh may have left any surface empty.
     if let scope, surfacedRefreshFailureMessage == nil {
       await runLocalRetentionMaintenance()
@@ -46,6 +49,7 @@ extension MobileStore {
   }
 
   private func readLocalSurfaces(_ request: MobileSurfaceRead) async -> Bool {
+    guard !isLocalDataResetRunning else { return false }
     pendingSurfaceRead = pendingSurfaceRead?.merged(with: request) ?? request
     return await localSurfaceFlight.run {
       let next = pendingSurfaceRead ?? request
@@ -92,12 +96,58 @@ extension MobileStore {
     if syncResult != .noData { await refreshSyncStatus() }
     guard syncResult == .newData, let report, report.inbound.canonicalStateChanged else { return }
     let domains = InboundReloadScope.domains(for: report.inbound.appliedEntityTypes)
+    // Publish committed peer tasks even if the app never leaves the
+    // foreground. An unattributed repair can also affect search results.
+    if domains == nil || report.inbound.appliedEntityTypes.contains(.task) {
+      scheduleTaskSearchUpdate()
+    }
     _ = await readLocalSurfaces(.inbound(domains))
     // Inbound apply bypasses the ordinary local-write funnel, so notify any
     // independent same-process store here; the origin guard in the
     // database-change observer keeps this already-reconciled store from
     // reloading itself.
     DatabaseChangeSignal.broadcastCommittedChangeInProcess(origin: self)
+  }
+
+  /// Reads and shows what Today draws around its tasks, right before the tasks
+  /// appear. Whatever another read brought meanwhile is newer and stays.
+  private func firstRead(on day: String?) async -> TodayFirstRead? {
+    guard let day else { return nil }
+    let (hadHabits, hadLists) = (habits != nil, lists != nil)
+    let read = await core.loadTodayFirstRead(day: day)
+    await loadWorkdayWindow()
+    if habits == nil { habits = read.habits }
+    if lists == nil { lists = read.lists }
+    if doneTodayTasks.isEmpty, let done = read.doneToday {
+      doneTodayTasks = done
+      doneTodayCount = done.count
+    }
+    let window = calendarWindowToReload
+    if calendarTimeline == nil, let timeline = read.timeline, let tasks = read.scheduledTasks,
+      window == nil || (window?.from == read.from && window?.to == read.to)
+    {
+      calendarTimeline = timeline
+      calendarScheduledTasks = tasks
+    }
+    return read.leavingOut(habits: hadHabits, lists: hadLists)
+  }
+
+  /// When an empty day fills in, present the first tappable tasks together
+  /// with the appointment above them. Waiting for the full calendar window
+  /// would move the rows under a finger. Never move the browsed window.
+  func adoptReloadedToday(
+    _ updated: TodaySnapshot, refreshingCalendar: Bool, reloadingJournal: Bool = false
+  ) async {
+    if refreshingCalendar, snapshot.today.tasks.isEmpty, !updated.tasks.isEmpty, let day = updated.logicalDay {
+      let previous = snapshot.today
+      let token = calendarTimelineLoadToken
+      let agenda = try? await core.loadCalendarTimeline(from: day, to: day)
+      guard snapshot.today == previous else { return }
+      if let agenda, token == calendarTimelineLoadToken {
+        separateTodayTimeline = agenda
+      }
+    }
+    await adoptToday(updated, reloadingJournal: reloadingJournal)
   }
 
   /// Load and publish every local surface from the on-disk store, managing
@@ -110,7 +160,9 @@ extension MobileStore {
     defer { isLoading = false }
     do {
       let loadedToday = try await core.loadToday()
-      await adoptToday(loadedToday, reloadingJournal: true)
+      let first = snapshot.today == .empty ? await firstRead(on: loadedToday.logicalDay) : nil
+      await adoptReloadedToday(loadedToday, refreshingCalendar: first == nil, reloadingJournal: true)
+      if todayLoadFailure != nil { todayLoadFailure = nil }
       let date = logicalTodayString
       let weeklyAnchor = weeklyReviewAnchor
       let journalRead = weekJournal.beginRead(endingOn: weeklyAnchor ?? date)
@@ -140,7 +192,7 @@ extension MobileStore {
       adoptDayReviewEvidence(await loadedDayEvidence, readFor: reviewDate)
       let rows = await loadedWeekDigest
       weekJournal.finish(journalRead, with: rows)
-      let planningError = await loadPlanningSnapshotsPreservingLoadedState(date: date)
+      let planningError = await loadPlanningSnapshotsPreservingLoadedState(date: date, after: first)
       // Keep an already-open Memory workspace fresh after an out-of-band write
       // that reaches the full refresh rather than the selective `.memory` inbound
       // path — an in-process App Intent / Shortcut or an MCP edit. Only when
@@ -182,17 +234,23 @@ extension MobileStore {
       if clearOnFailure && !UserFacingError.isTemporaryDatabaseReadFailure(error) {
         clearLoadedSnapshots()
       }
+      todayLoadFailure = holdsNoDay ? userFacingMessage(for: error) : nil
       await presentRefreshFailure(error)
       return false
     }
   }
+
+  /// True until Today has been read, and again when a failed load cleared it.
+  /// The page then draws no day: an unread one would say nothing is planned.
+  var holdsNoDay: Bool { snapshot.today == .empty }
 
   @discardableResult
   func publishWidgetSnapshot() async throws -> WidgetSnapshot {
     guard let sourceCore = core as? any LorvexWidgetSnapshotSourceServicing else {
       throw WidgetSnapshotPublisherError.atomicSourceUnavailable
     }
-    let source = try await sourceCore.loadWidgetSnapshotSource(date: nil)
+    let source = try await sourceCore.loadWidgetSnapshotSource(
+      date: nil, includesNextDay: widgetSnapshotPublisher.wantsNextDay)
     return try await widgetSnapshotPublisher.publish(source: source)
   }
 
@@ -254,12 +312,11 @@ extension MobileStore {
     await refreshAfterTaskCreation()
   }
 
-  /// Each captured line becomes one task with the details its words name
-  /// (see `captureTaskDraft(line:notes:)`); several lines go through one batch.
   private func submitCaptureDraftTasks() async throws -> [LorvexTask] {
-    let lines = captureDraft.parsedTitles
+    let plan = captureDraft.plan
+    let lines = plan.titles
     let drafts = try (lines.isEmpty ? [captureDraft.trimmedTitle] : lines).map {
-      try captureTaskDraft(line: $0, notes: captureDraft.notes, keepOriginalTitle: captureDraft.keepsOriginalTitle)
+      try captureTaskDraft(line: $0, notes: plan.notes, keepOriginalTitle: captureDraft.keepsOriginalTitle)
     }
     if drafts.count == 1 {
       return [try await core.createTask(drafts[0])]
@@ -320,6 +377,7 @@ extension MobileStore {
   func mutateTaskReturningToday(
     id taskID: LorvexTask.ID? = nil,
     affectedIDs: [LorvexTask.ID] = [],
+    changesSearch: Bool = false,
     _ operation: () async throws -> TodaySnapshot?
   ) async -> Bool {
     guard beginTaskMutation(id: taskID) else { return false }
@@ -334,7 +392,10 @@ extension MobileStore {
       [taskID, selectedTaskID].compactMap { $0 } + affectedIDs)
     let placementsBefore = taskPlacements(of: namedIDs)
     do {
-      if let fresh = try await operation() { await adoptToday(fresh) }
+      let fresh = try await operation()
+      // Finishing or reopening a series can also create or remove its next task.
+      if changesSearch { scheduleTaskSearchUpdate() }
+      if let fresh { await adoptToday(fresh) }
       if let taskID, let mutatedTask = try? await core.loadTask(id: taskID) {
         replaceKnownTask(mutatedTask)
       }
@@ -372,6 +433,7 @@ extension MobileStore {
   @discardableResult
   func mutateTaskReturningTask(
     id taskID: LorvexTask.ID? = nil,
+    onFailure: ((any Error) -> Void)? = nil,
     _ operation: () async throws -> LorvexTask?
   ) async -> Bool {
     guard beginTaskMutation(id: taskID) else { return false }
@@ -385,7 +447,11 @@ extension MobileStore {
     let namedIDs = stableUniqueTaskIDs([taskID, selectedTaskID].compactMap { $0 })
     let placementsBefore = taskPlacements(of: namedIDs)
     do {
+      let previous = taskID.flatMap(resolveTask)
       guard let updated = try await operation() else { return false }
+      if previous?.title != updated.title || previous?.dueDate != updated.dueDate {
+        scheduleTaskSearchUpdate()
+      }
       // The write is committed. A reload that fails must not report it as
       // failed: the caller would offer the change again and apply it twice.
       if let loaded = try? await core.loadToday() { await adoptToday(loaded) }
@@ -402,7 +468,12 @@ extension MobileStore {
       await updateBadge()
       return true
     } catch {
-      await presentUserFacingError(error)
+      if let onFailure {
+        onFailure(error)
+        await recordActionFailure(error)
+      } else {
+        await presentUserFacingError(error)
+      }
       return false
     }
   }

@@ -31,7 +31,7 @@ struct MobileCalendarEventDetailSheet: View {
           }
           MobileCalendarEventDetailContent(event: selectedEvent)
         }
-        .padding(.horizontal, LorvexDesign.Spacing.l)
+        .mobilePageMargins()
         .padding(.vertical, LorvexDesign.Spacing.m)
       }
       .background(LorvexDesign.Palette.groupedBackground)
@@ -153,7 +153,7 @@ struct MobileCalendarEventDetailContent: View {
         if let second = when.second {
           Text(verbatim: second)
             .font(LorvexDesign.Typography.secondaryText)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(LorvexDesign.Palette.taskMetadata)
         }
       }
     }
@@ -179,7 +179,7 @@ struct MobileCalendarEventDetailContent: View {
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
         Text(verbatim: label)
           .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))
-          .foregroundStyle(.secondary)
+          .foregroundStyle(LorvexDesign.Palette.taskMetadata)
         content()
       }
       Spacer(minLength: 0)

@@ -19,6 +19,9 @@ public struct MobileStoreTasksHomeView: View {
     @State private var previewOpened = false
   #endif
   @State private var searchQuery = ""
+  // A query submitted outside this tab can arrive while its search field
+  // is collapsed. Keep the words and an exit visible without reopening the keyboard.
+  @State private var submittedQuery: String?
   @State private var presentingSearch = false
   @State private var search = MobileHomeTaskSearch()
   @State private var expandedListQuery: String?
@@ -30,8 +33,6 @@ public struct MobileStoreTasksHomeView: View {
   @State private var holdsTasks: Bool?
   @State private var isShowingCreateList = false
   @State private var editingList: LorvexList?
-  /// The grid's width, which decides how many cards share a row.
-  @State private var gridWidth: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -47,6 +48,8 @@ public struct MobileStoreTasksHomeView: View {
 
   private var hasQuery: Bool { !trimmedQuery.isEmpty }
 
+  private var showsSubmittedQuery: Bool { hasQuery && submittedQuery == trimmedQuery && !presentingSearch }
+
   private var searchKey: MobileHomeTaskSearch.Key {
     .init(query: trimmedQuery, revision: store.taskWorkspaceRevision)
   }
@@ -60,17 +63,43 @@ public struct MobileStoreTasksHomeView: View {
         overview
       }
     }
-    .navigationTitle(MobileDestination.tasks.title)
+    .navigationTitle(showsSubmittedQuery ? trimmedQuery : MobileDestination.tasks.title)
     #if os(iOS)
       // A large title can linger at the leading screen edge behind the
       // search toolbar, or reserve a blank line after returning from a list.
-      .navigationBarTitleDisplayMode(hasQuery ? .inline : .automatic)
+      .navigationBarTitleDisplayMode(hasQuery || horizontalSizeClass == .regular ? .inline : .automatic)
+      // At regular width the tab bar names the page, and a large title would
+      // sit at the window's edge beside the centered column.
+      .toolbar(removing: horizontalSizeClass == .regular && !showsSubmittedQuery ? .title : nil)
+      .toolbar {
+        if showsSubmittedQuery {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              searchQuery = ""
+            } label: {
+              Image(systemName: "xmark")
+            }
+            .accessibilityLabel(
+              String(
+                localized: "common.clear_search", defaultValue: "Clear Search", table: "Localizable",
+                bundle: MobileL10n.bundle)
+            )
+            .accessibilityIdentifier("mobileTasks.search.clearSubmitted")
+          }
+        }
+      }
     #endif
     .mobileTaskSearch(text: $searchQuery, presentHomeSearch: $presentingSearch)
+    .onChange(of: store.pendingTaskSearch, initial: true) { _, words in
+      guard let words else { return }
+      searchQuery = words
+      submittedQuery = words.trimmingCharacters(in: .whitespacesAndNewlines)
+      store.pendingTaskSearch = nil
+    }
     .onAppear {
       // The outgoing list can dismiss its own search controller as we pop.
       // Restore the field on return so a visible result always has a query.
-      if hasQuery { presentingSearch = true }
+      if hasQuery && !showsSubmittedQuery { presentingSearch = true }
     }
     #if DEBUG
       .onAppear {
@@ -119,6 +148,7 @@ public struct MobileStoreTasksHomeView: View {
       await store.loadArchivedLists()
     }
     .onChange(of: trimmedQuery) { _, query in
+      if query != submittedQuery { submittedQuery = nil }
       expandedListQuery = nil
       if query.isEmpty { search = MobileHomeTaskSearch() }
     }
@@ -423,28 +453,14 @@ public struct MobileStoreTasksHomeView: View {
     .buttonStyle(.plain)
   }
 
-  /// The grid's columns: as many as ``MobileStoreTasksHomeView/smartGridColumnCount(width:itemCount:)``
-  /// fits, or one at accessibility text sizes, where a half-width card has no
-  /// room for "Scheduled" and breaks it mid-word (Reminders stacks its smart
-  /// lists the same way).
-  private var smartGridColumns: Int {
-    dynamicTypeSize.isAccessibilitySize
-      ? 1
-      : Self.smartGridColumnCount(width: gridWidth, itemCount: MobileTaskSmartCollection.grid.count)
-  }
-
-  /// Choose the number of columns before counts arrive. If a translation
-  /// or count needs extra room, the name moves below the icon and count.
   nonisolated static let smartGridMinimumCardWidth: CGFloat = 150
 
-  /// How many cards share a row in `width` points: every card in one row
-  /// when they all fit at ``smartGridMinimumCardWidth``, otherwise rows filled
-  /// as evenly as ``LorvexBalancedGrid`` fills them, so four cards make one
-  /// row of four or two rows of two and never three over one. Two before the
-  /// width is known, the phone's layout.
-  nonisolated static func smartGridColumnCount(width: CGFloat, itemCount: Int) -> Int {
-    guard width > 0 else { return 2 }
-    let capacity = max(1, Int((width / smartGridMinimumCardWidth).rounded(.down)))
+  /// Use the longest translated label and count when a column needs more
+  /// than the minimum. Balance the rows so four never break three over one.
+  nonisolated static func smartGridColumnCount(width: CGFloat, itemCount: Int, idealWidth: CGFloat) -> Int {
+    let minimum = max(smartGridMinimumCardWidth, idealWidth)
+    if width >= minimum * CGFloat(itemCount) { return max(itemCount, 1) }
+    let capacity = max(1, Int((width / minimum).rounded(.down)))
     return LorvexBalancedGrid.columnCount(itemCount: itemCount, capacity: capacity)
   }
 
@@ -454,15 +470,10 @@ public struct MobileStoreTasksHomeView: View {
       collectionCards(inline: false)
     }
     .padding(.vertical, LorvexDesign.Spacing.sm)
-    .onGeometryChange(for: CGFloat.self) {
-      $0.size.width
-    } action: {
-      gridWidth = $0
-    }
   }
 
   private func collectionCards(inline: Bool) -> some View {
-    CollectionGrid(columns: smartGridColumns) {
+    CollectionGrid(columns: dynamicTypeSize.isAccessibilitySize ? 1 : nil) {
       // Keep the four destinations static. ViewThatFits can skip dynamic
       // children when it remeasures a candidate after counts arrive.
       collectionButton(.all, inline: inline)
@@ -588,7 +599,7 @@ public struct MobileStoreTasksHomeView: View {
                   isBlocked: page.blockedTaskIDs.contains(task.id),
                   isMutating: store.taskIsMutating(task.id),
                   actions: store.rowActions(for: task.id),
-                  searchQuery: trimmedQuery, searchList: store.owningListName(for: task)
+                  searchQuery: trimmedQuery, listName: store.owningListName(for: task)
                 )
               }
             } header: {
@@ -625,12 +636,7 @@ public struct MobileStoreTasksHomeView: View {
   }
 
   private func searchSectionTitle(_ status: MobileTaskWorkspaceStatus) -> String {
-    switch status {
-    case .open: MobileDestination.tasks.title
-    case .someday: MobileTasksScope.someday.displayTitle(store: store)
-    case .completed: MobileTasksScope.completed.displayTitle(store: store)
-    case .cancelled: MobileTasksScope.cancelled.displayTitle(store: store)
-    }
+    status == .open ? MobileDestination.tasks.title : status.collection.displayTitle(store: store)
   }
 
   // MARK: - Data
@@ -660,26 +666,38 @@ public struct MobileStoreTasksHomeView: View {
   }
 }
 
-/// Give ViewThatFits the *widest* card's ideal width for every column.
-/// One long translation or large count switches the whole grid together.
+/// For the four task collections, choose columns during layout so the
+/// first frame already knows the width of a wide iPad. The paired
+/// workspace links supply their own fixed count.
 private struct CollectionGrid: Layout {
-  let columns: Int
+  let columns: Int?
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  func makeCache(subviews: Subviews) -> CGFloat {
+    subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+  }
+
+  private func columnCount(width: CGFloat, items: Int, widest: CGFloat) -> Int {
+    columns ?? MobileStoreTasksHomeView.smartGridColumnCount(width: width, itemCount: items, idealWidth: widest)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache widest: inout CGFloat) -> CGSize {
     guard !subviews.isEmpty else { return .zero }
+    // Let ViewThatFits try the other label arrangement before dropping
+    // below two columns on the phone.
+    let ideal =
+      columns.map { CGFloat($0) * widest }
+      ?? 2 * max(widest, MobileStoreTasksHomeView.smartGridMinimumCardWidth)
+    let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ideal
+    let columns = columnCount(width: width, items: subviews.count, widest: widest)
     let rows = (subviews.count + columns - 1) / columns
-    let width =
-      proposal.width ?? CGFloat(columns)
-      * (subviews.map {
-        $0.sizeThatFits(.unspecified).width
-      }.max() ?? 0)
     let cellWidth = width / CGFloat(columns)
     let height = subviews.map { $0.sizeThatFits(.init(width: cellWidth, height: nil)).height }.max() ?? 0
     return CGSize(width: width, height: CGFloat(rows) * height)
   }
 
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache widest: inout CGFloat) {
     guard !subviews.isEmpty else { return }
+    let columns = columnCount(width: bounds.width, items: subviews.count, widest: widest)
     let rows = (subviews.count + columns - 1) / columns
     let dx = bounds.width / CGFloat(columns)
     let dy = bounds.height / CGFloat(rows)
@@ -691,8 +709,7 @@ private struct CollectionGrid: Layout {
   }
 }
 
-/// Match the title and count in a single scan. If either needs more
-/// room, keep the count with the symbol and give the name a full line.
+/// Anchor the count to its own label even when the next column is close.
 struct MobileTaskCollectionCard: View {
   let collection: MobileTaskSmartCollection
   let count: Int?
@@ -703,9 +720,18 @@ struct MobileTaskCollectionCard: View {
   }
 
   private var number: some View {
-    Text(verbatim: count?.formatted() ?? "—")
-      .font(LorvexDesign.Typography.primaryEmphasis.monospacedDigit())
-      .contentTransition(.numericText())
+    // Measure two digits even before the read finishes. Larger counts can
+    // still grow, but 9 becoming 10 must not move the lists beneath a tap.
+    ZStack {
+      Text(verbatim: "88").hidden()
+      Text(verbatim: count?.formatted() ?? "—")
+        .contentTransition(.numericText())
+    }
+    .font(LorvexDesign.Typography.tertiaryText.weight(.medium).monospacedDigit())
+    .foregroundStyle(LorvexDesign.Palette.taskMetadata)
+    .padding(.horizontal, LorvexDesign.Spacing.xs)
+    .padding(.vertical, LorvexDesign.Spacing.xxs)
+    .background(LorvexDesign.Palette.insetFill, in: Capsule())
   }
 
   var body: some View {
@@ -714,24 +740,27 @@ struct MobileTaskCollectionCard: View {
       if inline {
         HStack(spacing: LorvexDesign.Spacing.s) {
           icon
-          title.fixedSize()
-          Spacer(minLength: 0)
-          number.fixedSize()
+          HStack(spacing: LorvexDesign.Spacing.sm) {
+            title.fixedSize()
+            number.fixedSize()
+          }
         }
       } else {
-        VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-          HStack {
-            icon; Spacer(); number
+        VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+          HStack(spacing: LorvexDesign.Spacing.s) {
+            icon
+            number
           }
           title.fixedSize(horizontal: false, vertical: true)
         }
       }
     }
-    .padding(.horizontal, LorvexDesign.Spacing.m)
-    .padding(.vertical, LorvexDesign.Spacing.s)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .padding(.leading, LorvexDesign.Spacing.m)
+    .padding([.vertical, .trailing], LorvexDesign.Spacing.s)
+    .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(count.map { "\(collection.title), \($0.formatted())" } ?? collection.title)
+    .accessibilityLabel(collection.title)
+    .accessibilityValue(count.map(MobileL10n.taskCount) ?? "")
   }
 }

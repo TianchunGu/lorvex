@@ -21,7 +21,12 @@
 #        LORVEX_XCODE_JOBS       xcodebuild -jobs (default: 4)
 #        LORVEX_AUDIT_TEXT_SIZE  a UIContentSizeCategory name the app launches
 #                                with, e.g. UICTContentSizeCategoryAccessibilityXL
+#        LORVEX_AUDIT_LANGUAGE   a language of the app, e.g. de or zh-Hans (default: en)
+#        LORVEX_AUDIT_LANDSCAPE  any value turns the device on its side
 set -euo pipefail
+# One heavy command at a time on this Mac (script/heavy.sh).
+[[ -n "${HEAVY_LOCK_HELD:-}" || "${CI:-}" == true ]] ||
+  exec "$(dirname "${BASH_SOURCE[0]}")/heavy.sh" "${BASH_SOURCE[0]}" "$@"
 OUT="${1:?usage: ios_sim_accessibility_audit.sh <outdir> [light|dark] [screen ...]}"
 APPEARANCE="${2:-light}"
 shift $(( $# > 1 ? 2 : 1 ))
@@ -33,7 +38,7 @@ esac
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE=com.lorvex.apple
 DEVICE="${LORVEX_SIM_DEVICE:-iPhone 17 Pro}"
-JOBS="${LORVEX_XCODE_JOBS:-4}"
+JOBS="${LORVEX_XCODE_JOBS:-${JOBS:-4}}"
 PROJECT_DIR="$ROOT_DIR/dist/xcode-LorvexMobileApp"
 PROJECT_PATH="$PROJECT_DIR/LorvexAppleNative.xcodeproj"
 DERIVED_DATA="$ROOT_DIR/dist/DerivedData-LorvexMobileApp"
@@ -49,6 +54,7 @@ seed_xcode_package_lock "$ROOT_DIR" "$PROJECT_PATH"
 
 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || sleep 8
+require_ios_sim_launch "$UDID" || exit 1
 clear_ios_sim_seeded_store "$UDID" "$BUNDLE"
 xcrun simctl ui "$UDID" appearance "$APPEARANCE" >/dev/null 2>&1
 xcrun simctl ui "$UDID" content_size large >/dev/null 2>&1
@@ -60,6 +66,8 @@ set +e
 TEST_RUNNER_LORVEX_AUDIT_OUT="$OUT/$APPEARANCE" \
 TEST_RUNNER_LORVEX_AUDIT_SCREENS="$SCREENS" \
 TEST_RUNNER_LORVEX_AUDIT_TEXT_SIZE="${LORVEX_AUDIT_TEXT_SIZE:-}" \
+TEST_RUNNER_LORVEX_AUDIT_LANGUAGE="${LORVEX_AUDIT_LANGUAGE:-}" \
+TEST_RUNNER_LORVEX_AUDIT_LANDSCAPE="${LORVEX_AUDIT_LANDSCAPE:-}" \
 xcodebuild \
   -project "$PROJECT_PATH" \
   -scheme LorvexMobileUITests \

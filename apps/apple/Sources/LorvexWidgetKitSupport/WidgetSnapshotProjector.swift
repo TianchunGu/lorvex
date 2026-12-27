@@ -109,7 +109,13 @@ public struct WidgetSnapshotProjector: Sendable {
     // Production supplies counts bounded by the product timezone. Only the
     // preview fallback needs to interpret timestamps from the day's tasks.
     let fallbackCompletions = statsSource == nil ? today.tasks.filter(completedTodayPredicate) : []
-    let completedTodayCount = statsSource?.completedTodayCount ?? fallbackCompletions.count
+    // Shown beside what is left of the day's list, so a Focus filter narrows it too.
+    let completedTodayCount =
+      statsSource.map { source in
+        focusFilter.isActive
+          ? Set(focusFilter.listIDs).reduce(0) { $0 + source.completedTodayCountsByList[$1, default: 0] }
+          : source.completedTodayCount
+      } ?? Self.focusScoped(fallbackCompletions, focusFilter: focusFilter).count
 
     let habitSummaries: [WidgetSnapshot.HabitSummary] =
       habitCatalog?.habits
@@ -167,6 +173,20 @@ public struct WidgetSnapshotProjector: Sendable {
       events: Self.todayEvents(events, on: todayYmd, hideTitles: hideTitles),
       watchTerminalSequences: watchTerminalSequences
     )
+  }
+
+  /// The day after a snapshot's own, with the same titles hidden and the same
+  /// Focus filter as the snapshot it goes with.
+  func nextDay(
+    _ source: WidgetSnapshotNextDaySource, timezone: String?, hideTitles: Bool,
+    focusFilter: FocusFilterConfiguration
+  ) -> WidgetSnapshot.NextDay {
+    let day = snapshot(
+      logicalDay: source.logicalDay, today: source.today, timezone: timezone,
+      hideTitles: hideTitles, focusFilter: focusFilter, habitCatalog: source.habits,
+      statsSource: source.stats)
+    return WidgetSnapshot.NextDay(
+      logicalDay: source.logicalDay, stats: day.stats, tasks: day.tasks, habits: day.habits)
   }
 
   /// The most events a snapshot carries: more than any widget draws, so the

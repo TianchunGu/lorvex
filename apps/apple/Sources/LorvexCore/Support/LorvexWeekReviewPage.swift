@@ -54,22 +54,6 @@ public enum LorvexWeekReviewSentence {
     return review.frequentlyDeferred.filter { $0.id != decisionID && !overdueIDs.contains($0.id) }
   }
 
-  /// How long ago a due day was, in whole days counted from the day `now`
-  /// falls on in `timeZone` ("yesterday", "3 days ago"). A named day comes
-  /// from Foundation; a count of two or more days comes from LorvexCore's
-  /// catalog, so Chinese writes it "3 天前" with the space every other count in
-  /// the app carries. `nil` for a key that is not a `YYYY-MM-DD` day.
-  public static func dueAgo(dayKey: String, now: Date, timeZone: TimeZone) -> String? {
-    guard let due = LorvexDateFormatters.ymdUTC.date(from: dayKey) else { return nil }
-    let days = PlannedDayBridge.dayOffset(from: now, toStorageDate: due, timeZone: timeZone)
-    if days <= -2 {
-      let count = -days
-      return String(
-        localized: "day_phrase.days_ago", defaultValue: "\(count) days ago", table: "Localizable",
-        bundle: CoreL10n.bundle)
-    }
-    return LorvexDateFormatters.relativeDays(days)
-  }
 }
 
 /// The weekly journal, task activity, and upcoming agenda shared by Mac and iPhone.
@@ -82,7 +66,6 @@ public struct LorvexWeekReviewPage: View {
     /// The label over the overdue tasks.
     public var overdueLabel: String
     /// "Due 3 days ago" from a relative phrase such as "3 days ago".
-    public var dueLine: (String) -> String
     /// "Mon, Sep 21" for a digest day key.
     public var dayLabel: (String) -> String
     /// "Pushed 4 times".
@@ -98,7 +81,7 @@ public struct LorvexWeekReviewPage: View {
 
     public init(
       sentence: String, movedLabel: String, daysLabel: String, pushedLabel: String,
-      overdueLabel: String, dueLine: @escaping (String) -> String,
+      overdueLabel: String,
       dayLabel: @escaping (String) -> String, pushedCount: @escaping (Int) -> String,
       moreLine: @escaping (Int) -> String, somedayLine: String?, decision: Decision?,
       feelingWord: ((Int) -> String)? = nil, energyWord: ((Int) -> String)? = nil
@@ -108,7 +91,6 @@ public struct LorvexWeekReviewPage: View {
       self.daysLabel = daysLabel
       self.pushedLabel = pushedLabel
       self.overdueLabel = overdueLabel
-      self.dueLine = dueLine
       self.dayLabel = dayLabel
       self.pushedCount = pushedCount
       self.moreLine = moreLine
@@ -182,6 +164,7 @@ public struct LorvexWeekReviewPage: View {
   }
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.lorvexProductTimeZone) private var productTimeZone
+  @ScaledMetric(relativeTo: .subheadline) private var ratingMarkSize: CGFloat = 20
   public init(
     handoffLabel: @escaping (LorvexTaskDelegationMarker) -> String,
     dateLine: String?, review: WeeklyReviewSnapshot, days: [DailyReviewEntry], words: Words,
@@ -244,7 +227,7 @@ public struct LorvexWeekReviewPage: View {
             if let week {
               LorvexWeekShapeStrip(
                 shape: week, words: shape?.words ?? .init(label: words.daysLabel, dayCount: { day, _ in day }),
-                today: currentWeekEnding, journalDates: Set(days.map(\.date)),
+                today: currentWeekEnding, journal: days,
                 daysLabel: words.daysLabel, reserveBars: review.completedThisWeek > 0, openDay: openDay)
             }
             retrospective
@@ -263,7 +246,7 @@ public struct LorvexWeekReviewPage: View {
     #if os(macOS)
       .frame(width: availableWidth > 0 ? page.width : nil, alignment: .leading)
     #else
-      .frame(maxWidth: sideBySide ? 1080 : 640, alignment: .leading)
+      .frame(maxWidth: sideBySide ? 1080 : LorvexDesign.TextColumn.page, alignment: .leading)
     #endif
     .onChange(of: review.windowTitle) { scope = .all }
     #if os(iOS) || os(macOS)
@@ -301,9 +284,9 @@ public struct LorvexWeekReviewPage: View {
     @ViewBuilder
     private var activity: some View {
       if days.isEmpty || LorvexWeekReviewSentence.parts(review) != [.quiet] {
-        Text(words.sentence)
+        Text(lorvexNumbersTied(words.sentence))
           .font(LorvexDesign.Typography.primaryText)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(LorvexDesign.Palette.taskMetadata)
           .fixedSize(horizontal: false, vertical: true)
           .accessibilityIdentifier("review.week.activity")
       }
@@ -314,7 +297,7 @@ public struct LorvexWeekReviewPage: View {
         if let dateLine {
           Text(dateLine)
             .font(LorvexDesign.Typography.pageLabel)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(LorvexDesign.Palette.taskMetadata)
             .accessibilityIdentifier("review.week.date")
         }
         let headingLayout =
@@ -338,9 +321,9 @@ public struct LorvexWeekReviewPage: View {
           }
         }
         if !days.isEmpty, LorvexWeekReviewSentence.parts(review) != [.quiet] {
-          Text(words.sentence)
+          Text(lorvexNumbersTied(words.sentence))
             .font(LorvexDesign.Typography.primaryText)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(LorvexDesign.Palette.taskMetadata)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("review.week.activity")
         }
@@ -358,7 +341,7 @@ public struct LorvexWeekReviewPage: View {
       } label: {
         Label(
           String(
-            localized: "review.week.open_today", defaultValue: "Open today’s journal",
+            localized: "review.week.open_today", defaultValue: "Open Today’s Journal",
             bundle: CoreL10n.bundle), systemImage: "square.and.pencil"
         )
         #if os(iOS)
@@ -411,7 +394,8 @@ public struct LorvexWeekReviewPage: View {
         label: words.overdueLabel, tasks: pastDue,
         // The snapshot lists the earliest few; the sentence counts them all.
         hiddenCount: max(0, review.overdueOpen - review.overdueTasks.count),
-        moreLine: words.moreLine, identifier: "review.week.overdue", detail: dueDetail,
+        moreLine: words.moreLine, identifier: "review.week.overdue",
+        facts: { [due($0)].compactMap { $0 } },
         completion: completion, openTask: openTask)
     }
     if !otherPushed.isEmpty {
@@ -419,7 +403,7 @@ public struct LorvexWeekReviewPage: View {
         handoffLabel: handoffLabel,
         label: words.pushedLabel, tasks: otherPushed, hiddenCount: 0,
         moreLine: words.moreLine, identifier: "review.week.pushed",
-        detail: { words.pushedCount($0.deferCount) }, completion: completion,
+        facts: { [.pushed(words.pushedCount($0.deferCount)), due($0)].compactMap { $0 } }, completion: completion,
         openTask: openTask)
     }
     if let weekAhead {
@@ -430,7 +414,7 @@ public struct LorvexWeekReviewPage: View {
     if let somedayLine = words.somedayLine {
       Text(somedayLine)
         .font(LorvexDesign.Typography.secondaryText)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(LorvexDesign.Palette.taskMetadata)
         .accessibilityIdentifier("review.week.someday")
     }
   }
@@ -479,6 +463,7 @@ public struct LorvexWeekReviewPage: View {
       #endif
       .padding(.vertical, -Self.scopeMenuTouchOutset)
       .fixedSize(horizontal: false, vertical: true)
+      .tint(LorvexDesign.Palette.textTint(LorvexDesign.Palette.accent))
       .accessibilityIdentifier("review.week.filter")
     }
   #endif
@@ -491,14 +476,12 @@ public struct LorvexWeekReviewPage: View {
     LorvexWeekReviewSentence.otherPushed(review, decisionID: words.decision?.taskID)
   }
 
-  /// "Due 3 days ago", counted from today in the product time zone and
-  /// measured from the preview clock when a capture pins it.
-  private func dueDetail(_ task: ReviewTaskSummary) -> String? {
-    guard let dueDate = task.dueDate,
-      let ago = LorvexWeekReviewSentence.dueAgo(
-        dayKey: dueDate, now: LorvexPreviewClock.now(in: .current), timeZone: productTimeZone)
-    else { return nil }
-    return words.dueLine(ago)
+  /// Counted from today in the product time zone and measured from the preview
+  /// clock when a capture pins it.
+  private func due(_ task: ReviewTaskSummary) -> LorvexTaskFact? {
+    LorvexTaskFact.due(
+      task.dueDate.flatMap(LorvexDateFormatters.ymdUTC.date), isActive: true,
+      now: LorvexPreviewClock.now(in: .current), timeZone: productTimeZone)
   }
 
   private func dayRow(_ entry: DailyReviewEntry) -> some View {
@@ -511,29 +494,15 @@ public struct LorvexWeekReviewPage: View {
       energy.map { spokenRating(word: words.energyWord($0), score: WeekJournalCopy.energy($0)) },
     ]
     .compactMap { $0 }.joined(separator: ". ")
-    return VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+    return VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
       Button {
         openDay(entry.date)
       } label: {
         HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.m) {
           VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-            Text(words.dayLabel(entry.date)).font(.headline)
+            dayHeading(words.dayLabel(entry.date), mood: mood, energy: energy)
             if let summary {
               Text(userContent: summary).font(.body).lineLimitUnlessAccessibilitySize(3)
-            }
-            if mood != nil || energy != nil {
-              ViewThatFits(in: .horizontal) {
-                HStack(spacing: LorvexDesign.Spacing.m) {
-                  ratingLabels(mood: mood, energy: energy)
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-                  ratingLabels(mood: mood, energy: energy)
-                }
-              }
-              .labelStyle(.titleAndIcon)
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -557,7 +526,9 @@ public struct LorvexWeekReviewPage: View {
           excerpt(blocker.text, label: WeekJournalCopy.blockers)
           JournalTaskActions(
             links: $links, read: followUpRead, blockers: [blocker],
-            dayLabel: words.dayLabel, openTask: openTask)
+            dayLabel: words.dayLabel, openTask: openTask
+          )
+          .tint(LorvexDesign.Palette.textTint(LorvexDesign.Palette.accent))
         }
         .buttonStyle(.borderless)
         .font(.subheadline.weight(.medium))
@@ -576,21 +547,61 @@ public struct LorvexWeekReviewPage: View {
   private func excerpt(_ text: String, label: String) -> some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
       if activeScope == .all {
-        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        Text(label).font(.footnote.weight(.semibold)).foregroundStyle(LorvexDesign.Palette.taskMetadata)
       }
       Text(userContent: text).font(.body).lineLimitUnlessAccessibilitySize(3)
     }
     .accessibilityElement(children: .combine)
   }
 
+  /// Keep the entry itself on an uninterrupted line below its date. When
+  /// space is tight the ratings wrap together, then individually.
+  @ViewBuilder
+  private func dayHeading(_ day: String, mood: Int?, energy: Int?) -> some View {
+    let date = Text(day).font(.headline)
+    if mood == nil && energy == nil {
+      date
+    } else {
+      let ratings = HStack(spacing: LorvexDesign.Spacing.m) {
+        ratingLabels(mood: mood, energy: energy)
+      }
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: LorvexDesign.Spacing.m) {
+          date.fixedSize()
+          Spacer(minLength: 0)
+          ratings.fixedSize()
+        }
+        VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+          date
+          ViewThatFits(in: .horizontal) {
+            ratings.fixedSize()
+            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+              ratingLabels(mood: mood, energy: energy)
+            }
+          }
+        }
+      }
+    }
+  }
+
   private func spokenRating(word: String, score: String) -> String {
     word == score ? score : "\(word), \(score)"
   }
 
+  /// The face or battery the day's page draws for the same rating.
+  private func ratingLabel(_ word: String, _ kind: LorvexRatingScale.Illustration, _ level: Int) -> some View {
+    HStack(spacing: LorvexDesign.Spacing.sm) {
+      LorvexRatingMark(kind: kind, level: level, selected: true, size: ratingMarkSize)
+      Text(word)
+    }
+    .font(.subheadline)
+    .foregroundStyle(LorvexDesign.Palette.taskMetadata)
+  }
+
   @ViewBuilder
   private func ratingLabels(mood: Int?, energy: Int?) -> some View {
-    if let mood { Label(words.feelingWord(mood), systemImage: "face.smiling") }
-    if let energy { Label(words.energyWord(energy), systemImage: "bolt") }
+    if let mood { ratingLabel(words.feelingWord(mood), .mood, mood) }
+    if let energy { ratingLabel(words.energyWord(energy), .energy, energy) }
   }
 
 }

@@ -158,6 +158,44 @@ protocol EventKitAccessing: Sendable {
     previousDays: [String]
   ) async throws -> EventKitWriteResult
 
+  /// Create the EKEvent for a Lorvex item that has none yet, in the calendar
+  /// named by `target`. The caller has looked for one; this looks only near the
+  /// event's own start, and does nothing when one is there.
+  func createLorvexEvent(
+    _ export: CalendarEventExport, lorvexEventID: String, target: EventKitWriteTarget
+  ) async throws
+
+  /// The Lorvex events that have a copy in some calendar, among those named,
+  /// each with the day label of an occurrence of its copy. `days` gives each
+  /// event the day labels its copy is looked for near. An event in
+  /// `searchedEverywhere` whose copy is not there is also looked for in the
+  /// coming and the past years, as a person may have moved the copy. Empty
+  /// when read access is not granted.
+  func copiedLorvexEvents(
+    near days: [String: [String]], searchedEverywhere: Set<String>
+  ) async -> [String: String]
+
+  /// Those of `lorvexEventIDs` whose copy has a day on or after `day`.
+  func lorvexEvents(_ lorvexEventIDs: Set<String>, copiedOnOrAfter day: String) async -> Set<String>
+
+  /// Those of `days` on which the copy of a repeating Lorvex event has no
+  /// occurrence.
+  func missingOccurrences(of lorvexEventID: String, on days: [String]) async -> [String]
+
+  /// Replace the copy of a repeating event by a new one in the same calendar
+  /// that has every day of its rule, as EventKit cannot give a series back a
+  /// day it lost. What a person added to the copy is carried over. Returns
+  /// false and leaves the copy alone when there is none, or when it has
+  /// invitees, whom a deletion would tell that the event was cancelled.
+  func rewriteLorvexEvent(
+    _ export: CalendarEventExport, notesPatch: EventKitNotesPatch, lorvexEventID: String,
+    dayHints: [String]
+  ) async throws -> Bool
+
+  /// Delete the copies that another device wrote at the same time as one of
+  /// `writes`. Every device keeps the same one.
+  func removeExtraLorvexEvents(_ writes: [String: EventCopyWrite]) async throws
+
   /// Atomically split a mirrored recurring series at `occurrenceDate` and turn
   /// the current-and-future segment into `replacement`. When the original
   /// mirror exists, implementations must mutate that occurrence and persist it

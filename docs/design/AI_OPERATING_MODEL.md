@@ -159,8 +159,10 @@ Reads:
 2. get_upcoming_tasks({ days: 3 }) →  what is coming up from tomorrow on
 3. get_daily_schedule()            →  whether today already has saved times
 4. get_calendar_timeline({ from: <today>, to: <today> })  →  today's meetings
-5. propose_daily_schedule()        →  available_minutes: the working time the
-                                      day's events leave free; saves nothing
+5. propose_daily_schedule({ keep_free: [{ start_time: "12:00",
+     end_time: "13:00" }] })       →  available_minutes: the working time the
+                                      day's events and the lunch hour from the
+                                      routines memory leave; saves nothing
 
 Reasoning:
 - Seven tasks in today's pool, two of them overdue.
@@ -193,6 +195,8 @@ Writes:
 - Mid-day additions just set the task's `planned_date` to today (`update_task`
   or `batch_update_tasks`); Today already lists every task that qualifies, so
   there is no separate list to append to or replace.
+  A `planned_date` after today comes back as `planned_for` with its weekday and
+  its all-day events.
 - Work that no longer fits moves with `defer_task` or `batch_defer_tasks`,
   with a `structured_reason` (`not_today`, `low_energy`, `blocked`,
   `needs_info`, `needs_breakdown`) when one applies. Both take a day after
@@ -201,6 +205,9 @@ Writes:
   Today until the day it moved to: a passed `due_date` does not hold it there
   (the date is unchanged, so the task still reads as late on its new day), and
   a started task is paused. Deferrals are counted and feed the weekly review.
+  The result names each day the tasks moved to with its weekday and its all-day
+  events, one of which can mean a day off. `batch_defer_tasks` takes several
+  days in one call (`moves`).
   Setting `available_from` only hides a task until a date; it is not a
   deferral.
 - `start_task` marks a task in progress when the user begins it, and
@@ -446,9 +453,10 @@ compare with reality.
 - `archive_task` moves a task to the Trash; `unarchive_task` restores it.
 - `permanent_delete_task` removes only a task that is already archived. Use
   it only for a task that should never have existed.
-- To take back an update you made to a task or to a one-off calendar event,
-  find its entry in `get_ai_changelog` (marked `undoable`) and call
-  `undo_ai_change`. It restores what that change moved and leaves any field
+- To take back an update you made to a task, a one-off calendar event, a list,
+  a habit or a memory, find its entry in `get_ai_changelog` (marked `undoable`) and call
+  `undo_ai_change`. Each task of a batch update or deferral has its own entry.
+  It restores what that change moved and leaves any field
   edited since as it is, so it never overwrites the user's own later edit. An
   event that repeats cannot be undone this way.
 
