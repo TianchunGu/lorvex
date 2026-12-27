@@ -15,20 +15,20 @@
 
 <br>
 
-<img src="docs/images/mac-today.png" alt="Today on Mac showing a task in progress, its next checklist item and 25 minutes until the next meeting" width="880">
+<a href="docs/images/mac-today.png"><img src="docs/images/mac-today.png" alt="Today on Mac with a briefing, a suggested next task and the schedule alongside" width="880"></a>
 
-<br><sub>Mac Today in TestFlight 147</sub><br><br>
+<br><sub>Development preview with sample data · <a href="https://github.com/boyugou/lorvex/releases/latest">Latest release</a></sub><br><br>
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/iphone-today.png" alt="Lorvex on iPhone: Today with the assistant's briefing, a schedule strip, tasks, and habit rings" width="250"></td>
-    <td align="center" width="33%"><img src="docs/images/iphone-quick-add.png" alt="Lorvex on iPhone: quick add turning a typed line into a task with a day, a length, a deadline, a priority, and a list" width="250"></td>
-    <td align="center" width="33%"><img src="docs/images/iphone-calendar.png" alt="Lorvex on iPhone: the week view with events and the day's tasks on one timeline" width="250"></td>
+    <td align="center" width="33%"><a href="docs/images/iphone-today.png"><img src="docs/images/iphone-today.png" alt="Today showing the next meeting, three tasks and a morning routine" width="250"></a></td>
+    <td align="center" width="33%"><a href="docs/images/iphone-quick-add.png"><img src="docs/images/iphone-quick-add.png" alt="Capture recognizes a work task for tomorrow, a 20-minute estimate, a deadline and high priority" width="250"></a></td>
+    <td align="center" width="33%"><a href="docs/images/iphone-calendar.png"><img src="docs/images/iphone-calendar.png" alt="A week with tasks and meetings on the same calendar" width="250"></a></td>
   </tr>
   <tr>
-    <td align="center"><sub>Today, with the briefing your assistant wrote</sub></td>
-    <td align="center"><sub>Quick add: one line, and its details fill in</sub></td>
-    <td align="center"><sub>The week, events and tasks on one timeline</sub></td>
+    <td align="center"><sub>See what fits before the next meeting</sub></td>
+    <td align="center"><sub>Write a task in one sentence</sub></td>
+    <td align="center"><sub>Plan around the week’s events</sub></td>
   </tr>
 </table>
 
@@ -142,7 +142,8 @@ and [`apps/apple/docs/release.md`](apps/apple/docs/release.md) for packaging.
 or [SSH over a private network](https://lorvex.app/mcp/#ssh-over-a-private-network).
 
 On Mac, **Settings → Assistant** prepares a full-access connection.
-Copy the setup prompt to a trusted assistant. Manage individual tool approvals
+Click **Add…** beside Claude for the Claude desktop app, or copy the setup prompt
+to another assistant you trust. Manage individual tool approvals
 in that client. [Verify the connection](apps/apple/docs/setup/ASSISTANT_MCP_SETUP.md#verification)
 with a single preference read.
 

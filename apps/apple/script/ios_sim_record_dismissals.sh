@@ -17,6 +17,9 @@
 #        LORVEX_SIM_UDID    exact device UDID, overriding the name lookup
 #        LORVEX_XCODE_JOBS  xcodebuild -jobs (default: 4)
 set -euo pipefail
+# One heavy command at a time on this Mac (script/heavy.sh).
+[[ -n "${HEAVY_LOCK_HELD:-}" || "${CI:-}" == true ]] ||
+  exec "$(dirname "${BASH_SOURCE[0]}")/heavy.sh" "${BASH_SOURCE[0]}" "$@"
 OUT="${1:?usage: ios_sim_record_dismissals.sh <outdir> [test ...]}"
 shift
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,6 +48,7 @@ seed_xcode_package_lock "$ROOT_DIR" "$PROJECT_PATH"
 
 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || sleep 8
+require_ios_sim_launch "$UDID" || exit 1
 xcrun simctl ui "$UDID" appearance light >/dev/null 2>&1
 xcrun simctl ui "$UDID" content_size large >/dev/null 2>&1
 

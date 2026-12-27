@@ -29,7 +29,8 @@ public struct LorvexMobileStoreRootView: View {
         lorvexAnimated(LorvexDesign.Motion.standard) { store.milestoneCelebration = nil }
       }
       .lorvexMobileActionBanners(
-        receipt: captureSheetVisible ? nil : store.captureReceipt, day: { store.logicalTodayString },
+        receipt: captureSheetVisible || showSetupWizard ? nil : store.captureReceipt,
+        day: { store.logicalTodayString },
         open: store.openCaptureReceipt,
         dismissReceipt: { receipt in
           if store.captureReceipt?.id == receipt.id { store.captureReceipt = nil }
@@ -38,31 +39,14 @@ public struct LorvexMobileStoreRootView: View {
         undo: { Task { await store.performUndoOffer() } },
         dismissUndo: { store.dismissUndoOffer() }
       )
+      .disabled(store.isLocalDataResetRunning)
       .preferredColorScheme(AppAppearance(rawValue: appearanceRaw)?.colorScheme ?? nil)
       .lorvexClockLocale()
       // Task rows count their due days in the synced product zone.
       .environment(\.lorvexProductTimeZone, store.logicalTimeZone)
       // Surface mutation failures (capture/complete/calendar/etc.) — the store
       // sets `errorMessage` but without this the failure was invisible.
-      .alert(
-        String(
-          localized: "error.title", defaultValue: "Something went wrong", table: "Localizable",
-          bundle: MobileL10n.bundle),
-        isPresented: Binding(
-          get: { store.errorMessage != nil },
-          set: { if !$0 { store.errorMessage = nil } }
-        )
-      ) {
-        Button(
-          String(
-            localized: "common.ok", defaultValue: "OK", table: "Localizable",
-            bundle: MobileL10n.bundle), role: .cancel
-        ) { store.errorMessage = nil }
-      } message: {
-        if let message = store.errorMessage {
-          Text(message)
-        }
-      }
+      .mobileErrorAlert(store)
       // A one-time notice that a corrupt/incompatible database was set aside on
       // open and a fresh one created — so the user isn't left silently staring at
       // an empty app wondering where their data went.
@@ -71,14 +55,23 @@ public struct LorvexMobileStoreRootView: View {
           localized: "database.recovery.title", defaultValue: "Previous data set aside",
           table: "Localizable", bundle: MobileL10n.bundle),
         isPresented: Binding(
-          get: { store.databaseRecoveryMessage != nil },
-          set: { if !$0 { store.dismissDatabaseRecoveryNotice() } }
+          get: { store.showsDatabaseRecoveryNotice },
+          set: { store.showsDatabaseRecoveryNotice = $0 }
         )
       ) {
+        if store.databaseRecoveryBackup != nil {
+          Button(DatabaseRecoveryOffer.restoreTitle) {
+            Task { await store.restoreDatabaseRecoveryBackup() }
+          }
+        }
         Button(
-          String(
-            localized: "common.ok", defaultValue: "OK", table: "Localizable",
-            bundle: MobileL10n.bundle), role: .cancel
+          store.databaseRecoveryBackup == nil
+            ? String(
+              localized: "common.ok", defaultValue: "OK", table: "Localizable",
+              bundle: MobileL10n.bundle)
+            : String(
+              localized: "setup.not_now", defaultValue: "Not Now", table: "Localizable",
+              bundle: MobileL10n.bundle), role: .cancel
         ) {
           store.dismissDatabaseRecoveryNotice()
         }
@@ -91,17 +84,26 @@ public struct LorvexMobileStoreRootView: View {
         // Start the app-lifetime CloudKit observers (push refresh + account
         // change) once. The store outlives this view, so they keep running.
         store.startLifetimeObserversIfNeeded()
+        #if os(iOS)
+          MobileCaretFollower.shared.start()
+        #endif
         // A launch the system makes in the background (a push, a background task)
         // builds this view too. Its database work is refused while the process is
         // suspended, and the scene turning active refreshes once the user is here.
         if store.snapshot.today == .empty, !DatabaseSuspension.isSuspended {
           await store.refresh()
         }
+        // Once the first page has settled.
+        try? await Task.sleep(for: .seconds(3))
+        if !Task.isCancelled, !DatabaseSuspension.isSuspended { await store.updateSystemSearch() }
       }
       .task {
         if !setupPreferences.setupCompleted {
           showSetupWizard = true
         }
+      }
+      .onChange(of: store.isSetupCompleted) { _, completed in
+        if !completed { showSetupWizard = true }
       }
       .sheet(isPresented: $showSetupWizard) {
         MobileSetupWizard(
@@ -125,6 +127,7 @@ public struct LorvexMobileStoreRootView: View {
           }
         )
         .interactiveDismissDisabled(true)
+        .mobileSheetErrorAlert()
       }
       .sheet(
         isPresented: $store.isPresentingCapture,
@@ -136,10 +139,7 @@ public struct LorvexMobileStoreRootView: View {
         MobileStoreCaptureSheet(store: store, showsAsCard: horizontalSizeClass == .regular)
           .onAppear { captureSheetVisible = true }
       }
-      // Last, so the sheets presented from this view (capture, setup) inherit the
-      // accent as the sheets inside the tabs do; without it their Cancel button
-      // draws in the label color while every other sheet's draws in the accent.
-      .tint(.accentColor)
+      .environment(\.mobileErrorStore, store)
   }
 
   /// The tab bar's selection: one of the store's tabs, or the round + that
@@ -166,22 +166,7 @@ public struct LorvexMobileStoreRootView: View {
       tab(.today) {
         NavigationStack(path: $store.routePath) {
           MobileStoreTodayView(store: store)
-            // The page opens with its own date and sentence, so the bar keeps
-            // "Today" only as the back-button name and draws no title.
-            .navigationTitle(MobileTab.today.title)
-            #if os(iOS)
-              .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-              ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
-            }
-            // Block with skeletons only on the first load. Refreshes keep
-            // existing content visible and use the native `.refreshable` affordance.
-            .overlay {
-              if store.isLoading, store.snapshot.today == .empty {
-                MobileInitialWorkspaceSkeleton()
-              }
-            }
+            .modifier(TodayBarTitle())
             .navigationDestination(for: MobileRoute.self) { route in
               MobileStoreRouteView(route: route, store: store)
             }
@@ -208,21 +193,21 @@ public struct LorvexMobileStoreRootView: View {
         // destinations; the scoped task list it pushes does not re-declare them.
         NavigationStack(path: $store.tasksRoutePath) {
           MobileStoreTasksHomeView(store: store)
-            .mobileReadableWidth(inlineTitleAtRegularWidth: true)
+            .mobileReadableWidth()
         }
       }
 
       tab(.review) {
         NavigationStack(path: $store.reviewRoutePath) {
           MobileStoreReviewView(store: store)
-            .mobileReadableWidth(inlineTitleAtRegularWidth: true)
+            .mobileReadableWidth()
             .navigationDestination(for: MobileRoute.self) { route in
               MobileStoreRouteView(route: route, store: store)
             }
         }
       }
 
-      Tab(value: MobileTabBarItem.capture, role: .search) {
+      Tab(value: MobileTabBarItem.capture, role: Self.captureRole) {
         Color.clear
       } label: {
         Label(
@@ -232,6 +217,16 @@ public struct LorvexMobileStoreRootView: View {
       }
       .accessibilityIdentifier("tabBar.capture")
     }
+    #if os(iOS)
+      .mobileCaptureTabTap { store.openCaptureFromCurrentScope() }
+    #endif
+  }
+
+  /// The role that sets Capture apart from the tabs as a button of its own:
+  /// iOS 26 does so for the search role, iOS 27 for the prominent one. A tap on
+  /// the search one is answered in `mobileCaptureTabTap`.
+  private static var captureRole: TabRole {
+    if #available(iOS 27, macOS 27, *) { .prominent } else { .search }
   }
 
   private func tab<Content: View>(
@@ -248,4 +243,27 @@ public struct LorvexMobileStoreRootView: View {
 enum MobileTabBarItem: Hashable {
   case tab(MobileTab)
   case capture
+}
+
+/// The page opens with its own date and sentence, so the bar keeps "Today"
+/// only as the back-button name and draws no title.
+private struct TodayBarTitle: ViewModifier {
+  @Environment(\.horizontalSizeClass) private var widthClass
+
+  func body(content: Content) -> some View {
+    // An iPad's bar holds the tabs in its center and gives anything else
+    // there, an empty text too, a row of its own.
+    let isWide = widthClass == .regular
+    content
+      .navigationTitle(MobileTab.today.title)
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar(removing: isWide ? .title : nil)
+      .toolbar {
+        if !isWide {
+          ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+        }
+      }
+  }
 }

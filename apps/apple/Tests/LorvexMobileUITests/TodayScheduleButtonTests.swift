@@ -3,7 +3,7 @@ import XCTest
 final class TodayScheduleButtonTests: XCTestCase {
   @MainActor func testAfternoonWorkPrecedesMorningRoutine() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "15:40",
       "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -18,11 +18,8 @@ final class TodayScheduleButtonTests: XCTestCase {
   }
 
   @MainActor func testTodayOpensPendingSuggestions() throws {
-    try XCTSkipUnless(
-      ProcessInfo.processInfo.environment["LORVEX_SUGGESTION_FIXTURE"] == "1",
-      "Requires the dedicated suggestions fixture")
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "15:40",
       "-lorvexPreviewSuggestions", "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale",
@@ -38,7 +35,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testMorningRoutineStaysInReachForUndo() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "07:45",
       "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -83,7 +80,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(task.waitForExistence(timeout: 6), app.debugDescription)
     captureSchedule("Expanded")
     task.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: 0.5)).tap()
-    let back = app.navigationBars["Task"].buttons["BackButton"]
+    let back = app.backButton
     XCTAssertTrue(back.waitForExistence(timeout: 8), app.debugDescription)
     captureSchedule("Inspect")
     return back
@@ -105,6 +102,27 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(complete.waitForExistence(timeout: 5))
     back.tap()
     XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 6))
+  }
+
+  /// The schedule's own title is covered by the task, so the sheet itself shows the reason.
+  @MainActor func testARefusedTitleKeepsTheTaskOpenInTheSchedule() {
+    continueAfterFailure = false
+    let app = openScheduleFromSeed()
+    let back = openEarlierTask(app)
+    let title = app.descendants(matching: .any)["task.detail.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 5), app.debugDescription)
+    title.tap()
+    // A task's title holds 1,000 characters.
+    title.typeText(String(repeating: "word ", count: 210))
+    // On its own: a Return inside a burst of letters arrives as part of a paste.
+    title.typeText("\n")
+    let alert = app.alerts.firstMatch
+    let shown = alert.waitForExistence(timeout: 8)
+    captureSchedule("Refused title")
+    XCTAssertTrue(shown, app.debugDescription)
+    alert.buttons.firstMatch.tap()
+    XCTAssertTrue(title.waitForExistence(timeout: 3))
+    XCTAssertTrue(back.isHittable)
   }
 
   @MainActor func testTaskReturnsToExpandedSchedule() {
@@ -150,7 +168,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testKeepScheduledTimesSwitchComparesBothDrafts() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexPreviewNow", "08:00", "-lorvexUIPreviewSuggestedTimes", "-lorvexOpenURL", "lorvex://tab/today",
@@ -174,10 +192,10 @@ final class TodayScheduleButtonTests: XCTestCase {
       add(shot)
     }
     capture("Keep times")
-    keep.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    keep.flip()
     XCTAssertTrue(moved.waitForExistence(timeout: 4), planning.label)
     capture("Replan")
-    keep.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    keep.flip()
     XCTAssertTrue(moved.waitForNonExistence(timeout: 4))
     XCTAssertTrue(planning.label.contains("9:45"), planning.label)
     XCTAssertTrue(app.buttons["today.suggestion.use"].isHittable)
@@ -185,7 +203,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testCompareSurvivesTaskInspection() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexPreviewNow", "08:00", "-lorvexUIPreviewSuggestedTimes", "-lorvexOpenURL", "lorvex://tab/today",
@@ -194,7 +212,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     app.launch()
     let keep = app.switches["today.suggestion.keepTimes"].firstMatch
     XCTAssertTrue(keep.waitForExistence(timeout: 15))
-    keep.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    keep.flip()
     let moved = app.descendants(matching: .any).matching(identifier: "today.suggestion.task")
       .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Review the Q3", "Suggested Times"))
       .firstMatch
@@ -211,7 +229,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(task.isHittable)
     captureSchedule("Comparing")
     task.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: 0.5)).tap()
-    let back = app.navigationBars["Task"].buttons["BackButton"]
+    let back = app.backButton
     XCTAssertTrue(back.waitForExistence(timeout: 8))
     back.tap()
     XCTAssertTrue(app.buttons["today.suggestion.use"].waitForExistence(timeout: 6))
@@ -221,9 +239,46 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(app.buttons["today.suggestion.use"].isHittable)
   }
 
+  @MainActor func testInspectUntimedReplyWithoutSavingTheDraft() throws {
+    continueAfterFailure = false
+    let app = LorvexApp()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData",
+      "-lorvexPreviewNow", "10:00", "-lorvexUIPreviewSuggestedTimes", "-lorvexOpenURL", "lorvex://tab/today",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    let reply = app.buttons.matching(identifier: "today.suggestion.task")
+      .matching(NSPredicate(format: "label CONTAINS %@", "Assistant replied")).firstMatch
+    XCTAssertTrue(reply.waitForExistence(timeout: 15))
+    let draft = reply.label
+    XCTAssertGreaterThanOrEqual(reply.frame.height, 44)
+    captureSchedule("Draft tasks")
+    reply.tap()
+    let title = "Reply to the investor update email"
+    XCTAssertTrue(app.showsTask(title, timeout: 8))
+    XCTAssertTrue(app.buttons["task.detail.markRead"].waitForExistence(timeout: 5))
+    captureSchedule("Reply before confirming")
+    let time = app.staticTexts["task.detail.suggestedTime"]
+    XCTAssertTrue(time.exists)
+    XCTAssertTrue(time.label.contains("Suggested Times"), time.label)
+    let start = try XCTUnwrap(draft.range(of: #"[0-9]{1,2}:[0-9]{2}"#, options: .regularExpression))
+    XCTAssertTrue(time.label.contains(String(draft[start])), time.label)
+    app.backButton.tap()
+    XCTAssertTrue(reply.waitForExistence(timeout: 6))
+    XCTAssertEqual(reply.label, draft)
+    XCTAssertTrue(app.buttons["today.suggestion.use"].isHittable)
+    app.buttons["today.suggestion.dismiss"].tap()
+    XCTAssertTrue(app.buttons["today.schedule.done"].waitForExistence(timeout: 6))
+    XCTAssertFalse(
+      app.buttons.matching(
+        NSPredicate(format: "identifier BEGINSWITH 'today.schedule.task.' AND label CONTAINS %@", title)
+      ).firstMatch.exists)
+  }
+
   @MainActor func testSuggestedScheduleDistinguishesSavedHandoffFromReply() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexPreviewNow", "10:00", "-lorvexUIPreviewSuggestedTimes", "-lorvexOpenURL", "lorvex://tab/today",
@@ -281,7 +336,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor private func exercisePlanTomorrow(besideTasks: Bool = false) {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexPreviewNow", "21:50", "-lorvexUIPreviewSuggestedTimes", "-lorvexOpenURL", "lorvex://tab/today",
@@ -301,6 +356,16 @@ final class TodayScheduleButtonTests: XCTestCase {
     let plan = app.buttons["today.suggestion.moveToTomorrow"]
     XCTAssertTrue(plan.waitForExistence(timeout: 5))
     capture("Overflow")
+    let row = app.buttons.matching(identifier: "today.suggestion.wontFit").firstMatch
+    XCTAssertTrue(row.isHittable)
+    let label = row.label
+    row.tap()
+    XCTAssertTrue(app.taskTitle.waitForExistence(timeout: 8))
+    XCTAssertTrue(label.contains(app.taskTitle.value as? String ?? "-"), label)
+    XCTAssertFalse(app.staticTexts["task.detail.suggestedTime"].exists)
+    app.backButton.tap()
+    XCTAssertTrue(plan.waitForExistence(timeout: 6))
+    XCTAssertEqual(row.label, label)
     plan.tap()
     let forecast = app.staticTexts["review.plan.forecast"]
     XCTAssertTrue(forecast.waitForExistence(timeout: 8))
@@ -344,7 +409,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testSuggestedTimesKeepConfirmationReachableWhileInspectingOverflow() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     // A late clock leaves room for one task even when a previous test
     // already populated the sample workspace and seeding is a no-op.
     app.launchArguments = [
@@ -412,11 +477,28 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertFalse(undo.exists)
   }
 
-  @MainActor private func openScheduleFromSeed() -> XCUIApplication {
-    let app = XCUIApplication()
+  @MainActor func testScheduleMarksTheCurrentMeetingOnly() {
+    continueAfterFailure = false
+    let app = openScheduleFromSeed(at: "14:10")
+    func event(_ title: String) -> XCUIElement {
+      app.buttons.matching(
+        NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "today.schedule.event", title)
+      ).firstMatch
+    }
+    let current = event("1:1 with Alex")
+    let upcoming = event("Design review")
+    XCTAssertTrue(current.waitForExistence(timeout: 6))
+    XCTAssertEqual(current.value as? String, "Now")
+    XCTAssertTrue(upcoming.exists)
+    XCTAssertNotEqual(upcoming.value as? String, "Now")
+    captureSchedule("Current and upcoming meetings")
+  }
+
+  @MainActor private func openScheduleFromSeed(at clock: String = "11:20") -> XCUIApplication {
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
-      "-lorvexPreviewNow", "11:20", "-lorvexOpenURL", "lorvex://tab/today",
+      "-lorvexPreviewNow", clock, "-lorvexOpenURL", "lorvex://tab/today",
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
     ]
     app.launch()
@@ -429,7 +511,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testCompletedTimedTaskRemainsReachableFromToday() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexPreviewNow", "11:20",
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -441,7 +523,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     field.tap()
     field.typeText("\(title) today at 9am for 30 min")
     app.buttons["mobileCapture.confirm"].tap()
-    let complete = app.buttons["Complete \(title)"]
+    let complete = app.buttons["Complete \(title), Inbox"]
     XCTAssertTrue(complete.waitForExistence(timeout: 10), app.debugDescription)
     complete.tap()
     XCTAssertTrue(complete.waitForNonExistence(timeout: 10))
@@ -461,12 +543,23 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testHandoffUsesTheTaskDetailInsteadOfStartingForTheAssistant() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "11:20",
       "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
     ]
     app.launch()
+    // The sample writer commits tasks and calendar entries separately.
+    // Exercise the handoff on the complete sample, including the row above it.
+    let meeting = app.buttons.matching(
+      NSPredicate(
+        format: "(identifier == %@ OR identifier == %@) AND label CONTAINS %@",
+        "today.appointment", "today.schedule.event", "1:1 with Alex")
+    ).firstMatch
+    XCTAssertTrue(meeting.waitForExistence(timeout: 20), app.debugDescription)
+    if meeting.identifier == "today.appointment" {
+      XCTAssertGreaterThanOrEqual(meeting.frame.height, 44)
+    }
     let waiting = app.buttons.matching(
       NSPredicate(
         format: "label CONTAINS %@ AND label CONTAINS %@", "Refactor the sync layer", "With assistant")
@@ -483,6 +576,9 @@ final class TodayScheduleButtonTests: XCTestCase {
     snapshot.lifetime = .keepAlways
     add(snapshot)
     waiting.tap()
+    let opened = app.buttons["task.detail.complete"]
+    XCTAssertTrue(opened.waitForExistence(timeout: 8), app.debugDescription)
+    XCTAssertEqual(opened.label, "Complete Refactor the sync layer")
     let takeBack = app.buttons["task.detail.takeBack"]
     XCTAssertTrue(takeBack.waitForExistence(timeout: 8))
     XCTAssertTrue(takeBack.isHittable)
@@ -494,7 +590,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(takeBack.waitForNonExistence(timeout: 8))
     XCTAssertTrue(start.waitForExistence(timeout: 5))
     XCTAssertTrue(start.isHittable)
-    app.navigationBars["Task"].buttons["BackButton"].tap()
+    app.backButton.tap()
     XCTAssertTrue(work.waitForExistence(timeout: 10))
     XCTAssertEqual(work.label, "Start")
     // Restore the seeded assignment for other scenarios in this installation.
@@ -520,7 +616,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testHandoffAtAccessibilitySizeKeepsBothChoicesReachable() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexOpenURL", "lorvex://findtask/Reply%20to%20the%20investor%20update%20email",
@@ -529,7 +625,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     ]
     app.launch()
     let hand = app.buttons["task.detail.handToAssistant"]
-    XCTAssertTrue(app.navigationBars["Task"].waitForExistence(timeout: 25), app.debugDescription)
+    XCTAssertTrue(app.taskTitle.waitForExistence(timeout: 25), app.debugDescription)
     if !hand.exists || !hand.isHittable { app.swipeUp(velocity: .slow) }
     XCTAssertTrue(hand.waitForExistence(timeout: 5), app.debugDescription)
     hand.tap()
@@ -553,7 +649,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testCancelThenHandOffWithInstructionsAndTakeBack() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData",
       "-lorvexOpenURL", "lorvex://findtask/Review%20the%20Q3%20planning%20doc",
@@ -603,7 +699,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testUpcomingPersonalBlockOpensWithoutStartingAndYieldsToMeetingWhenDone() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "10:00",
       "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -634,12 +730,13 @@ final class TodayScheduleButtonTests: XCTestCase {
     next.tap()
     XCTAssertTrue(app.buttons["task.detail.row.doOn"].waitForExistence(timeout: 8), app.debugDescription)
     XCTAssertTrue(app.buttons["Start"].firstMatch.exists, app.debugDescription)
-    app.navigationBars["Task"].buttons["BackButton"].tap()
+    app.backButton.tap()
     XCTAssertTrue(next.waitForExistence(timeout: 8))
     XCTAssertEqual(app.buttons[currentID].label, currentAction)
-    let complete = app.buttons["Complete \(title)"]
+    let complete = app.buttons["Complete \(title), Inbox"]
     XCTAssertTrue(complete.waitForExistence(timeout: 8), app.debugDescription)
-    if !complete.isHittable { app.swipeUp() }
+    // Rows pass under the floating tab bar, where a tap would reach the bar.
+    if complete.frame.maxY > app.buttons["Capture"].firstMatch.frame.minY { app.swipeUp() }
     complete.tap()
     XCTAssertTrue(next.waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.buttons["today.appointment"].waitForExistence(timeout: 8))
@@ -647,7 +744,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testFocusCardSeparatesAppointmentFromStart() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     // The planning review belongs to the person. The later block is delegated.
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "10:00",
@@ -661,6 +758,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     let taskActionID = action.identifier
     XCTAssertEqual(action.label, "Start")
     XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+    XCTAssertGreaterThanOrEqual(appointment.frame.height, 44)
     XCTAssertLessThanOrEqual(action.frame.maxY, appointment.frame.minY)
     appointment.tap()
     let close = app.buttons["mobileEditCalendarEvent.cancel"]
@@ -669,7 +767,7 @@ final class TodayScheduleButtonTests: XCTestCase {
     XCTAssertTrue(action.waitForExistence(timeout: 8))
     action.tap()
     XCTAssertTrue(app.buttons["task.detail.row.doOn"].waitForExistence(timeout: 10), app.debugDescription)
-    app.navigationBars["Task"].buttons["BackButton"].tap()
+    app.backButton.tap()
     let resume = app.buttons[taskActionID]
     XCTAssertTrue(resume.waitForExistence(timeout: 8), app.debugDescription)
     XCTAssertEqual(resume.label, "Continue")
@@ -677,7 +775,7 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor func testOpenTaskFromWorkload() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "11:20",
       "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -686,26 +784,56 @@ final class TodayScheduleButtonTests: XCTestCase {
     let summary = app.buttons["today.workload"]
     XCTAssertTrue(summary.waitForExistence(timeout: 12))
     XCTAssertGreaterThanOrEqual(summary.frame.height, 44)
-    XCTAssertTrue(summary.label.contains("No Estimate"))
-    let events = app.staticTexts["today.headline.events"]
-    XCTAssertTrue(events.exists)
+    XCTAssertTrue(summary.label.contains("No estimate"))
+    let standing = app.descendants(matching: .any)["today.schedulePane"].firstMatch.exists
+    let events = (standing ? app.staticTexts : app.buttons)["today.headline.events"]
+    XCTAssertTrue(events.waitForExistence(timeout: 10))
     XCTAssertTrue(events.label.contains("timed events left"))
     if app.frame.width >= 400 {
       XCTAssertGreaterThan(events.frame.minX, summary.frame.maxX)
       XCTAssertEqual(events.frame.midY, summary.frame.midY, accuracy: 3)
     }
     summary.tap()
+    let needed = app.descendants(matching: .any)["today.workload.needed"].firstMatch
+    let available = app.descendants(matching: .any)["today.workload.available"].firstMatch
+    XCTAssertTrue(available.waitForExistence(timeout: 6), app.debugDescription)
+    XCTAssertTrue(needed.label.contains("No estimate"), needed.label)
+    XCTAssertTrue(available.label.contains("Time available"), available.label)
     let reply = app.buttons.matching(
       NSPredicate(format: "identifier BEGINSWITH 'today.workload.task.' AND label CONTAINS 'Reply to the investor'")
     ).firstMatch
     XCTAssertTrue(reply.waitForExistence(timeout: 6), app.debugDescription)
     reply.tap()
     XCTAssertTrue(app.buttons["task.detail.row.doOn"].waitForExistence(timeout: 10), app.debugDescription)
-    app.navigationBars["Task"].buttons["BackButton"].tap()
+    app.backButton.tap()
     XCTAssertTrue(summary.waitForExistence(timeout: 6))
     let pane = app.descendants(matching: .any)["today.schedulePane"].firstMatch
     XCTAssertTrue(pane.exists || app.buttons["today.schedule.open"].isHittable)
     XCTAssertFalse(app.descendants(matching: .any)["today.strip"].exists)
+  }
+
+  @MainActor func testEventCountOpensScheduleWithoutAnyTasksLeft() throws {
+    continueAfterFailure = false
+    let app = LorvexApp()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "11:20",
+      "-lorvexPreviewDayState", "allDone", "-lorvexOpenURL", "lorvex://tab/today",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    XCTAssertTrue(app.staticTexts["today.date"].waitForExistence(timeout: 25), app.debugDescription)
+    if app.descendants(matching: .any)["today.schedulePane"].firstMatch.exists {
+      XCTAssertFalse(app.buttons["today.headline.events"].exists)
+      return
+    }
+    let events = app.buttons["today.headline.events"]
+    XCTAssertTrue(events.waitForExistence(timeout: 8), app.debugDescription)
+    XCTAssertTrue(events.label.contains("timed events left"))
+    XCTAssertGreaterThanOrEqual(events.frame.height, 44)
+    XCTAssertFalse(app.buttons["today.workload"].exists)
+    captureSchedule("No tasks left with events ahead")
+    events.tap()
+    XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 8))
   }
 
   @MainActor func testOpenScheduleFromSummary() {
@@ -718,10 +846,10 @@ final class TodayScheduleButtonTests: XCTestCase {
 
   @MainActor private func checkSchedule(arguments: [String] = []) {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments =
       [
-        "-setupCompleted", "YES", "-lorvexSeedSampleData",
+        "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexPreviewNow", "11:20",
         "-lorvexOpenURL", "lorvex://tab/today", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
       ] + arguments
     app.launch()

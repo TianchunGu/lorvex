@@ -2,8 +2,9 @@ import LorvexCore
 import SwiftUI
 
 /// Lead with the habit and a correction for one named day. The summary
-/// below always describes progress through today. Keep configuration and
-/// destructive actions away from the everyday check-in controls.
+/// below always describes progress through today. Edit and the rarer actions
+/// stay away from the everyday check-in controls: in the navigation bar of a
+/// screen, or at the end of a pane's header.
 struct MobileHabitDetailPanel: View {
   let habit: LorvexHabit
   let detail: MobileStore.HabitDetail?
@@ -23,10 +24,9 @@ struct MobileHabitDetailPanel: View {
   @State private var isConfirmingDelete = false
 
   @State private var selection: String?
-  @State private var fitsDayRow = false
+  @State private var fitsWeek = true
   @Environment(\.dynamicTypeSize) private var typeSize
-
-  private var usesDateMenu: Bool { typeSize.isAccessibilitySize || !fitsDayRow }
+  @Environment(\.mobileDetailPresentation) private var presentation
 
   private var days: [MobileHabitDay] {
     MobileHabitDay.recent(habit: habit, today: today, detail: detail)
@@ -42,7 +42,7 @@ struct MobileHabitDetailPanel: View {
         }
         if typeSize.isAccessibilitySize { facts }
         if !isFirstDay {
-          MobileHabitVisualizationSection(habit: habit, detail: detail)
+          MobileHabitVisualizationSection(habit: habit, detail: detail, today: today)
         }
         MobileHabitReminderList(
           policies: detail?.reminderPolicies ?? [],
@@ -62,6 +62,12 @@ struct MobileHabitDetailPanel: View {
     .mobileReadableScrollMargins()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(LorvexDesign.Palette.groupedBackground)
+    .mobileDetailScreenChrome(title: habit.name) {
+      ToolbarItemGroup(placement: .primaryAction) {
+        editAction
+        moreActions
+      }
+    }
     .onChange(of: habit.id) {
       selection = nil
       isConfirmingDelete = false
@@ -95,7 +101,7 @@ struct MobileHabitDetailPanel: View {
       .font(LorvexDesign.Typography.detailTitle)
       .accessibilityAddTraits(.isHeader)
     let identity = VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
-      title.fixedSize(horizontal: false, vertical: true)
+      title.fixedSize(horizontal: false, vertical: true).mobileDetailHeadline()
       if !typeSize.isAccessibilitySize { facts }
     }
     return ViewThatFits(in: .horizontal) {
@@ -104,14 +110,14 @@ struct MobileHabitDetailPanel: View {
           tile
           identity.fixedSize()
           Spacer(minLength: 0)
-          management
+          if presentation == .pane { paneActions }
         }
       }
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
         HStack {
           tile
           Spacer()
-          management
+          if presentation == .pane { paneActions }
         }
         identity
       }
@@ -151,60 +157,24 @@ struct MobileHabitDetailPanel: View {
   }
 
   private func checkInCard(_ recent: [MobileHabitDay], selected day: MobileHabitDay) -> some View {
-    VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
+    VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+      let usesMenu = recent.count > 1 && (typeSize.isAccessibilitySize || !fitsWeek)
       if recent.count > 1 {
-        MobileHabitDaysStrip(days: recent, selected: day, usesMenu: usesDateMenu) { picked in
+        let selector = MobileHabitDaysStrip(days: recent, selected: day) { picked in
           lorvexAnimated(LorvexDesign.Motion.quick) { selection = picked.id }
         }
-        .frame(maxWidth: .infinity)
-        .onGeometryChange(for: Bool.self) { proxy in
-          proxy.size.width >= CGFloat(recent.count) * 44
-        } action: {
-          fitsDayRow = $0
+        Group {
+          if usesMenu {
+            selector.dateMenu
+          } else {
+            selector
+              .padding(.horizontal, -LorvexDesign.Spacing.sm)
+          }
         }
         .disabled(isMutating)
         Divider()
       }
-      if day.periodAlreadyMet {
-        periodStanding
-        if day.skipped { skipAction(day) }
-      } else if day.target > 1 || day.count > 1 {
-        ViewThatFits(in: .horizontal) {
-          HStack {
-            dateHeading(day).fixedSize()
-            Spacer()
-            skipAction(day).fixedSize()
-          }
-          VStack(alignment: .leading) {
-            dateHeading(day)
-            skipAction(day)
-          }
-        }
-        .frame(minHeight: 44)
-        countActions(day)
-      } else {
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: LorvexDesign.Spacing.m) {
-            dateHeading(day).fixedSize()
-            Spacer(minLength: 0)
-            completeAction(day).fixedSize()
-            skipAction(day).fixedSize()
-          }
-          VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-            dateHeading(day)
-            ViewThatFits(in: .horizontal) {
-              HStack(spacing: LorvexDesign.Spacing.m) {
-                completeAction(day).fixedSize()
-                skipAction(day).fixedSize()
-              }
-              VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-                completeAction(day)
-                skipAction(day)
-              }
-            }
-          }
-        }
-      }
+      dayActions(day, showsDate: !usesMenu)
       if isFirstDay, let milestone = habit.milestone {
         Divider()
         MobileHabitMilestoneProgressView(
@@ -212,23 +182,67 @@ struct MobileHabitDetailPanel: View {
           tint: habit.tileTint, style: .firstGoal)
       }
     }
+    // Measure the available width even when the row itself wants more.
+    // Borrow the card's side insets for the outer two touch targets.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    .onGeometryChange(for: Bool.self) { proxy in
+      Self.weekFits(contentWidth: proxy.size.width)
+    } action: {
+      fitsWeek = $0
+    }
     .padding(LorvexDesign.Spacing.m)
-    .frame(maxWidth: .infinity, alignment: .leading)
     .background(LorvexDesign.Palette.card, in: RoundedRectangle(cornerRadius: LorvexDesign.Radius.card))
   }
 
-  private func dateHeading(_ day: MobileHabitDay) -> some View {
+  nonisolated static func weekFits(contentWidth: CGFloat) -> Bool {
+    contentWidth + 2 * LorvexDesign.Spacing.sm >= 7 * MobileHabitDaysStrip.minimumDayWidth
+  }
+
+  @ViewBuilder
+  private func dayActions(_ day: MobileHabitDay, showsDate: Bool) -> some View {
+    if day.periodAlreadyMet {
+      periodStanding
+      if day.skipped { skipAction(day) }
+    } else {
+      let counted = day.target > 1 || day.count > 1
+      let hasHeading = showsDate || day.skipped
+      if hasHeading || !counted || day.allowsSkip {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: LorvexDesign.Spacing.m) {
+            if hasHeading {
+              dateHeading(day, showsDate: showsDate).fixedSize()
+              Spacer(minLength: 0)
+            }
+            if !counted { completeAction(day).fixedSize() }
+            skipAction(day).fixedSize()
+          }
+          VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+            if hasHeading { dateHeading(day, showsDate: showsDate) }
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: LorvexDesign.Spacing.m) {
+                if !counted { completeAction(day).fixedSize() }
+                skipAction(day).fixedSize()
+              }
+              VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
+                if !counted { completeAction(day) }
+                skipAction(day)
+              }
+            }
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      }
+      if counted { countActions(day) }
+    }
+  }
+
+  private func dateHeading(_ day: MobileHabitDay, showsDate: Bool) -> some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-      if !usesDateMenu || detail == nil {
-        Text(
-          day.isToday
-            ? String(
-              localized: "habits.detail.today", defaultValue: "Today", table: "Localizable", bundle: MobileL10n.bundle)
-            : LorvexDateFormatters.string(day.date, template: "EEEMMMd", timeZone: .gmt)
-        )
-        .font(LorvexDesign.Typography.sectionHeader)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("mobileHabits.detail.date")
+      if showsDate {
+        Text(day.heading)
+          .font(LorvexDesign.Typography.sectionHeader)
+          .accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier("mobileHabits.detail.date")
       }
       if day.skipped {
         Label(day.reading, systemImage: LorvexHabitSkip.glyph)
@@ -251,7 +265,7 @@ struct MobileHabitDetailPanel: View {
       Button {
         apply(.add, to: day)
       } label: {
-        Label(
+        actionLabel(
           String(
             localized: "habits.batch.complete", defaultValue: "Complete", table: "Localizable",
             bundle: MobileL10n.bundle),
@@ -259,7 +273,7 @@ struct MobileHabitDetailPanel: View {
       }
       .buttonStyle(.borderedProminent)
       .tint(LorvexDesign.Palette.doneFill)
-      .controlSize(.large)
+      .controlSize(typeSize.isAccessibilitySize ? .regular : .large)
       .disabled(isMutating)
       .accessibilityValue(day.spokenDate)
       .accessibilityIdentifier("mobileHabits.detail.complete")
@@ -267,16 +281,25 @@ struct MobileHabitDetailPanel: View {
       Button {
         apply(.remove, to: day)
       } label: {
-        Label(
+        actionLabel(
           String(
             localized: "habits.batch.reset", defaultValue: "Reset", table: "Localizable", bundle: MobileL10n.bundle),
           systemImage: "arrow.counterclockwise")
       }
       .buttonStyle(.bordered)
-      .controlSize(.large)
+      .controlSize(typeSize.isAccessibilitySize ? .regular : .large)
       .disabled(isMutating)
       .accessibilityValue(day.spokenDate)
       .accessibilityIdentifier("mobileHabits.detail.complete")
+    }
+  }
+
+  @ViewBuilder
+  private func actionLabel(_ title: String, systemImage: String) -> some View {
+    if typeSize.isAccessibilitySize {
+      Text(title).fixedSize(horizontal: false, vertical: true)
+    } else {
+      Label(title, systemImage: systemImage)
     }
   }
 
@@ -339,7 +362,7 @@ struct MobileHabitDetailPanel: View {
       Button {
         apply(day.skipped ? .unskip : .skip, to: day)
       } label: {
-        Label(
+        actionLabel(
           day.skipped
             ? MobileHabitSkipCopy.undoSkip
             : String(localized: "setup.skip", defaultValue: "Skip", table: "Localizable", bundle: MobileL10n.bundle),
@@ -356,22 +379,19 @@ struct MobileHabitDetailPanel: View {
     }
   }
 
-  private var management: some View {
-    HStack(spacing: typeSize.isAccessibilitySize ? LorvexDesign.Spacing.m : LorvexDesign.Spacing.xs) {
+  private var paneActions: some View {
+    MobileDetailPaneActions {
       editAction
       moreActions
     }
-    .disabled(isMutating)
   }
 
   private var editAction: some View {
-    Button(action: editHabit) {
-      Text(String(localized: "common.edit", defaultValue: "Edit", table: "Localizable", bundle: MobileL10n.bundle))
-        .font(LorvexDesign.Typography.primaryText)
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.borderless)
+    Button(
+      String(localized: "common.edit", defaultValue: "Edit", table: "Localizable", bundle: MobileL10n.bundle),
+      action: editHabit
+    )
+    .disabled(isMutating)
     .accessibilityIdentifier("mobileHabits.detail.edit")
   }
 
@@ -396,13 +416,10 @@ struct MobileHabitDetailPanel: View {
     } label: {
       Label(
         String(localized: "common.more", defaultValue: "More", table: "Localizable", bundle: MobileL10n.bundle),
-        systemImage: "ellipsis.circle"
+        systemImage: "ellipsis"
       )
-      .labelStyle(.iconOnly)
-      .frame(minWidth: 44, minHeight: 44)
-      .contentShape(Rectangle())
     }
-    .buttonStyle(.borderless)
+    .disabled(isMutating)
     .accessibilityIdentifier("mobileHabits.detail.more")
     .mobileDeleteConfirmation(
       isPresented: $isConfirmingDelete,

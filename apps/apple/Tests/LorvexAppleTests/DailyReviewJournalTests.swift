@@ -47,6 +47,11 @@ struct DailyReviewJournalTests {
     await store.flushDailyReviewDraftIfNeeded()
     checkPosition()
     store.dailyReviewBlockersDraft = "Waiting for a sketch."
+    // macOS 15 hands a change to the views in the next turn of the run loop.
+    for _ in 0..<100 where note(in: host, prompt: ReviewCalmCopy.blockersPrompt) == nil {
+      try await Task.sleep(for: .milliseconds(20))
+      host.layoutSubtreeIfNeeded()
+    }
     checkPosition()
     #expect(note(in: host, prompt: ReviewCalmCopy.blockersPrompt) != nil)
     #expect(note(in: host, prompt: ReviewCalmCopy.winsPrompt) == nil)
@@ -423,13 +428,12 @@ struct DailyReviewJournalTests {
     let scroll = try #require(editor.enclosingScrollView)
     let frame = host.convert(scroll.bounds, from: scroll)
     #expect(frame.width < 660)
-    if width == 820 {
-      #expect(abs(frame.midX - host.bounds.midX) < 12)
-    } else {
+    // The writer's card starts on the page's text column in either layout.
+    #expect(abs(frame.minX - ReviewPageLayout.leading - LorvexDesign.Spacing.l) < 12)
+    if width != 820 {
       // Even on a quiet day, tomorrow's agenda occupies the right column.
       // The first frame must already leave space for it.
       #expect(frame.width > 540)
-      #expect(frame.minX > 30 && frame.minX < 90)
       #expect(host.bounds.maxX - frame.maxX > 338)
     }
 

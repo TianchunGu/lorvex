@@ -21,7 +21,8 @@ struct MCPCalendarTimeContextTests {
       let event = try #require(result["events"]?.arrayValue?.first?.objectValue)
       #expect(event["event_id"]?.stringValue == id)
       #expect(event["start_time"]?.stringValue == "01:45")
-      #expect(event["timezone"]?.stringValue == "America/New_York")
+      // A plain row is in the result's zone and does not repeat it.
+      #expect(event["timezone"] == (extra.isEmpty ? nil : "America/New_York"))
       let context = try #require(event["time_context"]?.objectValue)
       #expect(context["kind"]?.stringValue == "zoned")
       #expect(context["clock_basis"]?.stringValue == "display")
@@ -54,6 +55,36 @@ struct MCPCalendarTimeContextTests {
     #expect(endpoint["time_context"]?.objectValue?["start_at"] == nil)
     #expect(
       endpoint["time_context"]?.objectValue?["end_at"]?.stringValue == "2026-11-01T06:15:00.000Z")
+  }
+
+  /// An ordinary meeting's own clock and timezone say it all. Another zone, a
+  /// day on which the clocks change, and a caller who asks get the context.
+  @Test(
+    arguments: [
+      ("2026-11-10", "America/New_York", [:], false),
+      ("2026-11-10", "America/New_York", ["fields": ["start_time"]], false),
+      ("2026-11-10", "America/New_York", ["shape": "full"], true),
+      ("2026-11-10", "America/New_York", ["include": ["time"]], true),
+      ("2026-11-10", "Europe/Paris", [:], true),
+      ("2026-11-01", "America/New_York", [:], true),
+    ] as [(String, String, [String: Value], Bool)])
+  func aCompactRowExplainsOnlyATimeThatNeedsIt(
+    day: String, zone: String, extra: [String: Value], isExplained: Bool
+  ) async throws {
+    let (registry, service) = try mcpInMemoryRegistryWithService()
+    _ = try await service.setPreference(key: "timezone", value: "America/New_York")
+    let created = try await mcpRegistryCall(
+      registry, tool: "create_calendar_event",
+      arguments: [
+        "title": "Lunch", "start_date": .string(day), "start_time": "12:00", "end_time": "13:00",
+        "timezone": .string(zone),
+      ])
+    #expect(created.isError != true)
+    let result = try await timeline(
+      registry, extra: extra.merging(["from": .string(day), "to": .string(day)]) { own, _ in own })
+    let row = try #require(result["events"]?.arrayValue?.first?.objectValue)
+    #expect(row["timezone"] == (extra.isEmpty ? nil : "America/New_York"), "a plain row is in the result's zone")
+    #expect((row["time_context"] != nil) == isExplained)
   }
 
   @Test func sourceTimingRoundTripsWithoutChangingTheMeeting() async throws {

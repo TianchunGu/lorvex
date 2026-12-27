@@ -47,6 +47,23 @@ struct HabitRhythmStripTests {
     #expect(cells.filter(\.isCurrent).count == 1)
   }
 
+  @Test("Daily counts keep partial days, skips and full days distinct through New Year")
+  func dailyCounts() throws {
+    var daily = habit(frequencyType: "daily")
+    daily.targetCount = 8
+    let cells = HabitRhythmStrip.cells(
+      completions: ["2026-12-31"],
+      dailyCounts: ["2026-12-29": 2, "2026-12-31": 9, "2027-01-01": 1],
+      skips: ["2026-12-29", "2026-12-30"], habit: daily,
+      today: date("2027-01-01"), timeZone: .gmt)
+    #expect(cells.map(\.progress.completed) == [0, 0, 0, 2, 0, 9, 1])
+    #expect(cells.allSatisfy { $0.progress.required == 8 })
+    #expect(cells.filter(\.filled).count == 1)
+    #expect(cells.filter(\.isSkipped).count == 1)
+    #expect(cells[4].isSkipped)
+    #expect(cells[3].isPartial && cells[6].isPartial)
+  }
+
   /// 23:30 UTC on Wednesday, June 24 is already Thursday morning in Tokyo, so
   /// the Tokyo strip is the UTC strip moved on by one day. A strip that read
   /// the device's zone would label both the same.
@@ -110,11 +127,30 @@ struct HabitRhythmStripTests {
       completions: ["2026-06-22", "2026-06-23"], habit: habit,
       today: date("2026-06-24"), timeZone: calendar().timeZone)
     #expect(partial.last?.filled == false)
+    let empty = HabitRhythmStrip.cells(
+      completions: [], habit: habit, today: date("2026-06-24"), timeZone: calendar().timeZone)
+    #expect(partial.last != empty.last, "Two check-ins must look different from none")
 
     let complete = HabitRhythmStrip.cells(
       completions: ["2026-06-22", "2026-06-23", "2026-06-24"], habit: habit,
       today: date("2026-06-24"), timeZone: calendar().timeZone)
     #expect(complete.last?.filled == true)
+    #expect(partial.last?.progress == .init(completed: 2, required: 3))
+    #expect(partial.last?.isPartial == true)
+    #expect(complete.last?.isPartial == false)
+    #expect(empty.last?.isPartial == false)
+  }
+
+  @Test("History counts met days and applies scheduled skips to just their week")
+  func progressByWeek() {
+    let cells = HabitRhythmStrip.cells(
+      completions: ["2026-06-15", "2026-06-17", "2026-06-22", "2026-06-23"],
+      skips: ["2026-06-19", "2026-06-23"],
+      habit: habit(frequencyType: "weekly", weekdays: [0, 2, 4]),
+      today: date("2026-06-24"), timeZone: .gmt)
+    #expect(cells[5].progress == .init(completed: 0, required: 3))
+    #expect(cells[6].progress == .init(completed: 2, required: 2))
+    #expect(cells[7].progress == .init(completed: 1, required: 3))
   }
 
   @Test("Weekly cells use Monday based calendar weeks")

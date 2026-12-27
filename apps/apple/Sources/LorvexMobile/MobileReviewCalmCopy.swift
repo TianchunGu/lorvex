@@ -3,6 +3,32 @@ import LorvexCore
 
 /// The words of the iPhone day and week reviews.
 enum MobileReviewCalmCopy {
+  static func shortDayHeading(_ key: String, today: String, locale: Locale = .autoupdatingCurrent) -> String {
+    guard let date = LorvexDateFormatters.ymdUTC.date(from: key) else { return key }
+    let template = key.prefix(4) == today.prefix(4) ? "EEEMMMd" : "yMMMd"
+    return LorvexDateFormatters.string(date, template: template, timeZone: .gmt, locale: locale, position: .leading)
+  }
+
+  static func dayHeading(_ key: String, today: String, locale: Locale = .autoupdatingCurrent) -> String {
+    guard key.prefix(4) != today.prefix(4), let day = LorvexDateFormatters.ymdUTC.date(from: key) else {
+      return lorvexDayLine(logicalDay: key, position: .leading, locale: locale)
+    }
+    return LorvexDateFormatters.string(day, template: "yMMMMdEEEE", timeZone: .gmt, locale: locale, position: .leading)
+  }
+
+  /// Review dates are calendar keys, independent of the device time zone.
+  /// The picker preview and the page use the very same seven days.
+  static func weekHeading(endingOn key: String, today: String, locale: Locale = LorvexClockFormat.displayLocale)
+    -> String
+  {
+    let calendar = LorvexDateFormatters.gregorianCalendar(timeZone: .gmt)
+    guard let end = LorvexDateFormatters.ymdUTC.date(from: key),
+      let start = calendar.date(byAdding: .day, value: -6, to: end),
+      let now = LorvexDateFormatters.ymdUTC.date(from: today)
+    else { return key }
+    return LorvexDateFormatters.dayRange(from: start, to: end, now: now, calendar: calendar, locale: locale)
+  }
+
   /// The review sentence: each part worded, joined the way its language
   /// separates sentences (``LorvexReviewSentence/join(_:)``).
   static func sentence(_ parts: [LorvexReviewSentence.Part]) -> String {
@@ -265,11 +291,6 @@ enum MobileReviewCalmCopy {
   static var overdueLabel: String {
     String(
       localized: "review.week.overdue_label", defaultValue: "Overdue", table: "Localizable", bundle: MobileL10n.bundle)
-  }
-  /// "Due 3 days ago" from a relative phrase.
-  static func dueAgo(_ phrase: String) -> String {
-    String(
-      localized: "review.week.due_ago", defaultValue: "Due \(phrase)", table: "Localizable", bundle: MobileL10n.bundle)
   }
   static func pushedCount(_ count: Int) -> String {
     String(

@@ -2,8 +2,16 @@ import Foundation
 import LorvexCore
 
 extension MobileStore {
-  func addTaskForToday(_ title: String) async throws {
-    _ = try await createPlannedTask(
+  func addWelcomeTask(_ title: String) async throws {
+    let task = try await addTaskForToday(title)
+    selectedTab = .today
+    routePath = []
+    captureReceipt = MobileCaptureReceipt(tasks: [task], lists: lists?.lists ?? [])
+  }
+
+  @discardableResult
+  func addTaskForToday(_ title: String) async throws -> LorvexTask {
+    try await createPlannedTask(
       TaskCreateDraft(title: title, plannedDate: try captureStorageDate(daysFromLogicalToday: 0)))
   }
 
@@ -18,6 +26,7 @@ extension MobileStore {
   /// A second capture can commit while the first is repainting the day.
   /// Serialize these reads and run a trailing pass for any later writes.
   func refreshAfterTaskCreation() async {
+    scheduleTaskSearchUpdate()
     invalidateTaskViews()
     invalidateReviewReads()
     await taskCreationSurfacesFlight.run(
@@ -35,10 +44,13 @@ extension MobileStore {
       })
   }
 
+  /// The next occurrence of a repeating task takes over its title and notes, so words still being
+  /// written are saved first. ``cancelTask(_:)`` and the others that finish a task do the same.
   @discardableResult
   public func completeTask(_ id: LorvexTask.ID) async -> Bool {
+    guard await openWriting.save(for: id) else { return false }
     var before: [LorvexTask] = []
-    let didMutate = await mutateTaskReturningToday(id: id) {
+    let didMutate = await mutateTaskReturningToday(id: id, changesSearch: true) {
       before = await core.tasksBeforeFinishing([id])
       return try await core.completeTask(id: id)
     }
@@ -51,8 +63,9 @@ extension MobileStore {
 
   @discardableResult
   public func cancelTask(_ id: LorvexTask.ID) async -> Bool {
+    guard await openWriting.save(for: id) else { return false }
     var before: [LorvexTask] = []
-    let result = await mutateTaskReturningToday(id: id) {
+    let result = await mutateTaskReturningToday(id: id, changesSearch: true) {
       before = await core.tasksBeforeFinishing([id])
       return try await core.cancelTask(id: id)
     }
@@ -65,7 +78,9 @@ extension MobileStore {
 
   @discardableResult
   public func reopenTask(_ id: LorvexTask.ID) async -> Bool {
-    let result = await mutateTaskReturningToday(id: id) {
+    // Leaving Completed can dismiss the editor holding the latest notes.
+    guard await openWriting.save(for: id) else { return false }
+    let result = await mutateTaskReturningToday(id: id, changesSearch: true) {
       try await core.reopenTask(id: id)
     }
     if result { feedbackProvider.playFeedback(.taskReopened) }
@@ -80,7 +95,7 @@ extension MobileStore {
   /// delete committed.
   @discardableResult
   public func permanentlyDeleteTask(_ id: LorvexTask.ID) async -> Bool {
-    let didDelete = await mutateTaskReturningToday(id: id) {
+    let didDelete = await mutateTaskReturningToday(id: id, changesSearch: true) {
       try await core.permanentlyDeleteTask(id: id)
       return await todayAfterCommittedMutation(source: "ios.task.permanentDelete.reconcile")
     }
@@ -96,7 +111,7 @@ extension MobileStore {
     return isDone ? await reopenTask(task.id) : await completeTask(task.id)
   }
 
-  /// Start a task (`open → in_progress`) — put the "In Progress" marker on.
+  /// Start a task (`open → in_progress`) — put the "Started" marker on.
   /// A dependency-blocked start surfaces the core's typed error.
   @discardableResult
   public func startTask(_ id: LorvexTask.ID) async -> Bool {
@@ -154,8 +169,9 @@ extension MobileStore {
   public func completeTasks(_ ids: [LorvexTask.ID]) async -> Bool {
     let uniqueIDs = stableUniqueTaskIDs(ids)
     guard !uniqueIDs.isEmpty else { return false }
+    for id in uniqueIDs { guard await openWriting.save(for: id) else { return false } }
     var before: [LorvexTask] = []
-    let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs) {
+    let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs, changesSearch: true) {
       before = await core.tasksBeforeFinishing(uniqueIDs)
       return try await core.batchCompleteTasks(ids: uniqueIDs).snapshot
     }
@@ -170,7 +186,8 @@ extension MobileStore {
   public func reopenTasks(_ ids: [LorvexTask.ID]) async -> Bool {
     let uniqueIDs = stableUniqueTaskIDs(ids)
     guard !uniqueIDs.isEmpty else { return false }
-    let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs) {
+    for id in uniqueIDs { guard await openWriting.save(for: id) else { return false } }
+    let didMutate = await mutateTaskReturningToday(affectedIDs: uniqueIDs, changesSearch: true) {
       try await core.batchReopenTasks(ids: uniqueIDs).snapshot
     }
     if didMutate {
@@ -271,7 +288,8 @@ extension MobileStore {
   /// spawned, then cancels.
   @discardableResult
   public func cancelRecurringTask(id: LorvexTask.ID, scope: RecurringTaskCancelScope) async -> Bool {
-    let result = await mutateTaskReturningToday(id: id) {
+    guard await openWriting.save(for: id) else { return false }
+    let result = await mutateTaskReturningToday(id: id, changesSearch: true) {
       var snapshot: TodaySnapshot?
       for operation in scope.coreOperations {
         switch operation {

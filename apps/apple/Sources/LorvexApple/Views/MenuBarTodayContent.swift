@@ -14,6 +14,8 @@ struct MenuBarTodayContent: View {
   /// The product day as `yyyy-MM-dd`.
   let logicalDay: String
   let nowMinutes: Int?
+  let now: Date
+  let scheduleReady: Bool
   /// The habits still open on `logicalDay` (``LorvexHabit/isListed(on:)``) and
   /// not archived, in the catalog's order.
   let habits: [LorvexHabit]
@@ -25,7 +27,7 @@ struct MenuBarTodayContent: View {
 
   var body: some View {
     let sections = MenuBarTodaySections(
-      page: page, events: events, logicalDay: logicalDay, nowMinutes: nowMinutes, isOverdue: isOverdue)
+      page: page, events: events, logicalDay: logicalDay, nowMinutes: nowMinutes, now: now, isOverdue: isOverdue)
     let sectionCount = [
       !sections.schedule.isEmpty, !sections.overdue.isEmpty, !sections.tasks.isEmpty, !habits.isEmpty,
     ].filter { $0 }.count
@@ -33,7 +35,7 @@ struct MenuBarTodayContent: View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.m) {
       if let lead = sections.lead {
         leadBlock(lead)
-      } else if sections.isEmpty, habits.isEmpty, let nowMinutes {
+      } else if scheduleReady, sections.isEmpty, habits.isEmpty, let nowMinutes {
         LorvexSunArc(
           nowMinutes: nowMinutes, startLabel: TodayCalmCopy.sunStart, endLabel: TodayCalmCopy.sunEnd
         )
@@ -158,7 +160,7 @@ struct MenuBarTodayContent: View {
   }
 
   /// The lead's circle, which completes its task: a ring that fills as a
-  /// running time passes, with the faint check hint the widgets share.
+  /// running time passes. Only a completed task carries a checkmark.
   private func leadCompleteButton(_ item: LorvexCalmToday.Item) -> some View {
     Button {
       complete(item.task)
@@ -188,7 +190,7 @@ struct MenuBarTodayContent: View {
           isSkipped: habit.isSkipped)
       }
       .buttonStyle(.plain)
-      .disabled(isMet && target > 1)
+      .disabled(isMet && habit.usesCheckInCount)
       .help(MenuBarCopy.checkIn)
       .accessibilityLabel(habit.name)
       .accessibilityValue(
@@ -200,7 +202,7 @@ struct MenuBarTodayContent: View {
         .foregroundStyle(isMet || habit.isSkipped ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .lineLimit(1)
       Spacer(minLength: 0)
-      if target > 1 {
+      if habit.usesCheckInCount {
         Text("\(habit.completionsToday)/\(target)")
           .font(LorvexDesign.Typography.secondaryText)
           .foregroundStyle(.secondary)

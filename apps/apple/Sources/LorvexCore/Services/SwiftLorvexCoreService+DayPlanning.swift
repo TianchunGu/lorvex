@@ -24,16 +24,10 @@ extension SwiftLorvexCoreService {
   }
 
   public func proposeDayTimes(date: String) async throws -> DayTimesProposal {
-    try await proposeDayTimes(
-      date: date, workingHoursStart: nil, workingHoursEnd: nil, includeCalendarEvents: nil)
+    try await proposeDayTimes(date: date, options: DayTimesOptions())
   }
 
-  public func proposeDayTimes(
-    date: String,
-    workingHoursStart: String?,
-    workingHoursEnd: String?,
-    includeCalendarEvents: Bool?
-  ) async throws -> DayTimesProposal {
+  public func proposeDayTimes(date: String, options: DayTimesOptions) async throws -> DayTimesProposal {
     let day = try Self.canonicalDay(date)
     return try read { db in
       let now = self.wallClock()
@@ -42,11 +36,13 @@ extension SwiftLorvexCoreService {
       // device calendar events, in the app and to the assistant alike. A
       // malformed tier fails the read instead of sharing more than it allows.
       let accessMode = try DeviceStateRepo.readCalendarAiAccessMode(db)
-      let includesEvents = includeCalendarEvents ?? true
+      let includesEvents = options.includesCalendarEvents
       let proposal = try DayScheduleProposal.propose(
         db, date: day, today: today, anchorTimezone: anchorTimezone, accessMode: accessMode,
-        workingHoursStart: workingHoursStart, workingHoursEnd: workingHoursEnd,
+        workingHoursStart: options.workingHoursStart, workingHoursEnd: options.workingHoursEnd,
         includeCalendarEvents: includesEvents,
+        keepFree: options.keepFree.map { Int64($0.lowerBound)..<Int64($0.upperBound) },
+        taskWindows: options.taskWindows.mapValues { Int64($0.lowerBound)..<Int64($0.upperBound) },
         notBefore: Self.proposalStartFloor(date: day, timezoneName: anchorTimezone, now: now),
         compareKeepingTimes: true)
       var result = try Self.dayTimesProposal(db, proposal, sharesEventDetails: accessMode.includesDetails)
@@ -211,20 +207,7 @@ extension SwiftLorvexCoreService {
     var targets: [String: DayTimesPlan] = [:]
     switch edit {
     case .accept(let proposal):
-      let eligible = proposal.unchangedTasks(in: try loadTodaySnapshot(db))
-      for placement in proposal.placements where eligible.contains(placement.id) {
-        guard targets[placement.id] == nil, placement.time.lowerBound >= 0,
-          placement.time.upperBound <= 1440, !placement.time.isEmpty
-        else {
-          throw LorvexCoreError.validation(field: "times", message: "Invalid or repeated suggested time.")
-        }
-        targets[placement.id] = DayTimesPlan(date: proposal.date, time: placement.time)
-      }
-      // A task outside the reviewed set may have been added by another
-      // writer. Never use its absence from the preview as a clear command.
-      for task in proposal.losingTimes where eligible.contains(task.id) {
-        targets[task.id] = DayTimesPlan(date: proposal.date, time: nil)
-      }
+      return try proposal.scheduleTargets(in: loadTodaySnapshot(db))
     case .clear(let review):
       let current = DayTimesClear(today: try loadTodaySnapshot(db), date: review.date)
       for (id, time) in review.times where current.times[id] == time {
@@ -375,7 +358,8 @@ extension SwiftLorvexCoreService {
   static func dayTimesProposal(
     _ db: Database, _ proposal: DayScheduleProposal.Proposal, sharesEventDetails: Bool
   ) throws -> DayTimesProposal {
-    let ids = proposal.slots.map(\.task.id) + proposal.unscheduled.map(\.id)
+    let carriedOver = proposal.carriedOver.prefix(DayTimesProposal.carriedOverLimit).map(\.id)
+    let ids = proposal.slots.map(\.task.id) + proposal.unscheduled.map(\.id) + carriedOver
     let tasks = try TaskResponse.loadEnrichedTasksJSON(db, taskIds: ids)
       .map(SwiftLorvexTaskDeserializers.task)
     let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -391,6 +375,7 @@ extension SwiftLorvexCoreService {
       date: proposal.date.asString,
       workingHours: workingStart..<workingEnd,
       availableMinutes: Int(proposal.totalMinutesAvailable),
+      longestFreeMinutes: Int(proposal.longestFreeMinutes),
       placements: placements(proposal.slots),
       events: proposal.events.compactMap { event in
         guard event.end > event.start else { return nil }
@@ -403,6 +388,8 @@ extension SwiftLorvexCoreService {
           source: source)
       },
       unscheduled: proposal.unscheduled.compactMap { byID[$0.id] })
+    result.carriedOverCount = proposal.carriedOver.count
+    result.carriedOver = carriedOver.compactMap { byID[$0] }
     if let preserved = proposal.keepingTimes {
       result.alternative = .init(
         placements: placements(preserved.slots), unscheduled: preserved.unscheduled.compactMap { byID[$0.id] })

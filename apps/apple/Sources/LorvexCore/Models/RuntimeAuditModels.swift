@@ -62,6 +62,37 @@ public struct UndoAIChangeResult: Equatable, Sendable {
   public enum Subject: Equatable, Sendable {
     case task(LorvexTask)
     case calendarEvent(CalendarTimelineEvent)
+    case list(LorvexList)
+    case habit(LorvexHabit)
+    case memory(MemoryEntry)
+
+    public var task: LorvexTask? {
+      if case .task(let task) = self { return task }
+      return nil
+    }
+
+    public var event: CalendarTimelineEvent? {
+      if case .calendarEvent(let event) = self { return event }
+      return nil
+    }
+
+    public var list: LorvexList? {
+      if case .list(let list) = self { return list }
+      return nil
+    }
+
+    public var habit: LorvexHabit? {
+      if case .habit(let habit) = self { return habit }
+      return nil
+    }
+
+    public var memory: MemoryEntry? {
+      if case .memory(let memory) = self { return memory }
+      return nil
+    }
+
+    /// The color a person gave the item, for those that have one.
+    public var color: String? { event?.color ?? list?.color ?? habit?.color }
   }
 
   public var subject: Subject
@@ -84,13 +115,6 @@ public struct UndoAIChangeResult: Equatable, Sendable {
     self.init(subject: .calendarEvent(event), reverted: reverted, kept: kept)
   }
 
-  public var task: LorvexTask? {
-    if case .task(let task) = subject { return task }
-    return nil
-  }
-
-  public var event: CalendarTimelineEvent? {
-    if case .calendarEvent(let event) = subject { return event }
-    return nil
-  }
+  public var task: LorvexTask? { subject.task }
+  public var event: CalendarTimelineEvent? { subject.event }
 }

@@ -13,16 +13,21 @@ struct TaskValueOptions: Sendable, Equatable {
   var includeNulls: Bool
   var fields: Set<String>?
   var include: Set<String>
-  /// Leave out every field without a value: null, an empty string, or an
-  /// empty array. A row then carries what the task has and nothing else.
+  /// Leave out every field without a value: null, an empty string, or an empty
+  /// array.
   var omitsEmptyValues = false
+  /// Leave out what an assistant rarely needs in a list of tasks: `priority`
+  /// said again in words, when the row was written, and a deferral count of zero.
+  var omitsBookkeeping = false
 
   static let full = TaskValueOptions(shape: .full, includeNulls: true)
   static let compact = TaskValueOptions(shape: .compact, includeNulls: false)
-  /// Every field of the task that has a value.
-  static let filled: TaskValueOptions = {
+  /// What the task says: every field that has a value, without the
+  /// bookkeeping. For a list read whole, and for a task a write returns.
+  static let said: TaskValueOptions = {
     var options = TaskValueOptions(shape: .full, includeNulls: false)
     options.omitsEmptyValues = true
+    options.omitsBookkeeping = true
     return options
   }()
 
@@ -75,13 +80,16 @@ struct TaskValueOptions: Sendable, Equatable {
     if let requested = fields {
       return key == "id" || requested.contains(key)
     }
-    if shape == .full { return true }
+    if shape == .full { return !(omitsBookkeeping && Self.bookkeepingFields.contains(key)) }
     return Self.compactDefaultFields.contains(key)
       || include.contains(Self.group(for: key))
       || include.contains(key)
   }
 
   private func shouldDrop(_ value: Value, key: String) -> Bool {
+    if key == "defer_count", value == .int(0), fields == nil, shape == .compact || omitsBookkeeping {
+      return !include.contains(key) && !include.contains(Self.group(for: key))
+    }
     if omitsEmptyValues {
       switch value {
       case .null: return true
@@ -107,12 +115,14 @@ struct TaskValueOptions: Sendable, Equatable {
     }
   }
 
+  private static let bookkeepingFields: Set<String> = ["priority_label", "created_at", "updated_at"]
+
   /// A compact row drops null values, so `delegation` shows only on a task
   /// handed to the assistant: the rows an assistant scans for.
   private static let compactDefaultFields: Set<String> = [
-    "id", "title", "priority", "priority_label", "status", "list_id", "estimated_minutes",
+    "id", "title", "priority", "status", "list_id", "estimated_minutes",
     "due_date", "planned_date", "planned_start_time", "planned_end_time", "available_from",
-    "tags", "defer_count", "last_defer_reason", "last_deferred_at", "created_at", "updated_at",
+    "tags", "defer_count", "last_defer_reason", "last_deferred_at",
     "completed_at", "delegation",
   ]
 
@@ -171,23 +181,22 @@ struct TaskValueOptions: Sendable, Equatable {
 extension CoreBridgeClient {
   static var plannedDateFormatter: DateFormatter { LorvexDateFormatters.ymdUTC }
 
-  /// Parses an optional `planned_date` argument with explicit clear semantics.
+  /// Parses an optional date argument with explicit clear semantics.
   ///
-  /// `nil`/empty means "clear the due date" (the client deliberately passed no
+  /// `nil`/empty means "clear the date" (the client deliberately passed no
   /// date). A non-empty string must be a valid `YYYY-MM-DD` date; a malformed
   /// value throws rather than silently coercing to nil, which would erase the
-  /// task's existing due date without telling the caller.
-  static func resolveOptionalPlannedDate(_ raw: String?) throws -> Date? {
+  /// task's existing date without telling the caller.
+  static func resolveOptionalDate(_ raw: String?, field: String) throws -> Date? {
     guard let raw, !raw.isEmpty else { return nil }
-    return try requirePlannedDate(raw)
+    return try requireDate(raw, field: field)
   }
 
-  /// Parses a required `planned_date` argument, throwing on a malformed value
-  /// instead of falling back to the current date.
-  static func requirePlannedDate(_ raw: String) throws -> Date {
+  /// Parses a required date argument, throwing on a malformed value instead of
+  /// falling back to the current date.
+  static func requireDate(_ raw: String, field: String) throws -> Date {
     guard let date = plannedDateFormatter.date(from: raw) else {
-      throw TaskMutationToolStoreError(
-        message: "planned_date must be a valid YYYY-MM-DD date.")
+      throw ValidationError.invalidFormat(field: field, expected: "a day as YYYY-MM-DD", actual: raw)
     }
     return date
   }
@@ -212,11 +221,12 @@ extension CoreBridgeClient {
       "due_date": dueDate.map(Value.string) ?? .null,
       "planned_date": plannedDate.map(Value.string) ?? .null,
       "available_from": availableFrom.map(Value.string) ?? .null,
-      "recurrence": recurrencePayloadValue(task.recurrence),
+      "recurrence": taskRecurrenceValue(task.recurrence),
       "recurrence_exceptions": recurrenceExceptionsValue(task.recurrenceExceptions),
       "tags": .array(task.tags.map(Value.string)),
       "depends_on": .array(task.dependsOn.map(Value.string)),
-      "checklist_items": .array(task.checklistItems.map(checklistItemValue(from:))),
+      "checklist_items": .array(
+        task.checklistItems.map { checklistItemValue(from: $0, options: options) }),
       "reminders": .array(task.reminders.map(reminderValue(from:))),
     ]
     fields["planned_start_time"] =
@@ -285,6 +295,14 @@ extension CoreBridgeClient {
     return .object(object)
   }
 
+  /// A task's repeat rule with its `anchor` always stated: a caller that let
+  /// it default sees that the task repeats on fixed dates.
+  private static func taskRecurrenceValue(_ rule: TaskRecurrenceRule?) -> Value {
+    guard let rule, case .object(var fields) = recurrencePayloadValue(rule) else { return .null }
+    fields["anchor"] = .string(rule.anchor.rawValue)
+    return .object(fields)
+  }
+
   /// Serialize a recurrence rule to the lowercase-keyed MCP object clients read
   /// (``TaskRecurrenceRule/bridgePayload()``). Shared by task and calendar
   /// responses so both surfaces emit the identical `recurrence` shape; `nil`
@@ -299,14 +317,20 @@ extension CoreBridgeClient {
     return .array(exceptions.map(Value.string))
   }
 
-  private static func checklistItemValue(from item: TaskChecklistItem) -> Value {
-    .object([
+  private static func checklistItemValue(
+    from item: TaskChecklistItem, options: TaskValueOptions
+  ) -> Value {
+    var fields: [String: Value] = [
       "id": .string(item.id),
-      "task_id": .string(item.taskID),
       "position": .int(item.position),
       "text": .string(item.text),
-      "completed_at": item.completedAt.map(Value.string) ?? .null,
-    ])
+    ]
+    if options.includeNulls || item.completedAt != nil {
+      fields["completed_at"] = item.completedAt.map(Value.string) ?? .null
+    }
+    // The item is already inside its task.
+    if options.shape == .full, !options.omitsBookkeeping { fields["task_id"] = .string(item.taskID) }
+    return .object(fields)
   }
 
   private static func reminderValue(from reminder: TaskReminder) -> Value {

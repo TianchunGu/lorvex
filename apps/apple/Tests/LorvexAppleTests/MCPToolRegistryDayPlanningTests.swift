@@ -47,6 +47,88 @@ struct DayPlanningToolTests {
     #expect(task["planned_end_time"]?.stringValue == end)
   }
 
+  @Test("propose_daily_schedule leaves the hours in keep_free alone and refuses an unreadable one")
+  func proposalKeepsHoursFree() async throws {
+    let registry = try mcpInMemoryRegistry()
+    let date = seedToday(addingDays: 7)
+    let taskID = try await createPlannedTaskID(registry, title: "Slides", date: date)
+    func propose(keepingFree start: String, _ end: String) async throws -> CallTool.Result {
+      try await mcpRegistryCall(
+        registry, tool: "propose_daily_schedule",
+        arguments: [
+          "date": .string(date), "working_hours_start": .string("12:00"),
+          "working_hours_end": .string("15:00"), "include_calendar_events": .bool(false),
+          "keep_free": .array([.object(["start_time": .string(start), "end_time": .string(end)])]),
+        ])
+    }
+
+    let proposed = try #require(try await propose(keepingFree: "12:00", "13:00").structuredContent?.objectValue)
+    #expect(proposed["available_minutes"]?.intValue == 120)
+    #expect(proposed["longest_free_minutes"]?.intValue == 120)
+    let split = try #require(try await propose(keepingFree: "13:00", "13:30").structuredContent?.objectValue)
+    #expect(split["available_minutes"]?.intValue == 150)
+    #expect(split["longest_free_minutes"]?.intValue == 90, "13:30 to 15:00")
+    let placement = try #require(proposed["placements"]?.arrayValue?.first?.objectValue)
+    #expect(placement["task"]?.objectValue?["id"]?.stringValue == taskID)
+    #expect(placement["start_time"]?.stringValue == "13:00")
+
+    let refused = try await propose(keepingFree: "13:00", "12:00")
+    expectMCPStructuredError(refused, code: "validation", tool: "propose_daily_schedule")
+    #expect(mcpTextContent(refused).contains("keep_free[0].end_time"))
+  }
+
+  @Test("propose_daily_schedule keeps a task in its part of the day and refuses a window it cannot read")
+  func proposalKeepsTaskInItsWindow() async throws {
+    let registry = try mcpInMemoryRegistry()
+    let date = seedToday(addingDays: 7)
+    let taskID = try await createPlannedTaskID(registry, title: "Slides", date: date)
+    func propose(_ window: [String: Value]) async throws -> CallTool.Result {
+      try await mcpRegistryCall(
+        registry, tool: "propose_daily_schedule",
+        arguments: [
+          "date": .string(date), "working_hours_start": .string("09:00"), "include_calendar_events": .bool(false),
+          "task_windows": .array([.object(window)]),
+        ])
+    }
+
+    let later = try await propose(["task_id": .string(taskID), "start_time": .string("15:00")])
+    let placement = try #require(
+      later.structuredContent?.objectValue?["placements"]?.arrayValue?.first?.objectValue)
+    #expect(placement["start_time"]?.stringValue == "15:00")
+
+    let open = try await propose(["task_id": .string(taskID)])
+    expectMCPStructuredError(open, code: "validation", tool: "propose_daily_schedule")
+    #expect(mcpTextContent(open).contains("task_windows[0]"))
+    let stranger = try await propose(["task_id": .string("no-such-task"), "end_time": .string("12:00")])
+    expectMCPStructuredError(stranger, code: "validation", tool: "propose_daily_schedule")
+    #expect(mcpTextContent(stranger).contains("no-such-task"))
+  }
+
+  @Test("a suggestion for a later day names the unfinished work that will still be on its list")
+  func laterDayNamesWorkCarriedOver() async throws {
+    let registry = try mcpInMemoryRegistry()
+    let date = seedToday(addingDays: 7)
+    let later = try await createPlannedTaskID(registry, title: "Slides", date: date)
+    for number in 1...11 {
+      _ = try await createPlannedTaskID(registry, title: "Left over \(number)", date: seedToday(addingDays: 0))
+    }
+    let result = try await mcpRegistryCall(
+      registry, tool: "propose_daily_schedule", arguments: ["date": .string(date)])
+    let proposed = try #require(result.structuredContent?.objectValue)
+    let placed = (proposed["placements"]?.arrayValue ?? []).compactMap {
+      $0.objectValue?["task"]?.objectValue?["id"]?.stringValue
+    }
+    #expect(placed == [later])
+    let carried = try #require(proposed["carried_over"]?.objectValue)
+    let count = try #require(carried["count"]?.intValue)
+    #expect(count >= 11)
+    #expect(carried["tasks"]?.arrayValue?.count == 10)
+    #expect(mcpTextContent(result).contains("\(count) unfinished task(s) from earlier days"))
+
+    let today = try await mcpRegistryCall(registry, tool: "propose_daily_schedule", arguments: [:])
+    #expect(today.structuredContent?.objectValue?["carried_over"] == nil)
+  }
+
   @Test("an empty times array clears the day's times and keeps the tasks on the day")
   func emptySaveClearsTimes() async throws {
     let registry = try mcpInMemoryRegistry()
@@ -66,7 +148,7 @@ struct DayPlanningToolTests {
     #expect(clearedTasks.count == 1)
     #expect(clearedTask["id"]?.stringValue == taskID)
     #expect(clearedTask["planned_date"]?.stringValue == date)
-    #expect(clearedTask["planned_start_time"] == .null)
+    #expect(clearedTask["planned_start_time"] == nil)
     #expect(try await timedTaskIDs(registry, date: date).isEmpty)
   }
 

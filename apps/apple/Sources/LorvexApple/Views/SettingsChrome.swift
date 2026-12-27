@@ -119,15 +119,15 @@ private struct SettingsSidebarRow: View {
     HStack(spacing: LorvexDesign.Spacing.s) {
       Image(systemName: category.systemImage)
         .foregroundStyle(.secondary)
-        .frame(width: 22, alignment: .center)
+        .frame(width: SidebarMetrics.iconWidth, alignment: .center)
         .accessibilityHidden(true)
       Text(category.title)
-        .font(LorvexDesign.Typography.primaryEmphasis)
+        .font(SidebarTypography.title)
         .foregroundStyle(.primary)
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    .frame(maxWidth: .infinity, minHeight: SidebarMetrics.rowHeight, alignment: .leading)
   }
 }
 
@@ -226,28 +226,11 @@ struct SettingsSheetLinkRow: View {
   }
 }
 
-/// A copy button's title: `title`, or "Copied" for a moment after a copy, in
-/// the width of the wider of the two, so the button keeps its size at the
-/// row's trailing edge while its title changes.
-struct SettingsCopyButtonTitle: View {
-  var title = String(localized: "common.copy", defaultValue: "Copy", table: "Localizable", bundle: LorvexL10n.bundle)
-  let copied: Bool
-
-  var body: some View {
-    let copiedTitle = String(
-      localized: "common.copied", defaultValue: "Copied", table: "Localizable", bundle: LorvexL10n.bundle)
-    ZStack {
-      Text(title).hidden()
-      Text(copiedTitle).hidden()
-      Text(copied ? copiedTitle : title)
-    }
-  }
-}
-
 /// The shared disclosure header that folds detail out of a settings pane's
-/// default view: "Advanced" in the Storage, Cloud Sync, and Assistant panes, and
-/// an entry count over the Activity pane's changelog and logs. A plain `Button` rather than `DisclosureGroup`: the native disclosure
-/// triangle drops its first click inside a freshly laid-out grouped Form (the
+/// default view: "Advanced" in the Storage, Cloud Sync, and Assistant panes,
+/// Remote Access in the last, and an entry count over the Activity pane's
+/// changelog and logs. A plain `Button` rather than `DisclosureGroup`: the
+/// native disclosure triangle drops its first click inside a freshly laid-out grouped Form (the
 /// Settings detail is an NSTableView-backed Form in a `NavigationSplitView`), so
 /// a collapsed section needed a dead first tap until the pane was re-shown; a
 /// plain button hit-tests on the first click. Each pane supplies its own
@@ -256,6 +239,7 @@ struct SettingsAdvancedDisclosureButton: View {
   @Binding var isExpanded: Bool
   var title = LocalizedStringResource(
     "settings.advanced", defaultValue: "Advanced", table: "Localizable", bundle: LorvexL10n.bundle)
+  var systemImage: String?
   let accessibilityIdentifier: String
 
   var body: some View {
@@ -263,7 +247,15 @@ struct SettingsAdvancedDisclosureButton: View {
       lorvexAnimated(LorvexDesign.Motion.quick) { isExpanded.toggle() }
     } label: {
       HStack(spacing: LorvexDesign.Spacing.s) {
-        Text(title)
+        if let systemImage {
+          Label {
+            Text(title)
+          } icon: {
+            Image(systemName: systemImage)
+          }
+        } else {
+          Text(title)
+        }
         Spacer(minLength: 0)
         LorvexDisclosureChevron(isExpanded: isExpanded)
           .font(LorvexDesign.Typography.tertiaryText.weight(.semibold))

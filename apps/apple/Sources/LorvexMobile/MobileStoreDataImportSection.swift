@@ -55,11 +55,6 @@ struct MobileStoreDataImportSection: View {
       if let summary {
         ImportSummaryView(summary)
       }
-    } header: {
-      Text(
-        String(
-          localized: "settings.section.data_import", defaultValue: "Data Import",
-          table: "Localizable", bundle: MobileL10n.bundle))
     } footer: {
       Text(
         String(
@@ -316,5 +311,6 @@ private struct MobileImportPreviewSheet: View {
       }
     }
     .mobileSystemContentMargins()
+    .mobileSheetErrorAlert()
   }
 }

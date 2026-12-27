@@ -22,7 +22,7 @@ struct MobileStoreSettingsChangelogRetentionSection: View {
     Section {
       Picker(
         String(
-          localized: "settings.activity.retention.label", defaultValue: "Keep AI activity log",
+          localized: "settings.activity.retention.label", defaultValue: "Keep assistant activity",
           table: "Localizable", bundle: MobileL10n.bundle),
         selection: $selection
       ) {
@@ -32,11 +32,6 @@ struct MobileStoreSettingsChangelogRetentionSection: View {
       }
       .onChange(of: selection) { _, newValue in persist(newValue) }
       .accessibilityIdentifier("settings.activity.retention.picker")
-    } header: {
-      Text(
-        String(
-          localized: "settings.activity.retention.title", defaultValue: "Activity Log Retention",
-          table: "Localizable", bundle: MobileL10n.bundle))
     } footer: {
       Text(footnote)
     }

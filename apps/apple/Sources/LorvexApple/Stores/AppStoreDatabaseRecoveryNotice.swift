@@ -13,7 +13,8 @@ extension AppStore {
       databaseRecoveryMessage == nil
     else { return }
     presentedDatabaseRecoveryNotice = notice
-    databaseRecoveryMessage = String(
+    databaseRecoveryBackup = await DatabaseRecoveryOffer.backup(before: notice, in: core)
+    let text = String(
       format: String(
         localized: "database.recovery.notice",
         defaultValue: """
@@ -23,12 +24,38 @@ extension AppStore {
         table: "Localizable",
         bundle: LorvexL10n.bundle),
       notice.reason, notice.backupPath)
+    databaseRecoveryMessage = [text, databaseRecoveryBackup.map { DatabaseRecoveryOffer.message(for: $0) }]
+      .compactMap { $0 }.joined(separator: "\n\n")
+  }
+
+  /// Whether the notice is on screen. Its alert closes with every button, Restore Backup too, so
+  /// closing it does not count as having read it: the other buttons say that themselves.
+  var showsDatabaseRecoveryNotice: Bool {
+    get { databaseRecoveryMessage != nil }
+    set { if !newValue { databaseRecoveryMessage = nil } }
+  }
+
+  /// Restores the backup the notice offered into the fresh database. The
+  /// notice counts as read once the backup is in: after a failure it is there
+  /// again at the next launch.
+  func restoreDatabaseRecoveryBackup() async {
+    guard let notice = presentedDatabaseRecoveryNotice, let backup = databaseRecoveryBackup else { return }
+    databaseRecoveryMessage = nil
+    do {
+      let data = try LorvexImportLimits.readBoundedFile(at: backup.url)
+      let (plan, decoded) = try LorvexDataImporter.plan(from: data)
+      let summary = try await applyDataImport(plan: plan, decoded: decoded)
+      errorMessage = DatabaseRecoveryOffer.problem(in: summary)
+      if summary.rejection == nil { await core.acknowledgeDatabaseRecoveryNotice(notice) }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
   }
 
   /// The user has read the quarantine notice: close it and stop the fresh
   /// database from raising it again.
   func dismissDatabaseRecoveryNotice() {
-    guard databaseRecoveryMessage != nil, let notice = presentedDatabaseRecoveryNotice else { return }
+    guard let notice = presentedDatabaseRecoveryNotice else { return }
     databaseRecoveryMessage = nil
     let core = core
     Task { await core.acknowledgeDatabaseRecoveryNotice(notice) }

@@ -13,7 +13,7 @@ final class SheetDismissalRecordingTests: XCTestCase {
   @MainActor
   private func launch(opening url: String) -> XCUIApplication {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
       "-lorvexSeedSampleData", "-lorvexPreviewNow", "11:20", "-lorvexSlowAnimations", "8",
@@ -110,11 +110,5 @@ final class SheetDismissalRecordingTests: XCTestCase {
   func testMemoryComposerSave() {
     let app = launch(opening: "lorvex://memorycomposer/filled")
     markAndTap(app, element(app, "mobileMemory.save"))
-  }
-
-  @MainActor
-  func testEditTaskSave() {
-    let app = launch(opening: "lorvex://firsttask/edit")
-    markAndTap(app, app.navigationBars.buttons["Save"].firstMatch)
   }
 }

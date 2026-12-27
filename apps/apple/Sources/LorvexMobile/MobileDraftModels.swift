@@ -5,14 +5,33 @@ public struct MobileCaptureDraft: Equatable, Sendable {
   public var keepsOriginalTitle = false
   public var title: String {
     didSet {
-      if title != oldValue { exampleTitle = nil }
+      guard title != oldValue else { return }
+      exampleTitle = nil
       if title.isEmpty { keepsOriginalTitle = false }
-      if corrections != .init(), parsedTitles.count != 1 { corrections = .init() }
+      savedCorrections = .init()
+      if usesNotes || corrections != .init() {
+        let count = CaptureTitleParser.titles(from: title).count
+        // Deleting the body still leaves a single title with its chosen day and list.
+        if count <= 1 { usesNotes = false }
+        if count != 1 && !usesNotes { corrections = .init() }
+      }
     }
   }
   public var notes: String
+  // A correction to the first line must never apply to every task in a batch.
+  // Keep it while comparing modes on unchanged text.
+  private var savedCorrections = LorvexCaptureCorrections()
+  private var usesNotes = false
+  var asOneTask: Bool {
+    get { usesNotes }
+    set {
+      guard newValue != usesNotes else { return }
+      usesNotes = newValue
+      swap(&corrections, &savedCorrections)
+    }
+  }
   var corrections = LorvexCaptureCorrections()
-  /// The list selected in the sheet, or nil for Inbox. A list named in a
+  /// The list selected in the sheet, or nil for the workspace default. A list named in a
   /// parsed title applies to that line.
   var defaultListID: LorvexList.ID?
   /// UTC midnight for the chosen calendar day. A retained draft keeps the
@@ -72,8 +91,32 @@ public struct MobileCaptureDraft: Equatable, Sendable {
   }
 
   public var parsedTitles: [String] {
-    CaptureTitleParser.titles(from: title)
+    plan.titles
   }
+
+  /// Derive both the preview and the write without replacing either editor's text.
+  var plan: MobileCapturePlan {
+    let lines = CaptureTitleParser.titles(from: title)
+    guard asOneTask, lines.count > 1 else {
+      return MobileCapturePlan(titles: lines, body: nil, notes: notes)
+    }
+    let source = title.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    let content = source.indices.filter { !source[$0].allSatisfy(\.isWhitespace) }
+    guard content.count > 1, let last = content.last else {
+      return MobileCapturePlan(titles: lines, body: nil, notes: notes)
+    }
+    let body = String(title[source[content[1]].startIndex..<source[last].endIndex])
+    let combined = notes.trimmedNilIfEmpty == nil ? body : body + "\n\n" + notes
+    return MobileCapturePlan(titles: [lines[0]], body: body, notes: combined)
+  }
+}
+
+struct MobileCapturePlan {
+  let titles: [String]
+  let body: String?
+  let notes: String
+
+  var offersChoice: Bool { titles.count > 1 || body != nil }
 }
 
 public struct MobileListDraft: Equatable, Sendable {
@@ -81,7 +124,7 @@ public struct MobileListDraft: Equatable, Sendable {
   public var description: String
   /// Lorvex hex color (e.g. "#34C759"); nil falls back to the accent.
   public var color: String?
-  /// SF Symbol name; nil falls back to the tray glyph.
+  /// SF Symbol name; nil falls back to a folder.
   public var icon: String?
   /// The draft as ``init(list:)`` filled it; nil for a draft of a new list.
   /// Saving an edit writes only the fields that differ from it, so a field
@@ -142,6 +185,12 @@ public struct MobileListDraft: Equatable, Sendable {
     return trimmedName != opened.name || trimmedDescription != opened.description
       || color != opened.color || icon != opened.icon
   }
+
+  /// Cancel leaves a changed icon or color in one tap and asks before losing a
+  /// changed name or description.
+  var requiresDiscardConfirmation: Bool {
+    trimmedName != baseline?.name ?? "" || trimmedDescription != baseline?.description ?? ""
+  }
 }
 
 /// The top-level rhythm segment shown in the habit cadence editor. Projects the
@@ -184,6 +233,9 @@ public struct MobileHabitDraft: Equatable, Sendable {
   public var weekdays: Set<Int>
   public var timesPerWeek: Int
   public var dayOfMonth: Int
+  /// An assistant can give a rhythm by the week or the month a count per day, which the forms do not
+  /// offer. The editor of such a habit shows the count in every rhythm, so a save keeps it.
+  private var hasCountInEveryRhythm = false
   /// What the draft saved as when ``init(habit:)`` filled it; nil for a draft
   /// of a new habit. Saving an edit writes only the fields that differ from it,
   /// so a field another writer changed while the sheet was open keeps that
@@ -229,6 +281,7 @@ public struct MobileHabitDraft: Equatable, Sendable {
     self.name = habit.name
     self.cue = habit.cue ?? ""
     self.targetCountText = LorvexNumberInput.text(for: habit.targetCount)
+    self.hasCountInEveryRhythm = habit.countsPerDayBesideItsPeriod
     self.milestoneTargetText = habit.milestoneTarget.map { LorvexNumberInput.text(for: $0) } ?? ""
     self.color = habit.color
     self.icon = habit.icon
@@ -288,6 +341,12 @@ public struct MobileHabitDraft: Equatable, Sendable {
     savedValues != (baseline ?? MobileHabitDraft().savedValues)
   }
 
+  /// Cancel leaves a changed rhythm, goal or appearance in one tap and asks
+  /// before losing a changed name or encouragement.
+  var requiresDiscardConfirmation: Bool {
+    trimmedName != (baseline?.name ?? "") || trimmedCue != (baseline?.cue ?? "")
+  }
+
   /// The wire `frequency_type` the current editor selections resolve to — used
   /// to key the milestone-goal hint (streak vs. count) to the chosen cadence.
   public var frequencyType: String {
@@ -300,13 +359,14 @@ public struct MobileHabitDraft: Equatable, Sendable {
 
   /// Whether a per-day target field applies. The count-per-week and monthly
   /// cadences carry their goal in the cadence itself (a fixed one-per-day
-  /// target), so the per-day field is hidden and the saved target is forced to 1.
+  /// target), so the per-day field is hidden and the saved target is forced to 1,
+  /// unless the habit came with a count of its own.
   public var showsPerDayTarget: Bool {
-    frequencyType == "daily" || frequencyType == "weekly"
+    hasCountInEveryRhythm || frequencyType == "daily" || frequencyType == "weekly"
   }
 
-  /// The `target_count` to persist: the typed per-day goal for the cadences that
-  /// use it, or 1 for the count-per-week / monthly cadences.
+  /// The `target_count` to persist: the typed per-day goal where the form shows
+  /// it, or 1.
   public var resolvedTargetCount: Int? {
     guard showsPerDayTarget else { return 1 }
     return targetCount

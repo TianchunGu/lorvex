@@ -80,13 +80,10 @@ struct MobileStoreCreateCalendarEventSheet: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(
-            String(
-              localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-              bundle: MobileL10n.bundle)
-          ) {
-            isPresented = false
-          }
+          MobileDraftCancelButton(
+            requiresConfirmation: { store.calendarDraft.requiresDiscardConfirmation(opening: openingDraft) },
+            discard: { isPresented = false }
+          )
           .disabled(busy)
           .accessibilityIdentifier("mobileCreateCalendarEvent.cancel")
         }
@@ -118,6 +115,8 @@ struct MobileStoreCreateCalendarEventSheet: View {
     .interactiveDismissDisabled(busy || selected != nil || store.calendarDraft.hasUnsavedChanges(opening: openingDraft))
     // The event form is a dense form, so it opens at full height.
     .mobileFullEditorSheetPresentation()
+    .onAppear { store.beginCalendarEditing() }
+    .onDisappear { store.endCalendarEditing() }
   }
 
   private func submit() {

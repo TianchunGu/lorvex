@@ -2,11 +2,9 @@ import LorvexCore
 import SwiftUI
 
 /// A timed task on the phone's day grid: the task's time on its planned day,
-/// drawn on the time axis in the accent tint. It borrows the task row's
-/// vocabulary rather than the event block's — a leading ring that completes
-/// the task and the calendar task surface (`lorvexCalendarTaskSurface`, a
-/// hollow dashed outline) instead of an event's solid fill and rail — so a
-/// hold on the calendar and an intention for the day never read alike. The
+/// drawn on the time axis in the task row's vocabulary: its ring, which
+/// completes it, on the plain card tasks wear on a calendar
+/// (`lorvexCalendarTaskSurface`). The
 /// block opens its task, where the time is changed or cleared. A compact
 /// block drops the ring, which would leave no room for the title and is too
 /// small to aim at; its context menu still completes the task. A task block
@@ -49,26 +47,28 @@ extension MobileCalendarDayColumn {
           time: lorvexClockTimeLabel(minutes: block.startMin),
           range: lorvexClockRangeLabel(startMinutes: block.startMin, endMinutes: block.endMin),
           isDone: block.isDone, handoff: handoff,
+          titleFont: blockTitleFont,
           verticalPadding: 3,
-          accessorySpacing: 2
+          accessorySpacing: LorvexDesign.Spacing.xs
         ) {
           MobileCalendarTaskRing(
-            isDone: block.isDone, font: LorvexDesign.Typography.secondaryText, width: 20
+            task: block.task, font: LorvexDesign.Typography.secondaryText, width: 20
           ) {
             onToggleTask(block.task)
           }
         }
       }
     }
-    .padding(.leading, LorvexDesign.Spacing.xxs)
-    .padding(.trailing, isCompact ? LorvexDesign.Spacing.xxs : LorvexDesign.Spacing.xs)
+    .padding(.horizontal, isCompact ? LorvexDesign.Spacing.xxs : LorvexDesign.Spacing.xs)
+    .lorvexCalendarScrollingLabel(
+      blockHeight: height, topMargin: LorvexCalendarHourScale.topClearance(hourHeight: hourHeight)
+    )
     .frame(width: blockWidth, height: height, alignment: .topLeading)
     .clipped()
     .lorvexCalendarTaskSurface(
       isDone: block.isDone,
       isEmphasized: isRunning,
-      cornerRadius: LorvexDesign.Radius.s,
-      hidesContentBeneath: true
+      cornerRadius: LorvexDesign.Radius.s
     )
     .contentShape(Rectangle())
     .zIndex(1)

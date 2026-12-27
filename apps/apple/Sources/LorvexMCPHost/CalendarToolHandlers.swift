@@ -4,11 +4,12 @@ import MCP
 
 extension ToolRegistry {
   func calendarTimelineResult(arguments: [String: Value]) async throws -> CallTool.Result {
-    guard let from = arguments["from"]?.stringValue, !from.isEmpty else {
+    let days = try StrictScalarArguments.dayRange(arguments)
+    guard let from = days.from else {
       return Self.errorResult(
         code: "validation", message: "A from date is required.", toolName: "get_calendar_timeline")
     }
-    guard let to = arguments["to"]?.stringValue, !to.isEmpty else {
+    guard let to = days.to else {
       return Self.errorResult(code: "validation", message: "A to date is required.", toolName: "get_calendar_timeline")
     }
     let outputOptions = try CalendarEventValueOptions.from(
@@ -23,13 +24,18 @@ extension ToolRegistry {
   }
 
   static func eventKitCacheCaveat(_ value: Value) -> String {
-    switch value.objectValue?["eventkit_cache"]?.objectValue?["status"]?.stringValue {
-    case "unknown", "partial":
-      " This device has incomplete cached Apple Calendar coverage for the requested dates."
-    case "unavailable":
-      " Apple Calendar data is unavailable on this device."
+    let cache = value.objectValue?["eventkit_cache"]?.objectValue
+    switch (cache?["status"]?.stringValue, cache?["reason"]?.stringValue) {
+    case ("unknown", _), ("partial", _):
+      return " This device has incomplete cached Apple Calendar coverage for the requested dates."
+    case ("unavailable", "not_shared"):
+      return " The user has turned off sharing Apple Calendar events with assistants."
+    case ("unavailable", "not_connected"):
+      return " Lorvex is not connected to Apple Calendar on this device."
+    case ("unavailable", _):
+      return " Apple Calendar data is unavailable on this device."
     default:
-      ""
+      return ""
     }
   }
 

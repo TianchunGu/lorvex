@@ -41,7 +41,7 @@ struct SuggestionRevisionDecision: View {
   @ViewBuilder private var actions: some View {
     Button(
       String(
-        localized: "suggestion.revision.latest", defaultValue: "Use update only",
+        localized: "suggestion.revision.latest", defaultValue: "Use Update Only",
         table: "Localizable", bundle: LorvexL10n.bundle)
     ) { choose(changes.original) }
     .buttonStyle(WorkspaceToolbarButtonStyle())
@@ -52,7 +52,7 @@ struct SuggestionRevisionDecision: View {
       InspectorActionChip(
         systemImage: "pencil",
         title: String(
-          localized: "suggestion.revision.carry", defaultValue: "Keep my edits",
+          localized: "suggestion.revision.carry", defaultValue: "Keep My Edits",
           table: "Localizable", bundle: LorvexL10n.bundle)
       ).fixedSize()
     }
@@ -92,7 +92,13 @@ struct SuggestionRevisionDecision: View {
           table: "Localizable", bundle: LorvexL10n.bundle))
     }
     var removals: [String] = []
-    if mine.estimatedMinutes != old.estimatedMinutes { removals.append(Copy.addLength) }
+    if mine.estimatedMinutes != old.estimatedMinutes {
+      if let minutes = mine.estimatedMinutes {
+        summary.append(Copy.addLength + " · " + LorvexDurationFormat.minutes(minutes))
+      } else {
+        removals.append(Copy.addLength)
+      }
+    }
     if mine.tags != old.tags { removals.append(Copy.addTag) }
     if mine.dependsOn != old.dependsOn { removals.append(Copy.addWaitsOn) }
     for change in changes.value.reminders.difference(from: changes.original.reminders) {

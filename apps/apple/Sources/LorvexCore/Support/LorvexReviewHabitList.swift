@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension LorvexHabit {
+  /// Lowering the daily goal leaves earned check-ins intact. Until the count
+  /// returns to one, keep the stepper and never turn a ring tap into Reset.
+  public var usesCheckInCount: Bool { targetCount > 1 || completionsToday > 1 }
+}
+
 /// What checking a habit in does to the day it is checked in on: a habit kept
 /// once a day toggles, and one counted several times a day adds one until it
 /// meets its count, after which checking in does nothing, so a tap never wipes
@@ -27,7 +33,7 @@ public enum LorvexHabitCheckIn: Equatable, Sendable {
   public static func action(for habit: LorvexHabit, basis: Basis = .day) -> LorvexHabitCheckIn {
     let target = max(habit.targetCount, 1)
     let isMet = habit.completionsToday >= target
-    if target > 1 { return isMet ? .none : .addOne }
+    if habit.usesCheckInCount { return isMet ? .none : .addOne }
     if isMet { return .uncomplete }
     if basis == .period, HabitPeriodProgress.current(habit: habit).isComplete { return .none }
     return .complete
@@ -210,6 +216,8 @@ public struct LorvexReviewHabitList: View {
   private let checkInLabel: String
   private let identifier: String
   private let isEnabled: Bool
+  private let pastDay: String?
+  @Environment(\.dynamicTypeSize) private var typeSize
   private let checkIn: (LorvexHabit) async -> Void
 
   /// The count each in-flight check-in will leave, by habit id, drawn until
@@ -221,7 +229,8 @@ public struct LorvexReviewHabitList: View {
 
   public init(
     label: String, habits: [LorvexHabit], checkInLabel: String, identifier: String,
-    isEnabled: Bool = true, layout: Layout = .grid, checkIn: @escaping (LorvexHabit) async -> Void
+    isEnabled: Bool = true, layout: Layout = .grid, pastDay: String? = nil,
+    checkIn: @escaping (LorvexHabit) async -> Void
   ) {
     self.layout = layout
     self.label = label
@@ -229,21 +238,22 @@ public struct LorvexReviewHabitList: View {
     self.checkInLabel = checkInLabel
     self.identifier = identifier
     self.isEnabled = isEnabled
+    self.pastDay = pastDay
     self.checkIn = checkIn
   }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
-      if layout == .checklist {
-        let met = habits.filter {
-          (pendingCounts[$0.id] ?? $0.completionsToday) >= max($0.targetCount, 1)
-        }.count
-        LorvexPageLabel(label, trailing: "\(met.formatted()) / \(habits.count.formatted())")
+      let met = habits.filter {
+        (pendingCounts[$0.id] ?? $0.completionsToday) >= max($0.targetCount, 1)
+      }.count
+      let title = pastDay.map { "\(label) · \($0)" } ?? label
+      LorvexPageLabel(title, trailing: "\(met.formatted()) / \(habits.count.formatted())")
+      if layout == .checklist || typeSize.isAccessibilitySize {
         VStack(spacing: 0) {
           ForEach(habits) { habit in tile(habit) }
         }
       } else {
-        LorvexPageLabel(label)
         LorvexBalancedGrid(
           minimumColumnWidth: columnWidth, maximumColumnWidth: maximumColumnWidth,
           columnSpacing: LorvexDesign.Spacing.s, rowSpacing: LorvexDesign.Spacing.m
@@ -262,6 +272,7 @@ public struct LorvexReviewHabitList: View {
     let target = max(habit.targetCount, 1)
     let isMet = habit.completionsToday >= target
     let action = LorvexHabitCheckIn.action(for: habit)
+    let count = habit.usesCheckInCount ? "\(habit.completionsToday)/\(target)" : nil
     return Button {
       Task { await perform(stored) }
     } label: {
@@ -274,7 +285,7 @@ public struct LorvexReviewHabitList: View {
             .font(LorvexDesign.Typography.primaryText)
             .foregroundStyle(isMet ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
           Spacer(minLength: LorvexDesign.Spacing.s)
-          if target > 1 {
+          if habit.usesCheckInCount {
             Text("\(habit.completionsToday.formatted())/\(target.formatted())")
               .font(LorvexDesign.Typography.tertiaryText)
               .foregroundStyle(.secondary)
@@ -286,6 +297,28 @@ public struct LorvexReviewHabitList: View {
         }
         .padding(.vertical, LorvexDesign.Spacing.sm)
         .contentShape(Rectangle())
+      } else if typeSize.isAccessibilitySize {
+        HStack(spacing: LorvexDesign.Spacing.m) {
+          LorvexHabitCheckRing(
+            fraction: Double(habit.completionsToday) / Double(target),
+            tint: isMet ? LorvexDesign.Palette.done : LorvexHabitPalette.baseColor(for: habit),
+            diameter: min(ringDiameter, 48),
+            symbol: LorvexSymbol.name(for: habit.icon, fallback: "repeat"), segments: target)
+          VStack(alignment: .leading) {
+            Text(userContent: habit.name)
+              .font(LorvexDesign.Typography.primaryText)
+              .fixedSize(horizontal: false, vertical: true)
+            if habit.usesCheckInCount {
+              Text("\(habit.completionsToday.formatted())/\(target.formatted())")
+                .font(LorvexDesign.Typography.tertiaryText)
+                .foregroundStyle(.secondary)
+            }
+          }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, LorvexDesign.Spacing.s)
+        .contentShape(Rectangle())
       } else {
         LorvexHabitRingTile(
           name: habit.name,
@@ -293,7 +326,7 @@ public struct LorvexReviewHabitList: View {
           fraction: Double(habit.completionsToday) / Double(target),
           tint: LorvexHabitPalette.baseColor(for: habit),
           diameter: min(ringDiameter, 48),
-          detail: target > 1 ? "\(habit.completionsToday.formatted())/\(target.formatted())" : nil,
+          detail: habit.usesCheckInCount ? "\(habit.completionsToday.formatted())/\(target.formatted())" : nil,
           segments: target
         )
         .padding(.vertical, LorvexDesign.Spacing.xxs)
@@ -304,7 +337,7 @@ public struct LorvexReviewHabitList: View {
     .disabled(!isEnabled || action == .none)
     .help(checkInLabel)
     .accessibilityLabel(habit.name)
-    .accessibilityValue(target > 1 ? "\(habit.completionsToday)/\(target)" : "")
+    .accessibilityValue([pastDay, count].compactMap { $0 }.joined(separator: ", "))
     .accessibilityAddTraits(isMet ? .isSelected : [])
     .accessibilityIdentifier("\(identifier).\(habit.id)")
   }

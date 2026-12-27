@@ -78,13 +78,15 @@ struct SettingsPermissionsSection: View {
       }
       .accessibilityIdentifier("macSettings.badgeEnabled")
     } footer: {
-      Text(
-        LocalizedStringResource(
-          "settings.permissions.badge_footer",
-          defaultValue: "Shows the number of overdue and due-today open tasks on the Dock icon.",
-          table: "Localizable",
-          bundle: LorvexL10n.bundle
-        ))
+      FormFooter {
+        Text(
+          LocalizedStringResource(
+            "settings.permissions.badge_footer",
+            defaultValue: "Shows the number of overdue and due-today open tasks on the Dock icon.",
+            table: "Localizable",
+            bundle: LorvexL10n.bundle
+          ))
+      }
     }
 
     Section {
@@ -99,14 +101,16 @@ struct SettingsPermissionsSection: View {
       }
       .accessibilityIdentifier("macSettings.showTaskNotesInNotifications")
     } footer: {
-      Text(
-        LocalizedStringResource(
-          "settings.permissions.show_task_notes_footer",
-          defaultValue:
-            "When off, reminders show only the task title — never your notes — on the lock screen and banners.",
-          table: "Localizable",
-          bundle: LorvexL10n.bundle
-        ))
+      FormFooter {
+        Text(
+          LocalizedStringResource(
+            "settings.permissions.show_task_notes_footer",
+            defaultValue:
+              "When off, reminders show only the task title — never your notes — on the lock screen and banners.",
+            table: "Localizable",
+            bundle: LorvexL10n.bundle
+          ))
+      }
     }
     .task { showTaskNotesInNotifications = await store.loadShowTaskNotesInNotificationsPreference() }
   }
@@ -260,7 +264,7 @@ private struct PermissionStatusRow: View {
       // "Not Set" label would, so the status shows only once there is one.
       if !(status == .notDetermined && requestAction != nil) {
         Text(status.displayTitle)
-          .foregroundStyle(status.color)
+          .foregroundStyle(status.ink)
           .font(LorvexDesign.Typography.secondaryText)
       }
       recoveryControl
@@ -278,16 +282,14 @@ private struct PermissionStatusRow: View {
           isRequesting = false
         }
       } label: {
-        if isRequesting {
-          ProgressView().controlSize(.small)
-        } else {
-          Text(
-            LocalizedStringResource(
-              "setup.permissions.allow", defaultValue: "Allow", table: "Localizable", bundle: LorvexL10n.bundle))
-        }
+        Text(
+          LocalizedStringResource(
+            "setup.permissions.allow", defaultValue: "Allow", table: "Localizable", bundle: LorvexL10n.bundle)
+        )
+        .opacity(isRequesting ? 0 : 1)
+        .overlay { if isRequesting { ProgressView().controlSize(.small) } }
       }
       .buttonStyle(.borderedProminent)
-      .controlSize(.small)
       .disabled(isRequesting)
       .accessibilityIdentifier("permissionRow.\(id).allow")
     } else if status == .denied || status == .writeOnly {
@@ -331,12 +333,12 @@ extension PermissionRowStatus {
     }
   }
 
-  fileprivate var color: Color {
+  /// Color marks only an access that needs the person's attention.
+  fileprivate var ink: Color {
     switch self {
-    case .authorized: return LorvexDesign.Palette.success
-    case .writeOnly: return LorvexDesign.Palette.warning
-    case .denied: return LorvexDesign.Palette.error
-    default: return LorvexDesign.Palette.neutral
+    case .writeOnly: LorvexDesign.Palette.textTint(LorvexDesign.Palette.warning)
+    case .denied: LorvexDesign.Palette.textTint(LorvexDesign.Palette.error)
+    default: LorvexDesign.Palette.taskMetadata
     }
   }
 }

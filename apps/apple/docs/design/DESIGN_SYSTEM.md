@@ -21,6 +21,206 @@ and [Color](https://developer.apple.com/design/human-interface-guidelines/color.
 Prefer semantic colors over copied RGB values. Verify the actual interaction
 and compare rendered extremes such as longer translations and large text.
 
+### Opening a task note where you tap
+
+December 24, 2026. On iPhone and iPad, tapping an earlier line in a
+saved note used to put the caret at the end. Keep the reading width,
+type size and text origin when editing begins. Let the native text view
+find the insertion point once, before the keyboard follows the caret.
+A second tap, typing or a keyboard change must leave selection to the
+editor. Keep web links active when reading and the VoiceOver Edit action
+available without a touch location. One Notes heading names the section.
+
+Checked [Text views](https://developer.apple.com/design/human-interface-guidelines/text-views.md)
+and [Entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data.md).
+
+### Reading checklist progress without leaving a list
+
+December 24, 2026. A task can have every step checked and still need a
+decision. Keep the completion circle for the task itself. Use a small
+checklist symbol and a quiet fraction after the deadline, ahead of tags.
+On Today, let the next step carry the count while the person works on it.
+At accessibility sizes the count goes below the step so its text can wrap.
+After the last step, move the count back to the row and leave Undo available.
+
+Checked [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables.md)
+and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility.md).
+Compared Today and a narrow Mac list with the inspector open, and checked
+that returning from the editor updates the search result on iPhone.
+
+### Reading an iPad page from its top edge
+
+- December 24, 2026. From the first accessibility audit on iPad (18 screens,
+  portrait). Today opened with 80 points of nothing under the bar: an empty
+  text kept the title away, and an iPad gives anything in the bar's center a
+  row of its own. Remove the title there instead.
+- A pinned header takes its ground only when rows are under it. The
+  Schedule label carried its material at rest and drew an edge across the
+  morning wash. The two panes of a split share one ground, so the bar shows
+  no white line between them.
+- Space kept for a hidden control belongs inside a row. The calendar's
+  hidden Today button left a hole at the trailing edge; it stands before the
+  mode picker now.
+- Fade the marks of a day in another month and keep its words at
+  `Palette.quietText`. A line at 55 percent left its time at 1.8:1. The time
+  on an event's own fill uses `Palette.taskMetadata`.
+
+Checked [Layout](https://developer.apple.com/design/human-interface-guidelines/layout.md)
+and [Color](https://developer.apple.com/design/human-interface-guidelines/color.md).
+
+### Pasting into Capture on iPhone and iPad
+
+Show the choice only when the input has at least two nonblank lines.
+Keep the insertion point in the original text. Changing the choice updates
+the task count and the scope of Notes without rewriting either field.
+Show a short excerpt of the lines that become notes so the user can check
+where the title ends. Let the choices stack when they cannot fit side by side.
+See Apple's [Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls.md)
+and [Text views](https://developer.apple.com/design/human-interface-guidelines/text-views.md)
+guidance (checked December 24, 2026).
+
+### Checking in from a day review
+
+On iPhone and iPad the journal date can scroll away. Repeat a past date at
+the habits, keep the checked count beside the heading, and include the date
+when reading an individual habit aloud. Give large accessibility text one
+full-width row per habit so its name can wrap. Verify the same habit on
+adjacent dates, including a read-only visit from Week and a return to Today.
+Only a day open for editing accepts a check-in. See Apple's
+[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility.md)
+and [Typography](https://developer.apple.com/design/human-interface-guidelines/typography.md)
+guidance (checked December 24, 2026).
+
+### Reading the schedule and weekly journal
+
+December 24, 2026. On iPad the next meeting looked finished. In the iPhone
+schedule and iPad pane, keep an upcoming meeting as readable as a task.
+Let its calendar bar distinguish it from a checkbox. Emphasize the meeting
+that Today identifies as current and give it the same spoken state. A
+passed event can recede without losing its time.
+
+In the iPhone and iPad preview, give each task a disclosure arrow and
+make the whole row open it. The assistant's reply should be readable
+without giving up the draft. Put a proposed time below the task title,
+separate from the editable, saved time. Omit it when both times agree
+or a subsequent edit makes the proposal inapplicable.
+
+Keep the journal date and ratings together where they fit. Move the ratings
+below a long date, then stack them individually if needed. Keep the user's
+writing below this heading. Use the same secondary text color for small
+readings on the weekly chart, journal captions, schedule and memory notes.
+
+Checked [Typography](https://developer.apple.com/design/human-interface-guidelines/typography.md)
+and [Color](https://developer.apple.com/design/human-interface-guidelines/color.md).
+
+### Searching beyond a matching task
+
+A search for “book” in open tasks finds the venue and misses the finished
+dentist appointment. December 24, 2026. Keep the wider search beside the
+scope and count when there are matches. Keep it in the empty state when
+there are none. Carry over the words only on an explicit request. Leave
+selection and filter controls in place while either is active. The mobile
+action wraps below a long list name. On Mac the label yields first and
+the button keeps its tooltip and spoken name.
+
+Checked [Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields.md)
+and [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons.md).
+
+### Keeping a date when switching calendar views
+
+- December 24, 2026. Selecting October 12, 2031 in Month and switching
+  to Day opened June 2027. The old pager had stopped at 180 days. Use
+  the same ten-year reach on either side of today in all three modes.
+  Keep the rendered window small even when the destination is years away.
+- A date title always opens the system picker. Keep month folding separate
+  at the trailing edge, like the week layout switch. Let people check the
+  full date before leaving the grid. The chosen weekday, its marker, and
+  the date used for New Event must agree. Check CalendarWeekTests for
+  cancellation, year boundaries, text sizes and the complete round trip.
+
+Checked [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers.md)
+and [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons.md).
+
+### Estimating work separately from booking time
+
+- December 24, 2026. On Mac and iPhone, the two-hour ring looked full
+  for every longer estimate. The steps could take 45 minutes to 30 or
+  60 but never to 25. Make the number editable and keep the presets in
+  reading order. Compare a task with a 45-minute block before and after
+  entering 25 in TaskPlanningTests. Show the reservation independently
+  and name the estimate in a row when the times differ. Read the same
+  distinction aloud. Keep **When** in charge of the reservation.
+
+Checked [Steppers](https://developer.apple.com/design/human-interface-guidelines/steppers.md)
+and [Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields.md).
+
+### Showing the scope of an erase
+
+- December 24, 2026. Both recordings of the local erase in run 51569549739
+  showed a spinner over the final letters of the action. In Settings, use
+  the leading icon column for progress and let the status wrap. Name the
+  destination throughout the wait. On-device and iCloud erasure have
+  different consequences. See [Progress indicators](https://developer.apple.com/design/human-interface-guidelines/progress-indicators.md).
+
+### Reading an appointment already underway
+
+- December 24, 2026. Open the Mac Week tour with stress data at 1200 × 800.
+  The morning flight used to be an empty rectangle when its start scrolled
+  out of view. Keep the label and any completion circle together at the
+  top of the visible interval. Stop at the end of the block. The block,
+  its grips and the underlying times stay on the grid.
+  See [Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views.md).
+
+### Reading assistant context on Mac
+
+- December 24, 2026. The only action beside the assistant’s text in
+  `tasks-inspector-assistant` was Clear. Put Copy there, with room for
+  the confirmation to keep the title still. Group Clear Context with
+  the assistant commands in More. A return can leave earlier context
+  unchanged, so label the person’s original request separately and
+  preserve the read state when copying or clearing text.
+  See [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons.md)
+  and [Menus](https://developer.apple.com/design/human-interface-guidelines/menus.md).
+
+### Reading a counted daily habit
+
+- December 24, 2026. On the Mac a day with one of two check-ins looked
+  untouched. Share the weekly fraction on the board. In narrow cards the
+  weekday is the only date label, so keep it and vary the length of the
+  line below. Leave a visible gap until the goal is met. Hover and VoiceOver
+  provide the exact count. See “Partial days” in HabitMomentumCardLayoutTests.
+  Checked [Charts](https://developer.apple.com/design/human-interface-guidelines/charts.md).
+
+### Reading a weekly habit at a glance
+
+- December 24, 2026. In the Mac Habits board a week with two days toward
+  three looked empty. Keep the check for a met goal, show the fraction for
+  a partial week and leave zero quiet. Compare the Swim laps row in
+  `habits-history` with stress data. The compact card uses the same count.
+- The iPhone and iPad showed eight unlabeled capsules. Use the same Monday
+  headings as the Mac, a ring around the current period and a spoken date
+  range with the count. Let the widest localized label decide how many
+  columns fit. At accessibility sizes read the periods as individual lines.
+  See “Weekly history” and “Monthly history at large type” in HabitDayTests.
+
+Checked [Charts](https://developer.apple.com/design/human-interface-guidelines/charts.md)
+and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility.md).
+
+### Choosing a task reminder on iPhone and iPad
+
+- December 24, 2026. In the task detail, Other Time repeated the morning
+  preset and a small plus saved the adjacent value. Give that row a chevron
+  and put Add with the calendar and clock. Compare the “Reminder choices”
+  and “Custom reminder” attachments in StartedTaskChecklistTests.
+- December 24, 2026. The first pass tinted every name like a link. Keep the
+  icons accented and let a long time wrap under its name. A denied permission
+  leaves saved times intact. Put the device notice and Settings link with
+  those times (the “Saved reminders” attachment on a fresh simulator).
+
+Checked [Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers.md),
+[Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets.md)
+and [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons.md).
+
 ### Adjusting a suggestion before accepting
 
 Show the proposed day and clock range together. Keep the deadline, the first
@@ -185,7 +385,7 @@ Rules that follow from the table:
   secondary text beside the tinted icon, so the only colored words on a row
   are the ones that state a date's condition, and the hand-off marker of a
   task the assistant handed back.
-- A task handed to the assistant leads its metadata line with the sparkles
+- A task handed to the assistant says so on its facts line with the sparkles
   glyph and a marker (`LorvexTaskDelegationMarker`): "With assistant" in the
   secondary style while the assistant holds it, since nothing waits on the
   person, and "Assistant replied" in the accent once it handed the task back,
@@ -204,13 +404,10 @@ Rules that follow from the table:
   its button style draws. A bordered prominent button draws a white label in
   both appearances, and white on the system green measures 2.2:1 in light
   and 2.0:1 in dark, so a filled button that completes something (a habit's
-  Complete Today, the task pane's Complete) takes `Palette.doneFill`, a
-  deeper green of the same hue: white on it measures 4.7:1 in both
-  appearances, and the fill stands 3.6:1 off a dark card. A glass prominent
-  toolbar button draws its label white in light and black in dark, so the
-  task detail's Complete takes `doneFill` in light and `done` in dark, where
-  black on the system green measures 10.4:1. `done` stays the color of glyphs,
-  rings, and progress marks. Swipe actions keep the platform's vivid fills,
+  Complete Today) takes `Palette.doneFill`, a deeper green of the same hue:
+  white on it measures 4.7:1 in both appearances, and the fill stands 3.6:1
+  off a dark card. A task has no such button on any screen: its circle
+  completes it. `done` stays the color of glyphs, rings, and progress marks. Swipe actions keep the platform's vivid fills,
   as the system's own lists draw them.
 - The accent is the platform accent (`Color.accentColor`). There is no second
   brand blue; `Palette.accent` is an alias so call sites read semantically. On
@@ -425,8 +622,11 @@ No surface is raised. The current task sits on a flat card. A heavier title
 and the Start or Continue button distinguish it from other work. The Mac
 reserves selection color for the selected row (§8).
 
-Floating surfaces (toasts, celebrations, the command palette) use
-`lorvexFloatingGlass`, which is `glassEffect` on macOS 26 / iOS 26.
+Floating surfaces that are read (toasts, celebrations) use
+`lorvexFloatingGlass`, which is `glassEffect` on macOS 26 / iOS 26. The ones
+typed into on the Mac (the command palette, Quick Capture) use
+`floatingWritingSurface()`: an opaque `card` fill with a hairline and a shadow,
+so the text keeps its contrast over any window.
 
 ## 3. Shape and spacing
 
@@ -434,10 +634,12 @@ Floating surfaces (toasts, celebrations, the command palette) use
 |---|---|
 | `Radius.s` | 6 — chips, row selection, small controls |
 | `Radius.m` | 10 — inset panels, editors |
-| `Radius.card` | 12 on macOS; 26 on iOS and iPadOS, the corner of an inset-grouped list section; 16 on watchOS |
+| `Radius.card` | 12 on macOS; the corner of an inset-grouped list section on iOS and iPadOS (26, or 10 before iOS 26); 16 on watchOS |
 | `Spacing.hairline` | 1 — optical alignment, dense calendar edges and tightly grouped marks |
 | `Spacing.xxs / xs / sm / s / m / l / xl` | 2 / 4 / 6 / 8 / 14 / 22 / 32 |
 | `Spacing.cardPadding` | 16 |
+| `mobilePageMargins()` | the sides of an iPhone page drawn in a scroll view: the margins of a list at compact width, so cards stay in place between pages; `Spacing.l` at regular width, `Spacing.xl` in a detail pane |
+| `TextColumn.page` | 680 — the widest Today and Review grow on iPad; lists and forms stop at 760 (`mobileReadableWidth`) |
 | `TextColumn.clockTime` | 60 on macOS, 72 on iOS and iPadOS — a column holding the widest clock time in `secondaryText`; views scale it with the text |
 
 Use spacing tokens for stack gaps and padding, including the alternatives in adaptive
@@ -463,9 +665,10 @@ Mac task rows have two reading paths. The completion mark and
 `primaryEmphasis` title lead. Keep when, deadlines and assistant handoffs
 below that title in `secondaryText`. Wrap those facts before hiding one.
 Estimates and tags use remaining space and drop from the end as whole labels.
-Align list identity in a quiet trailing column. Stack it under the title
+Set the list's name against the row's trailing edge. Stack it under the title
 when the reading column would shrink below 320 points. Reserve space for
-actions even at rest so hover and keyboard focus never change the measure.
+actions even at rest so hover and keyboard focus never change the measure;
+they appear just before the name. A batch adds its circle after the name.
 Keep focus color for the active editor. A resting writing surface uses an
 inset fill with an explicit edge on hover or with increased contrast.
 
@@ -575,23 +778,25 @@ them and in the platform module otherwise.
 | Component | Role |
 |---|---|
 | `LorvexChip` | the one tinted capsule for status pills, count badges, and signal chips: `tertiaryText`, 12% tint fill, tint foreground |
+| `CaptureChip` (macOS) | one detail read out of a capture line, in the command palette, Quick Capture, the quick-add fields and the menu bar: 22 pt tall at `Radius.s`, `secondaryText`, a 10% tint fill in the color of the detail's role. It leads with the detail's symbol from the task's own fields (the calendar for the planned day, the flag for the deadline; a tag brings its `#`) and ends in a small chevron when it opens an editor |
 | `.lorvexCard()` / `.lorvexInsetPanel()` | the two panel chromes |
 | `LorvexListIconView` (macOS) / `MobileIconTile` (mobile) | the colored rounded-square icon tile that leads catalog rows, destination rows, and section leaders |
 | `LorvexEmptyStatePanel` (macOS) / `MobileEmptyState` (mobile) | calm empty states: a tinted glyph tile, a title, one line of copy, at most one action — and none when the toolbar ＋ already owns it, in which case the copy points at the ＋ (on mobile the tab bar holds a second ＋ that opens task capture, so a row whose copy names the toolbar ＋ sets `pointsAtToolbarAdd` and the copy's ＋ is drawn in the accent color the toolbar ＋ wears); `MobileEmptyState.search(text:)` is the no-results row for `.searchable` lists; never a bare `ContentUnavailableView` inside a `List` |
 | `WorkspaceTaskSectionHeader` (macOS) | section leader with a neutral tint by default |
-| `WorkspaceHeaderIdentity` + `WorkspaceHeaderGlyph` (macOS) | a workspace's large title and its caption, led by a glyph centered in a 23 pt column (`WorkspaceHeaderTitleMetrics.glyphColumnWidth`, as wide as the widest workspace symbol on a 2x display; a list's own wider icon widens it), so every workspace's title starts on one edge whatever its symbol's width. Today's date line, which has no glyph, insets by `WorkspaceHeaderTitleMetrics.titleInset` to start on the same edge |
-| `LorvexTaskRow` (macOS) / `MobileTaskRow` (mobile) | the single task row: completion circle, title, metadata line, status chips |
-| `.lorvexCalendarTaskSurface(...)` | the one shape a task wears on a calendar — a timed block, an all-day pill, a month chip — on every platform: a faint accent wash inside a hollow dashed outline, where an event wears its calendar's solid fill and leading rail; running or selected firms the outline, done fades it. Blocks and pills also lead with the task's completion circle |
+| `WorkspaceHeaderIdentity` + `WorkspaceHeaderGlyph` (macOS) | a workspace's large title and its caption, led by a glyph centered over the rows' completion circles, in a column wider than any workspace symbol (`WorkspaceHeaderTitleMetrics.glyphColumnWidth`; a list's own wider icon widens it), so every workspace's title starts on the text column of `WorkspaceTaskColumns` |
+| `WorkspaceTaskColumns` (macOS) | the edges every page shares, from the pane's leading edge: 22 to a row's fill, a field or a card; 30 to 54 for the mark (completion circle, glyph, disclosure); 68 for text (`textLeading`). Lanes start at the leading edge and are never centered, so nothing moves when the window grows or an inspector opens. `ReviewPageLayout.leading` and `TodayPageMetrics.columnLeadingInset` repeat them, and `WorkspaceHeaderGlyphTests` compares the drawn edges |
+| `LorvexTaskRow` (macOS) / `MobileTaskRow` (mobile) | the single task row: completion circle, title, the facts line, and on the Mac the list's name at the end |
+| `LorvexTaskFactsLine` + `LorvexTaskFact` | what a row says about a task under its title, the same on Mac and iPhone: Started, Blocked, the hand-off, a time today (clock), the planned day (calendar), Hidden until (eye), Pushed, the deadline (flag, filled once it has passed), the list on a search result, repeat, then the length and tags. Facts wrap whole and are never cut; the length and tags drop from the end. Only the hand-off's reply, a running time and Started take the accent, and only an approaching or passed deadline its own tint |
+| `.lorvexCalendarTaskSurface(...)` | the one shape a task wears on a calendar — a timed block or an all-day pill — on every platform: a plain opaque card with a thin outline, where an event wears its calendar's color and leading rail. Running or selected takes the accent, done fades the outline. Blocks and pills lead with the task's circle in its priority's color; a month draws the circle and title on the bare cell. A dashed line on a calendar means a time that is not saved yet: the draft of a new event and a suggested time |
 | `LorvexIconButton` (macOS) | the one icon-only button: a semibold secondary glyph in a 28 pt circular hit area that fills faintly on hover, with its label as tooltip and VoiceOver name; inspector pin and close (`InspectorCloseButton`), pager arrows, and remove buttons in editors |
-| `LorvexIconMenu` (macOS) | the icon-only menu: `LorvexIconButton`'s glyph, 28 pt hit area, and hover, opening a menu through the plain button style with no indicator; the calendar event inspector's More menu (Copy as Text, Share) |
-| `InspectorColumn` + `InspectorPanel` (macOS) | the trailing inspector's content column (top-leading, at most 500 pt wide, shared insets) and the faint grouped card each of its sections sits in; the header's panel draws no card, and inside a popover no panel does. The task and habit inspectors are both built from them |
-| `InspectorProperties` (macOS) | a task's or a habit's set fields as rows (icon, field name, value) with a strip of labeled actions for unset fields; a row opens its field's popover editor, or a native menu for short fixed choices |
-| `InspectorGlyphLabelStyle` (macOS) | the label of an inspector panel's title or reading (a habit's Progress, History and By Weekday titles and its Progress readings, and the task inspector's Checklist and Notes titles): the glyph centered in a column as wide as the widest symbol of its face (`.inspectorPanelTitle` 20 pt, `.inspectorReading` 16 pt), on the title's first baseline, so sibling titles start on one edge whatever their symbols' widths |
-| `InspectorActionChip` (macOS) | the face of an action in an inspector's header row: a small semibold symbol and an optional short title in the primary color on a quiet fill, as tall as the row's tallest control (the row sizes itself to its content); the task inspector's Start, Defer and overflow controls and the habit inspector's overflow control wear it, a menu through the button menu style with the plain button style and no indicator; `isActive` draws a toggle's on state in the accent |
+| `InspectorColumn` + `InspectorPanel` (macOS) | the trailing inspector's content column (top-leading, at most 500 pt wide, shared insets) and the faint grouped card each of its sections sits in; the header's panel draws no card, and inside a popover no panel does. The task, habit and event inspectors are built from them |
+| `InspectorProperties` (macOS) | a task's or a habit's set fields as rows (icon, field name, value) with a strip of labeled actions for unset fields; a row opens its field's popover editor, or a native menu for short fixed choices. `InspectorFactRow` gives a fact that opens no editor, such as an event's time, the same columns |
+| `InspectorGlyphLabelStyle` (macOS) | the label of an inspector panel's title or reading (a habit's Progress, History and By Weekday titles and its Progress readings, the task inspector's Checklist title, and the Notes title of the task and event inspectors): the glyph centered in a column as wide as the widest symbol of its face (`.inspectorPanelTitle` 20 pt, `.inspectorReading` 16 pt), on the title's first baseline, so sibling titles start on one edge whatever their symbols' widths |
+| `InspectorActionChip` (macOS) | the face of an action in an inspector's header row: a small semibold symbol and an optional short title in the primary color on a quiet fill, as tall as the row's tallest control (the row sizes itself to its content); the task inspector's Start, Defer and overflow controls, the habit inspector's overflow control, and the event inspector's Join Meeting, Edit and overflow controls wear it, a menu through the button menu style with the plain button style and no indicator; `isActive` draws a toggle's on state in the accent |
 | `TaskDetailChoiceRow` (macOS) | a one-click choice in an editor: a title, an optional trailing detail, a hover fill, and an accent title with a checkmark when it is the current value |
 | `MobileFieldChip` (mobile) | a one-tap choice in a field editor (the quick days, the length presets): a neutral `.bordered` capsule with primary text, and the system `.borderedProminent` accent fill while it names the field's current value, with the selected trait for VoiceOver; the weekday pills of a habit's cadence wear the same on and off look |
 | `TaskDetailMonthCalendar` (macOS) | the month grid of every day field: round 32 pt day cells, the chosen day filled with the accent, today's number accent-colored, neighbouring months dimmed, `LorvexIconButton` arrows |
-| `CreationSheetLayout` + `CreationSheetHeader` (macOS) | the create and edit sheet: a small centered action title, the thing being made as a live preview (icon tile in its color, opening the icon and color picker; the name typed beside it), the remaining fields as a grouped form, then Cancel and the confirm button |
+| `CreationSheetLayout` + `CreationSheetHeader` (macOS) | the create and edit sheet: a small centered action title, the thing being made as a live preview (icon tile in its color, opening the icon and color picker; the name typed beside it), the remaining fields as a grouped form, then Cancel and the confirm button. An event, which has a color and no icon, leads with `CalendarEventSheetHeader`: a bar in its color beside its title and location. Delete, where a sheet offers it, stands at the footer's leading edge |
 | `MobileCreationHeader` (iOS) | the first row of the list and habit sheets, with no card behind it: a 56 pt live preview tile in its color with a pencil badge that opens the color and icon choices in a popover (`MobileIconColorPicker`), the name typed beside it in the detail-title face (wrapping rather than truncating), and a second line for the description or encouragement; the remaining fields are grouped sections below. At accessibility text sizes the tile sits above the text, and the badge stays at its default size. A create sheet puts the cursor in the name as it opens |
 | `mobileSheetTitle` (iOS) | the inline title of every sheet with a Cancel button: the system's headline size while it fits between the two bar buttons, the page-label size when only that fits, and two lines of the page-label size otherwise, in a title area two lines tall and capped at the default text size, so a long translation is never cut short with an ellipsis; the navigation title is still set for VoiceOver |
 
@@ -637,7 +842,10 @@ expand it and open any row's visible menu with a pointer, touch or VoiceOver.
 Settings copy that explains a control is a `Section` footer, never a
 secondary-text row inside the card. A control that needs its own explanation
 gets its own group so the footer sits directly under it, and a group whose
-only row already names the setting carries no header.
+only row already names the setting carries no header. On the Mac the footer's
+content sits in `FormFooter`: macOS 15 draws a bare footer in the body font and
+label color against the trailing edge. `script/verify_design_tokens.py` rejects
+a footer without it.
 
 A settings row that holds a value or a switch is plain text, with no leading
 glyph: the control at its trailing edge already says what kind of row it is,
@@ -704,8 +912,8 @@ that hides two items behind an extra hover.
   use one leading period-navigation item sized by the available window space.
   The step arrows and current-period action lead the date and stay in place
   as the range changes. When the space contracts, the actions use icons with
-  full help and VoiceOver labels. Calendar shows the period below its title
-  when the picker uses an icon. The native
+  full help and VoiceOver labels. Calendar's page
+  title is the period itself, so its toolbar has the date button without a date. The native
   search item narrows and then becomes a magnifying-glass button when space is
   tight; Find (⌘F) opens and focuses search within the same width budget, and
   Escape clears/exits search.
@@ -769,8 +977,8 @@ that hides two items behind an extra hover.
   `MobileCalendarWeekOverlapTests` and run `WeekOverlapTests` with fresh
   simulator sample data. See Apple's [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
   guidance, consulted 2026-12-12.
-- **Month and its agenda.** In a compact, upright layout the month heading
-  folds the grid to one week. Keep the selected date, its marks and actions,
+- **Month and its agenda.** In a compact, upright layout the trailing
+  arrow folds the grid to one week. Keep the selected date, its marks and actions,
   and the agenda's reading position. Start folded at accessibility text sizes.
   Page horizontally on the dates, scroll vertically in the agenda, and reset
   the list to its first entry on a new date. Keep the full grid beside the
@@ -807,7 +1015,8 @@ that hides two items behind an extra hover.
   configured Today widget shows, "Habits", "Progress"), except where the lead
   task's ring or the all-clear seal stands at the top-left of the small Today
   widget. A task's circle completes it in place and takes its priority's
-  tint; the lead's ring fills while its time runs. Medium Today keeps a row
+  tint. The lead's ring fills while its time runs. Keep the center empty
+  until completion. Tapping the title opens that task. Medium Today keeps a row
   for the current or next timed event, or an all-day event when no timed
   event remains. Large Today keeps its agenda order. Both show the agenda
   when it is the only thing left on Today. A widget scoped to a list shows
@@ -825,7 +1034,8 @@ that hides two items behind an extra hover.
   passes a numeric corner radius, names a fixed-direction glyph
   (`chevron.left`, `arrow.right.to.line`) where a mirroring `forward` /
   `backward` form belongs, trims a circle into a progress arc instead of
-  using `LorvexProgressArc` (§6), or passes a literal animation curve where a
+  using `LorvexProgressArc` (§6), leaves a Mac form's footer outside
+  `FormFooter`, or passes a literal animation curve where a
   `LorvexDesign.Motion` token belongs (§9). The exception list is in the
   script and is the complete inventory of intentional literals.
 - Visual verification is part of every UI change. iOS runs headlessly in the
@@ -1671,7 +1881,7 @@ iPhone, and iPad share them with their own copy tables.
 | Part | What it is | Component |
 |---|---|---|
 | Ground | the page background itself; the header, briefing, and wells sit directly on it | — |
-| Task list | every task the day holds, in one list with no section headers; a timed task's time leads its metadata line, after the hand-off marker of a task handed to the assistant, status chips ("Until 3:00 PM", "Started", "Pushed 3 times") sit under its title, and the current task leads with a heavier title | `LorvexTaskRow` (macOS), `MobileActionTaskRow` (iOS), `LorvexTaskRowChip` |
+| Task list | every task the day holds, in one list with no section headers; its facts line starts with Started, Blocked or the hand-off marker and goes on with a timed task's time, how often it was pushed and its deadline, and the current task leads with a heavier title | `LorvexTaskRow` (macOS), `MobileActionTaskRow` (iOS), `LorvexTaskRowChip` |
 | Labels | a row's estimate and tags on one line; the last ones drop whole when the line runs out of room, never cut to "w…" | `LorvexWholeLabelsLine` |
 | Ring | a task's circle grown into a timer; it fills as a running time passes, and is also the Done control (the menu bar panel, the task detail) | `LorvexTaskRing` |
 | Well | one question for the user with one verb: today is overbooked ("Move to Tomorrow"), or suggested times wait ("Use These Times"); the button moves under the words where they would not fit beside it | `LorvexDecisionWell` |
@@ -2091,6 +2301,15 @@ Run `bash script/verify_swift.sh --no-parallel --filter 'QuickCapture|MacQuickAd
 Also type a second line during the first receipt and wait past its original
 dismissal time before pressing Return again. Verify both titles in Inbox.
 
+### Quick Capture in the Mac menu bar
+
+Use the same writing surface, Add action and confirmation as the shortcut
+window. Keep the schedule open after a capture. The receipt takes the place
+of the prompt so the next keystroke goes straight into the next task.
+A failed line returns with its corrections. If the user is already typing,
+put the earlier line in Unsent drafts. Keep these drafts for the current app
+session, separate from the shortcut window and the main window.
+
 ### 2026-12-15 · Writing a daily review on Mac
 
 Keep the first line in place while the person writes. Reserve the
@@ -2421,8 +2640,8 @@ its assistant notes intact. The handoff and its request end together.
 Bind each action to the task and handoff the person saw. A stale menu must
 not clear a newer request or reply. Test this after importing a competing
 change, and check the reply controls together at large text sizes.
-Run StartedTaskChecklistTests/testReturnedTaskMarksReadWithoutCompletingIt
-on a fresh simulator with TEST_RUNNER_LORVEX_READ_REPLY_FIXTURE=1.
+StartedTaskChecklistTests/testReturnedTaskMarksReadWithoutCompletingIt
+checks that marking a reply as read leaves the task open.
 See Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
 and [Context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus)
 guidance, checked December 16, 2026.
@@ -2485,7 +2704,7 @@ CalendarWeekTests.testSearchExplainsANoteMatchAndClearsItOnNewQuery.
 Revisit if a real result still requires opening several events to tell
 them apart, or a search shows content for a previous query.
 
-### 2026-12-16 · Cancel while editing a task on iPhone or iPad
+### 2026-12-16 · Cancel in an editor
 
 A swipe down already protected a changed task, but a tap on Cancel
 could silently lose a paragraph. Use the same alert for Capture and
@@ -2496,9 +2715,18 @@ Ask on Cancel for a changed title or note and for a new tag, including
 one still in the entry field. Unchanged text and picker-only changes
 keep a one-tap exit. A swipe still protects all unsaved changes.
 
+The same holds in every sheet with words of its own: an event's title,
+place and notes, a list's name and description, a habit's name and
+encouragement, a memory. `MobileDraftCancelButton` is the button for it on
+iPhone and iPad. On the Mac, `DraftSheetFooter` asks for Cancel and for
+Escape, which is pressed by accident more easily than a button; a second
+Escape keeps editing.
+
 Check both exits with the keyboard up in TaskPlanningTests, then reopen
 the task to verify its original notes. Keep the priority-only cancel
-test. Revisit if writing is lost or someone has to confirm a clean exit.
+test. `EditSheetDismissGuardTests` and `DraftSheetCancelTests` hold what
+counts as writing. Revisit if writing is lost or someone has to confirm a
+clean exit.
 
 ### 2026-12-20 · Reading and editing a task
 
@@ -2628,6 +2856,23 @@ See Apple's [Menus](https://developer.apple.com/design/human-interface-guideline
 and [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
 guidance, checked December 20, 2026.
 
+### 2026-12-24 · Correcting a past check-in on iPhone
+
+- At 375 points with the older 20-point page margins, the card left 307
+  points for seven 44-point dates. Let the outer targets use part of the
+  card padding. Keep the actions aligned with the rest of the card. Use
+  a date menu in a narrower pane or at accessibility sizes. Selecting a
+  date never records a check-in.
+- On the SE simulator the first pass split “Complete” across two lines at
+  the largest text size. Drop the decorative action symbols at these sizes.
+  The menu already names the day, so the actions need no second heading.
+- The first pass also repeated a partial count in the week, the stepper
+  and a dial. Read the selected count at the stepper. When correcting
+  yesterday, keep today's partial count under today's date if it fits.
+  Keep a ring for a wider count and the full reading for VoiceOver.
+  MobileHabitDayTests checks the older margins. HabitDayTests checks
+  touch areas, switching dates, and correcting one count at a time.
+
 ### 2026-12-20 · An unsuccessful search on Mac
 
 - Try `-uiPreviewSearchMiss Overnight` at 1000 × 600. Tasks, Calendar,
@@ -2658,3 +2903,640 @@ guidance, checked December 20, 2026.
 See Apple's [Searching](https://developer.apple.com/design/human-interface-guidelines/searching)
 and [Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields)
 guidance, consulted December 20, 2026.
+
+### 2026-12-22 · One set of columns for every Mac page
+
+- In a 1440 pt window the titles of Today, All Tasks, Habits, Review and
+  Memory started at five different places, and rows sat 14 pt to the right
+  of the title above them once the pane passed 1180 pt. Two lanes centered
+  themselves, so opening an inspector also moved every row. Put the page's
+  edge, marks and text on `WorkspaceTaskColumns` and keep lanes leading.
+- Rows lost 8 pt of height and the sidebar went from 44 to 28 pt a row, the
+  system's own size. Settings' sidebar uses the same row. The list's name
+  now ends the row, so a glance down the edge reads one column.
+- A header drew the bar material above a page of a fixed color. Dark mode
+  tints that material with the desktop, which cut Habits, Lists and Memory
+  in two. The page's container draws the one surface; headers draw none.
+- To check: run the tour in both appearances up to Memory, then compare the
+  first text on each page. Open the inspector in All Tasks: only the
+  trailing edge should move. Hover a row, then select two, and confirm the
+  actions stay beside the list's name.
+
+### 2026-12-22 · The same facts about a task on every screen
+
+- One deadline read "in 3d" with a calendar on All Tasks, "Due Thursday"
+  with no mark once the task had a planned day, "3d ago" with a clock in the
+  table and "Due 3 days ago" in Review. The planned day used the calendar
+  too. `LorvexTaskFactsLine` is now the one line under a title on Mac and
+  iPhone: the calendar is the day it is planned for, the flag its deadline.
+- The planned day is a label ("Tomorrow · 9:00 AM"), not a sentence
+  ("Planned for tomorrow"). A task planned for the day it is due shows the
+  deadline alone, unless the plan has a time. A deadline counts back for a week ("Due 3
+  days ago") and is a weekday or a date otherwise.
+- Started, Blocked and Pushed were filled capsules on a line of their own,
+  the heaviest thing on the row after the title. They are facts now, so a
+  row is never more than a title and that line.
+- Review's rows drew a gray circle for every task, put the date at the far
+  end of the title and ended with a chevron on iPhone. They have the priority
+  circle and the facts line under the title, like every other row, and an
+  overdue deadline is red there too.
+- Every length reads in hours and minutes. A 90-minute estimate no longer
+  reads "90 min" beside a total of "2 hr 30 min".
+- To check: put a task with a planned day, a deadline and an estimate beside
+  itself in Today, All Tasks, its list, the table, a search and the iPhone;
+  the words and marks should be identical. Repeat in German and at the
+  largest text size.
+
+### 2026-12-22 · A calendar where color means something
+
+On the Mac the week was mostly blue: dashed blue outlines and washes for every
+task, a blue bar under each busy day, blue for the current task, the selected
+one and today. Nothing blue stood out, and a month of tasks was a page of
+dashed boxes.
+
+- A task is a plain card with a thin outline and its row's circle, in its
+  priority's color. Events keep their calendar's color. The accent marks
+  today, the running task and the selected one, on both platforms.
+- In a month a task is its circle and title, without a box. On the Mac the
+  circle completes it.
+- A day that is not today has a gray load bar.
+- The page's title is the period ("December 2026", "Tuesday, December 22").
+  It said "Calendar", beside a sidebar that already does, while the date sat
+  small in the toolbar.
+- One day has no column header of its own. Its blocks originally stopped at 720 pt with
+  room for six side by side. They ran the window's width, so a title and its
+  end stood a hand apart.
+- An event's text clears its rail by 5.5 pt instead of 1.5.
+
+Compare `calendar`, `calendar-day` and `calendar-month` from the Mac tour and
+`calendar-week` and `calendar-month` on iPhone, in both appearances.
+
+### 2026-12-22 · A task page on iPhone that is edited where it stands
+
+A pencil opened an Edit Task form that repeated every field of the page behind
+it under other names, and a green Complete button sat in the toolbar over a
+bar that said "Task". Correcting one word took five taps.
+
+- The title and the notes are written on the page. Leaving the field saves,
+  Return ends the title, an emptied title keeps the old name and emptied notes
+  go away. While someone writes, More gives way to Done.
+- The Edit Task form is gone. Each field already had its own editor, and Add
+  Detail now offers notes too.
+- The circle beside the title completes the task, as it does in every list,
+  and reopens a finished one. A someday task offers Move to Open where an open
+  one offers Start.
+- The bar is empty under the headline and shows the task's own title once that
+  has scrolled away, so the back menu names it too.
+- After an assistant's reply its text stands under one heading, not two. The
+  second returns only beside the person's request.
+
+Compare `task-detail`, `task-writing`, `tasks+task-detail` and
+`lorvex://findtask/<title>` for a someday, finished and answered task, on
+iPhone and in the iPad's split. `testWriteTheTitleAndNotesOnTheTaskPage`
+writes both and leaves without pressing Done.
+
+### 2026-12-22 · Toolbars in the system's ink, and an iPad that uses its width
+
+The app tinted its whole tree in the accent, so every glyph in every iPhone
+and iPad bar was blue, and Capture, the one that matters, looked like the rest.
+
+- Bars draw their glyphs in the label color, as the system's own apps do. On
+  systems that can fill one bar item, Capture is it.
+- On iPad the Day / Week / Month switch had a full-width row of its own above
+  the grid. It stands in the grid's header row, so the grid starts there.
+- Habits and Memory open on their first item in a wide window. The right half
+  of the screen was empty until something was tapped.
+- "Up next" is one line when it fits.
+- A list without a symbol is a folder, as on the Mac. It drew Inbox's tray,
+  so two different lists looked like Inbox.
+- Event times and the labels of an event's page use `Palette.taskMetadata`.
+  They measured 3.1:1 and 3.4:1 on their backgrounds.
+- An assistant's reply has the assistant's own symbol wherever it appears.
+
+Compare `calendar-week`, `habits`, `memory`, `lists` and `today` on iPad and
+iPhone, in both appearances.
+
+### 2026-12-22 · Lists, Settings and the menu bar on the Mac, finished
+
+A list's card carried a tile, a name, a sentence of counts, a progress bar and
+a menu button, and its tasks had dots that looked like circles but did nothing.
+
+- A list is its icon, name, description and how many tasks are open. The
+  counts sentence and the bar are gone, and "…" appears under the pointer. The
+  previewed tasks have the working circle and the facts line of every other
+  task row.
+- The assistant's note on a task is a panel like the rest of the inspector,
+  under the assistant's symbol. It was a tinted card that outranked the
+  person's own notes.
+- The Repeat, Reminder and Waits on editors open under their own title. They
+  opened as bare controls.
+- A permission that is granted is drawn in plain ink. Only one that needs
+  something is colored.
+- Assistant Activity and the remote access details open from the same kinds
+  of row as the rest of Settings.
+- The button that returns to the current period says "Today" in both reviews.
+- The menu bar's headline and its list are computed for one instant, so
+  they cannot disagree about which events are over.
+
+Compare `lists`, `tasks-inspector-assistant`, `settings-mcpHost`,
+`settings-permissions`, `reviews-weekly` and `menubar`, in both appearances.
+
+### 2026-12-22 · First launch is one page, and the calendar asks for itself
+
+Welcome already took a first task, an assistant or an existing iCloud plan.
+Behind "Sync with iCloud" and then "Not Now" stood three more pages about
+permissions that most people never saw, and that explained features away from
+where they are used.
+
+- Setup is Welcome and the optional sync page. Not Now returns to Welcome.
+- The Calendar page offers the system calendar while the system has never been
+  asked for it: a strip under the title on the Mac, a card above the tab bar on
+  iPhone and iPad (`LorvexCalendarOffer`). Turn On asks for access, Not Now
+  hides the offer for good, and Settings keeps the switch.
+- Notifications are asked for with the first reminder, as before.
+- An assistant connects on the Mac. iPhone says so beside iCloud sync, the way
+  its work arrives there.
+
+Compare `setup-welcome`, `setup-cloudSync` and `calendar-offer` on iPhone, and
+`calendar` with `-uiPreviewCalendarOffer` on the Mac, in both appearances.
+
+### 2026-12-22 · The event inspector and sheet on Mac
+
+- The event inspector was white where its siblings are gray, ended in a
+  button bar, and set the time as its faintest line. Build it from the task
+  inspector's column, cards, chips and property columns. The date and the time
+  share one style. Delete moved into the More menu and still asks first.
+- The event sheet nested gray wells in a gray panel and explained what an
+  event is. It now has the habit sheet's layout. The location is typed under
+  the title, and a one-off event fits at the default size. Check
+  CalendarEventEditorLayoutTests after adding a row.
+- A read-only event offers Open in Calendar in place of Edit and has a lock on
+  its Calendar row. Compare `calendar-event`, `sheet-createEvent` and
+  `sheet-editEvent` with `habits-inspector` and `sheet-createHabit`.
+
+### 2026-12-22 · The command palette and the capture chips on Mac
+
+Return in the palette created a task even when the search had found the one
+typed, and the panel was a fixed 560 × 420 however little it held.
+
+- Return opens the best match. A new task leads only when nothing is found,
+  when the line holds a detail capture reads (a day, a time, a length, a list,
+  a tag, a priority, a repeat), or when three or more words are found only
+  across a task's notes and not together in any title. A title that contains
+  the whole line wins over a detail: "weekly review" opens the task of that
+  name. `CommandPaletteIntent` holds the rule. New Task stays pinned under the
+  matches, and ⌘Return creates from any row. A Return pressed before the
+  search answers waits for it.
+- When results take long enough to show provisional rows, replace the
+  magnifier with a progress indicator in the same space. Hide the Return
+  arrow until its destination is known. Keep ⌘Return on the capture row
+  because that choice is available immediately. A click or explicit capture
+  supersedes a waiting Return. Closing the sheet retires the choice.
+- Places whose name the line begins lead, then tasks, habits, events, and
+  places that hold it inside a word.
+- The panel is as tall as its rows, and scrolls past 392 pt. The system centers
+  a sheet, so a sheet that grew with its rows would move the field while
+  typing. The sheet keeps one size and is clear; only the panel's lower edge
+  moves. Rows keep room for a scroll bar that is always shown, so the trailing
+  column does not shift when a list overflows.
+- A task row says what other task rows say, in their order and with their
+  symbols. Its circle and its list sit on the title's line. A long title takes
+  a second line, or the word that matched could be cut off.
+- The pointer moves the highlight only when it moves. Rows that slid under a
+  resting pointer used to take the highlight, and with it Return.
+- First pass. The sheet's own card showed around the panel. Capture mixed
+  capsules, icons and bare gray words in one line. Give every detail one chip.
+- Second pass. "Adds …" led the chips, so they moved with each letter of the
+  title, and three details wrapped. Put the chips first and the title beside
+  the switch that keeps it as typed; both rows now start at one edge.
+
+Capture with `-uiPreviewPaletteOnly`, also with `-lorvexSeedStressData`. Check
+CommandPaletteIntentTests, CommandPaletteModelTests and CaptureChipTests.
+
+### 2026-12-22 · Habit, memory, capture and agenda pages on iPhone and iPad
+
+- Three detail pages kept their actions in three places: the task page in the
+  bar, the habit page in its header, and a memory in two colored buttons under
+  its text. A screen now has Edit and More in the bar and names itself there
+  once its headline has scrolled away (`mobileDetailScreenChrome`). A pane
+  shares the bar with its list, so the same two controls end its header.
+- Capture said what it had read three times: two chips, a bold sentence with
+  gray words, and a switch. Show each detail once. The title to be saved
+  is the switch's second line.
+- The agenda under the month grid, and the week's task and overlap lists, had
+  a wording and a weight of their own. They use the task row of every other
+  list, and an event has the bar in its calendar's color that Today and Review
+  give it.
+- The first-run card was as tall as half the screen, clear enough to read
+  Today's rows through, and empty below its last line on iPad. It fits its
+  content on a material.
+- On iPad, Today and Review grow to one width (`TextColumn.page`), the week's
+  chart is as wide as the cards under it, and Tasks no longer has a large title
+  at the window's edge beside a centered column.
+- A menu or a button in a list row takes touches on its label only. Let the
+  label reach the row's edges and give the space back outside the control, as
+  Add Detail and a calendar's task row do.
+- Notes stay in their editor until the task holds them. A save waits for
+  another change to the same task, and one that fails keeps the words on the
+  page.
+- A calendar row is spoken like every other task row: with its priority, and
+  with how long ago a deadline passed.
+
+Check TaskPlanningTests, HabitDayTests, WeekOverlapTests, CalendarWeekTests and
+FirstRunTests.
+
+### 2026-12-23 · What assistants did, in a window of its own on the Mac
+
+Settings > Diagnostics listed the log as eight English sentences with record
+identifiers in them, and Settings > Assistant had a sheet that knew only task
+edits.
+
+- One window lists every write by day in the app's language: the item's name in
+  primary ink, what happened to it and its kind on a facts line, and the time
+  at the trailing edge. A task is not named as a task, since most rows are one.
+- A row does one thing. It opens in place when there is something to compare
+  or several items to name; otherwise its button shows the item in the main
+  window. An item that is gone keeps its name and has no button.
+- It is a window, so it can stay beside an assistant's own window. The list
+  follows each write.
+- A batch is one row, however many tasks it changed. Its tasks are listed under it
+  with a chevron at the leading edge, since the trailing edge has the button to
+  the task, and each opens to the same comparison as a single edit. **Undo All**
+  stands below them, where the names it applies to are in view.
+- In notes, descriptions and memory text, emphasize the changed passage in both
+  columns. Give it the same weight and fill on either side. Keep the text a
+  person wrote later and the saved result in ordinary type, separate from the
+  historical comparison.
+- Settings has one row that opens it, with how long the log is kept under it.
+
+Compare `assistant-activity`, `assistant-activity-event`,
+`assistant-activity-batch` and `settings-mcpHost`, in both appearances.
+
+
+### 2026-12-23 · Capture on iPhone and iPad
+
+The list and planned day open editors. A neutral background, a chevron and
+a 44-point target identify both. A duration, deadline or priority read from
+the sentence used to look equally tappable and push Notes behind the keyboard.
+Show these as a wrapping line of text with colored symbols, the same as in
+a batch preview. Keep the input above both rows as the sentence changes.
+
+Check the plain, filled and recurring captures in both appearances, and
+`TaskPlanningTests` for the order of typing, touch targets and batch preview.
+See [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
+and [Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields).
+
+### 2026-12-24 · Choosing a review period on iPhone and iPad
+
+- Opening Week directly on iPhone 17 placed the period switch at the
+  leading edge. Opening Day centered it. Search and Share now flank the
+  switch, including when Share appears only after loading the entry.
+- Review and Calendar share the same three paging targets. The middle one
+  returns to today. A review always ends on the chosen day, so show the
+  exact seven dates as a range above the calendar before committing. For
+  example, January 3 reaches back to December 28 of the previous year.
+- Keep a long date from moving either arrow. Above XL, put the controls on
+  their own line above the range. Show the year on historical daily links
+  and both years on a review spanning New Year.
+- Verify with MobileReviewPeriodTests, MobilePeriodPickerTests and
+  ReviewRecentDayTests. Compare the review and review-week captures on a
+  phone and a tablet, including a direct launch and a switch in the app.
+
+### 2026-12-24 · Switching tasks in the Mac inspector
+
+Reading a long note and selecting another task could leave the new title and
+close button above the pane. A different task opens at its title, as in the
+event and habit inspectors. A new revision of the current task leaves the
+reader in place. Check both paths in `TaskInspectorReadingTests` and typing
+across selections in `TaskNotesCompositionTests`.
+
+### 2026-12-24 · Choosing a day and list in Mac capture
+
+A plain title used to reveal neither control. Keep the calendar and folder
+together at the start of one line as soon as a title has content. The day
+shows the plan (including Today or No Date) and the folder names the
+destination. Only these editable values have chevrons. Leave the passive
+details to wrap after them. Show the title comparison only when there are
+words to interpret. The empty field and the confirmation stay one line.
+
+Compare the Mac palette tour stops quick-capture-plain, quick-capture-filed,
+quick-capture-clock, quick-capture-kept and quick-add-plain in both appearances.
+MacQuickAddTests checks that details grow away from the field at either edge.
+MacCaptureCorrectionTests checks the saved day and list against the preview.
+
+### 2026-12-24 · Opening a task from Today widgets
+
+- The small widget's lead was plain text. Check that tapping the title
+  opens the same task before and during its time slot. A decorative check
+  made an unfinished task read as selected. Verify both the empty center
+  and the button's accessibility state.
+- With the largest text, the open day could show only a count. Keep a
+  title and a separate completion button. Check the all-clear state too,
+  since its footer could be cut in half.
+
+Run `WidgetLinkTests` in the iPhone gallery. Compare the Today sheet in
+`WidgetGalleryRenderTests` and the Mac tour's `menubar-capture` in both
+appearances for the shared ring.
+
+### 2026-12-24 · Opening the first tasks on a previously empty day
+
+The iPhone showed three tappable tasks, then inserted a meeting above them.
+A tap aimed at the third opened the second. When the first tasks arrive
+with calendar changes, read the local day's appointments before showing
+the rows. Keep the week someone is browsing in Calendar. A failed agenda
+read must not prevent access to the tasks.
+
+Give the meeting in progress the same light tint and stronger time as in
+Schedule. Retain the word “Now” and the calendar's own mark. Keep the
+standalone and joined destinations at least 44 pt tall. Compare 14:10
+with 11:20 on the sample day, including larger text. Check both refresh
+paths in TodayFirstReadTests with the distant week held back, then open
+the third task and take it back in TodayScheduleButtonTests.
+
+### 2026-12-24 · Moving between dates on iPhone and iPad
+
+- Only Week exposed both arrows. Keep a stable group in every view.
+  Give the date the remaining space, abbreviating a month before wrapping
+  it. Keep its full spoken name. A narrow iPad column moves the mode
+  picker above the row. On a folded month, use the same weekday next or
+  previous week, as a swipe does.
+- In the first SE images, the tiny clock on the center button looked like
+  a time control. Show today's number in a calendar outline, even when
+  browsing next year. The same mark returns to the current journal week.
+
+Compare the December, January and folded January attachments from
+`CalendarWeekTests` with light Chinese iPad and dark German SE captures
+of `calendar`, `calendar-week` and `calendar-month`. Check the large text
+layout and a narrow iPad column in `CalendarHourScaleTests`.
+
+### 2026-12-24 · Reading counts on the iPhone and iPad Tasks home
+
+- On iPad the count for All sat closer to the next calendar icon than to
+  All. A large number above each title took space from lists. Plain inline
+  text made “Priority 2” sound like a level. Put a quiet count badge beside
+  each name and give VoiceOver the number with its localized task unit.
+- Measure the grid and place the links in one layout pass. Reserve space for
+  two digits while loading. On an SE, going from 7 scheduled tasks to 56
+  previously pushed Inbox down a row in the first badge design. Allow longer
+  counts to grow. Stack long translations together and use one column at
+  accessibility sizes.
+
+Compare the “Task collections” and “Large task collections” attachments in
+`TaskPlanningTests`. Capture the `tasks` route with and without
+`-lorvexSeedStressData` on an SE and check the position of Inbox.
+
+### 2026-12-24 · Comparing suggested times on Mac Today
+
+- The list proposed 1:30 PM while the adjacent clock still showed the same
+  task at 9:45 AM. Put a comparison above the clock when something would
+  change. Pin both views to the saved day's scroll anchor. Use the same
+  eligibility rules as acceptance, including tasks changed since planning.
+- In the first render, dashed boxes crowded a 15-minute title and a ring
+  looked actionable. A calendar mark and a dashed leading edge distinguish
+  a suggestion without relying on color. Opening one shows the saved task.
+  Keep the existing list comparison when there is no room for a second pane.
+
+Compare the Mac tour's `today-suggestion` at 1440 and 1010 points and in
+dark Chinese. Run `compareTwoClocksAndOpenTheRealTask` with
+`LORVEX_TEST_TODAY_RAIL=1` for the switch and block clicks.
+
+### 2026-12-24 · Adding the first and next tasks to a list
+
+- A new list sent the reader to a global plus. On iPad it also reserved
+  half the page for a detail that could never open. Give the invitation
+  the whole page once both active tasks and history are known to be empty.
+  Keep the list name and its menu visible.
+- Move Add a Task below the last row after saving. Keep it beside the
+  history links after the last open task is done. Search, batch selection
+  and history pages have their own purpose. A saved draft keeps its list.
+
+Check “Empty Studio”, “Studio with task”, “History” and “List archive” in
+`TaskPlanningTests`. Open Completed and go back on iPad with both zero
+and several open tasks. Check the empty Inbox on a small phone with large
+Chinese text.
+
+### 2026-12-24 · Choosing a task on iPad
+
+- Give the detail pane to the first task when both columns fit. Use a
+  tint and a short leading mark for the current row so its due date
+  and assistant state stay readable. VoiceOver reports the selection on
+  the title, separate from the completion control.
+- Each list and its history remember their own row. During batch selection
+  or when only history remains, center one list. Return to the chosen task
+  if it still belongs to the page.
+- Budget more space for both columns as body text grows. A narrow window
+  opens on the list. Only a deliberate choice travels into a detail page.
+
+Check `testWideListPreviewsTheFirstTaskAndKeepsMyChoiceThroughHistory`
+and `MobileTaskPaneLayoutTests`. Compare a full-width Inbox at standard
+and accessibility text sizes, including a long translated title.
+
+### 2026-12-24 · Reading a reply before marking it read on iPhone
+
+1. In `task-detail` at Accessibility L on iOS 26.5, German cut off the last word
+   of the sample reply. Plain and selectable text did it too. Removing the line
+   limit and fixing vertical size still showed an ellipsis. The read button
+   touched the divider and the follow-up action wrapped beside its symbol.
+2. Read the paragraph's line layout. Give a clipped paragraph another line.
+   At accessibility sizes, give both choices their own full-width target,
+   with the stronger fill for Mark as Read. Keep the compact pair at regular
+   sizes when it fits.
+
+Inspect “German reply before acknowledgement” in `StartedTaskChecklistTests`.
+Look for the end of the sentence including its period. The accessibility
+label alone can include words that were never drawn. Check “Large reply”
+for separate targets and “After reading” for the still-open task and its
+assistant context.
+
+### 2026-12-24 · Reading a day on the phone
+
+1. At 56 points per hour, a 45-minute task in the iPhone week showed
+   “Review the Q3 plannin…” even with a short last word. At 80 in Day,
+   the last meeting in the sample went under the tabs. The first task
+   also left a blank quarter hour above its title. Scrolling treated the
+   visible margin before the hour as though it were offscreen.
+2. Give a quarter hour 18 points in portrait and let it grow with the hour
+   labels. Keep the denser base in a short landscape window. The whole
+   timeline, including taps and drag distances, follows the same scale.
+   Reserve four caption lines before spending space on week padding. On
+   one day, set the title a step above the time and keep a short place
+   beside the full clock range only if both fit. A one-line meeting sits
+   in the middle. The visible margin now counts for scrolling titles.
+3. In a German week, “Sprint-Planung” still lost the last word with an
+   entire line free below it. Measure the two parts separately at a
+   hyphen between letters. Leave dates and nonbreaking hyphens alone.
+
+Compare `calendar` and `calendar-week` at 11:20 with `CalendarWeekTests`
+“Day at reading size” and “Day with larger text”. Check the 9:45 start,
+the last word in the week, and the address after opening Design review.
+Long titles can still shorten in a narrow week. Use the day or agenda for
+the full text.
+
+### 2026-12-24 · Reading and clicking a wide day on Mac
+
+In a 1080 pt calendar, clicking the same spot near the right edge at
+10:30 and 11:30 opened New Event over a meeting and a planned task.
+Only the blocks stopped at 720 pt. The hour lines and creation area
+continued across the window.
+
+- Use the whole lane for the appointment and the all-day strip. Limit the
+  text to the reading column. Keep the title, clock and room together at
+  the leading edge. A single appointment of at least half an hour has room
+  for the regular task title. Overlapping lanes and weeks keep smaller text.
+- A short meeting can fit its room on the same line. Drop the room before
+  the time or title would shorten. Keep the full address in the details.
+- In Day, the date above the grid opens the same agenda as a Week date.
+  Omit the arrow and button on an empty day.
+
+Compare the Mac tour’s `calendar-day` in a wide window and a crowded narrow
+one. `wideDayHitTargets` clicks two occupied times and a free one in the same
+column. `shortMeetingPlace` compares the rendered labels with and without a
+place. Revisit if a crowded day hides the identity of a meeting or the
+location obscures its time.
+
+### 2026-12-24 · Reading the iCloud choice on first launch
+
+With the largest accessibility size in German on a 402 × 874 point iPhone,
+the first point began 456 points down the screen under the pinned controls.
+The system still reported the text as hittable. Check the bounds and the
+rendered screen as well as whether a tap registers.
+
+- The three screens show the same day and the same checked task. The light
+  comes from Today's clock. The headings and privacy explanation have a
+  single translation per language. The device descriptions stay local to
+  each app.
+- Size the iPhone sheet to the explanation and actions. The actions
+  follow the last point in the same scroll. A separate footer obscured the
+  last line on iPhone SE even at the standard German text size. At
+  accessibility sizes, give the words the illustration and symbol columns’
+  space. Multiline work buttons keep their corners at these sizes.
+- On Mac, keep both choices below a scrollable explanation. Opening the
+  page has no effect on the sync preference or the first task draft.
+
+Check the two sync layouts in FirstRunTests, including a return to the
+draft and a single save. Use the setup-cloudSync tour on each platform.
+
+### 2026-12-24 · Reading a plan and a deadline together
+
+On iPhone and iPad, someone deciding when to work needs the deadline in
+sight. Give the dates adjacent, independent targets with their own names
+above the values. If either full phrase would be cut short, use two rows.
+A time range and the warning about planning after a deadline must stay
+readable. Leave the space to the work date when there is no deadline.
+
+Keep the full Add Detail menu. The note, checklist and reminder symbols
+alongside it only start missing items. At accessibility sizes the named
+menu choices take over. Check both layouts with task-detail-repeat,
+including adding a time and clearing the plan in TaskPlanningTests.
+
+### 2026-12-25 · Working with several Mac tasks
+
+Keep View Options and the search field still when a second row joins the
+selection. Show the number selected with the actions in the page header.
+While selecting search results, show one count, for the selection. Restore
+the match count when selection ends. Clear Selection and Cancel Tasks have
+different consequences. Give the former a direct exit and leave the latter
+behind the menu and its confirmation.
+
+Promote actions only when they apply to every row. In tighter panes, keep
+the same order with symbols and named help, then put the commands in the
+count menu. A destination that already contains every selected task would
+leave nothing to move. Still offer it for a selection from several lists.
+
+Check the tasks-selection and today-selection stops in the Mac tour. In
+MacSelectionBarTests check the short filtered header, a list with a long
+title and description, and the wide layout. Click Clear in each.
+
+### 2026-12-25 · Finding a task saved from Welcome
+
+At 08:10 on the sample iPhone day, the next meeting and morning routine
+leave two task titles in view. Saving a fourth task from Welcome changed
+the count but left its name offscreen. Keep the day in place and show
+Capture's confirmation after Welcome closes. Open uses
+the ID returned by the write, even when two titles match. On an empty
+Today, the inline form still gives its place directly to the saved row.
+
+Check the trip through the iCloud choice and back, then open the task,
+return to Today and scroll to its row. Dismissing the confirmation
+leaves the task in place.
+
+### 2026-12-25 · Reading Scheduled on iPhone and iPad
+
+Give each day one name and date. Keep deadlines visible even when they
+match the heading. An item planned for Friday can still be due Thursday.
+Show timed work in start order across page boundaries, using priority
+to break ties and order flexible work within the day.
+
+Reuse Calendar's trailing start and end times. They belong to the task's
+tap target, including in Select mode. Keep the completion circle separate.
+At accessibility sizes, give the title the full width and put the time
+below it. Keep the full spoken time range once in either layout.
+
+### 2026-12-25 · Identifying and reopening tasks
+
+Two tasks with the same title can belong to different lists. Give the
+row and its completion button the same list context on Today and across
+lists. Use the folder after the deadline, ahead of optional tags. Leave
+it out when the page already identifies the list. If work and deadline
+fall on the same day, show the time range and let the flag name the day.
+
+In Completed, let people read the titles without a line through every
+word. Keep the green check and use it to reopen the task. Group by the
+actual completion day in the workspace time zone, with the time below
+each title. Search keeps its result order and each result's own date.
+
+### Editing prerequisites on iPhone and iPad
+
+Add Detail offers Waits On until the first link is saved. Its section then
+owns Edit, directly below the explanation for an unavailable Start. Keep
+the circle, the linked title and Edit independent. They change completion,
+open the other task and change the links respectively. The same title,
+list and due information identify a task when picking, removing or opening
+it. An unresolved link shows a placeholder while loading, then Unavailable
+if missing. Keep it removable without displaying storage identifiers.
+
+Check a blocked task, the last link removed, Cancel after adding a second
+link, and a completed prerequisite reopened. Revisit if a saved link is
+hard to change or a list or status differs between the three views.
+
+### 2026-12-25 · Planning from the Mac calendar
+
+Two tasks with the same title looked identical even when different notes
+matched the search. Show the match under the title and let the list flow
+with the facts. Keep the estimate there too, ahead of optional tags. The
+question at this width is whether the work fits in a gap.
+
+Use the dates in view for Plan Task. Week reads in column order and Month
+groups dates by the rows already on screen. A shortcut and its date share
+a line when both would be in the same menu. Keep the four shortcuts within
+one menu in Month. Check a cross-year week, a search that matches only notes,
+and Undo after the last result leaves the column.
+
+### 2026-12-25 · Checking in from a habit on Mac
+
+The only named action on an open daily habit was Skip Today. Checking in
+required recognizing the icon as a button. Keep that shortcut and lead with
+Check In. The first pass used Complete Today, which moved Skip Today to a
+second line in the standard English inspector. Check In keeps the two actions
+side by side and leaves the details below in place when the habit is done.
+Keep the full date scope in help and speech.
+
+Put Undo at the trailing edge, clear of the check-in target. Continue to
+show a weekly or monthly count even when today is done or skipped. Keep
+the stepper for a daily count above one. When translations need more space,
+move the second action below the first and let its words wrap.
+
+### 2026-12-25 · Paging through daily entries on iPhone and iPad
+
+Reading the day before an old journal entry used to require opening the
+date menu, choosing Date, finding the adjacent day and confirming again.
+Use the same previous, today and next controls in Day and Week. Keep
+the date menu for direct jumps. The last page is today.
+
+Keep the heading in the journal typeface. Shorten the date before it
+competes with the controls. Keep the year outside the current year and
+speak the full date. At large text sizes give the controls their own row.
+Opening a recent day from a weekly entry starts in reading mode. Preserve
+that mode while paging through earlier entries. A writer changing days
+stays in the editor within the allowed dates. Save to the source day
+before moving, even when a second tap arrives during a write.

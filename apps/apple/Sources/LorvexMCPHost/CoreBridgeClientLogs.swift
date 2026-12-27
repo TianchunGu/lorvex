@@ -25,9 +25,6 @@ extension CoreBridgeClient {
       let entityID = entry.entityId.map { id in
         Value.string(entry.entityType == EntityName.memory ? SecurityFencing.fence(id) : id)
       }
-      let supportedOperation =
-        (entry.entityType == EntityName.task && (entry.operation == "update" || entry.operation == "defer"))
-        || (entry.entityType == EntityName.calendarEvent && entry.operation == "update")
       return .object([
         "id": .string(entry.id),
         "timestamp": entry.timestamp.map(Value.string) ?? .null,
@@ -38,8 +35,7 @@ extension CoreBridgeClient {
         "initiated_by": entry.initiatedBy.map(Value.string) ?? .null,
         "mcp_tool": entry.mcpTool.map(Value.string) ?? .null,
         // A candidate still needs a complete, eligible snapshot at undo time.
-        "undoable": .bool(
-          supportedOperation && entry.initiatedBy == "assistant" && entry.hasBefore && entry.hasAfter),
+        "undoable": .bool(entry.isUndoable),
       ])
     }
     // The changelog snapshot is an offset-paged stream with no precomputed
@@ -62,10 +58,19 @@ extension CoreBridgeClient {
     switch result.subject {
     case .task(let task):
       value["entity_type"] = .string("task")
-      value["task"] = Self.taskValue(from: task)
+      value["task"] = Self.writtenTaskValue(task)
     case .calendarEvent(let event):
       value["entity_type"] = .string("calendar_event")
       value["event"] = Self.calendarEventValue(from: event)
+    case .list(let list):
+      value["entity_type"] = .string(EntityName.list)
+      value["list"] = Self.listValue(from: list)
+    case .habit(let habit):
+      value["entity_type"] = .string(EntityName.habit)
+      value["habit"] = Self.habitValue(from: habit)
+    case .memory(let memory):
+      value["entity_type"] = .string(EntityName.memory)
+      value["memory"] = SecurityFencing.fenceMemoryKey(Self.memoryValue(from: memory))
     }
     return .object(value)
   }

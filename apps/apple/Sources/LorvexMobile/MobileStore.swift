@@ -60,6 +60,7 @@ public final class MobileStore {
   /// day change. A user choosing another date always wins.
   @ObservationIgnored var focusedJournalDate: String?
   @ObservationIgnored var reviewDaySelectionID = 0
+  @ObservationIgnored var pendingReviewDate: String?
   /// A dated link must reveal its entry even when it points to the already-selected day.
   var reviewLinkPresentationID = 0
   public internal(set) var dayReviewEvidence: DayReviewSummary?
@@ -76,10 +77,13 @@ public final class MobileStore {
   public var isSuggestingDayTimes: Bool { dayTimesSuggestionID != nil }
   public internal(set) var isSavingDayTimes = false
   var dailyReviewSave: (edit: DailyReviewDraftWrite, task: Task<Bool, Never>)?
+  @ObservationIgnored let openWriting = MobileOpenWriting()
   public var isSavingReview: Bool { dailyReviewSave != nil }
   public internal(set) var memory: MemorySnapshot?
   public internal(set) var selectedMemoryKey: MemoryEntry.ID?
   public internal(set) var lists: ListCatalogSnapshot?
+  /// Why Today could not be read, while no day is held (``holdsNoDay``).
+  var todayLoadFailure: String?
   /// Monotonic guard for `loadDailyReviewDraft`. Bumped only by the loader, so
   /// the latest load owns both the commit and the loading flag even when
   /// `selectedReviewDate` is moved by a background refresh (`loadLocalSurfaces`)
@@ -177,6 +181,14 @@ public final class MobileStore {
   /// the month grid shows). The mode's view clears it once it has opened
   /// there.
   var calendarPendingDayKey: String?
+  /// Words the Tasks home takes over as its search when it next appears.
+  var pendingTaskSearch: String?
+  /// The event a link opened, shown over the calendar until it is closed.
+  var calendarLinkedEvent: CalendarTimelineEvent?
+  var calendarLinkFailure: EventLinkFailure?
+  @ObservationIgnored var calendarLinkRequest: UUID?
+  @ObservationIgnored var calendarEditorOpen = false
+  @ObservationIgnored var deferredEventID: String?
   public var calendarDraft: MobileCalendarDraft
   public internal(set) var isMutatingCalendarEvent = false
   public internal(set) var isExportingCalendarICS = false
@@ -205,11 +217,9 @@ public final class MobileStore {
   public internal(set) var lastHabitReminderScheduleReport: TaskReminderScheduleReport = .disabled
   public var badgeEnabled: Bool
   /// Mirrors the local `setupCompleted` flag `MobileSetupWizard` writes.
-  /// `rescheduleReminders` uses it (via `ReminderOnboardingGate`) to withhold
-  /// the very first background reminder re-plan's authorization request until
-  /// the wizard's own Notifications row has had its chance, or setup
-  /// completes. Flipped by `LorvexMobileStoreRootView`'s wizard-completion
-  /// handler.
+  /// `rescheduleReminders` uses it (via `ReminderOnboardingGate`) to keep the
+  /// system's notification prompt from opening over the welcome page. Flipped
+  /// by `LorvexMobileStoreRootView`'s wizard-completion handler.
   public var isSetupCompleted: Bool
   /// True while one habit write runs, including the reads that show its result.
   /// Habit controls disable on it, and a write that starts while it is set is
@@ -241,7 +251,11 @@ public final class MobileStore {
   /// (``InboundReloadScope/refreshesReviewReads(_:)``).
   public internal(set) var reviewReadRevision: UInt64 = 0
   public var taskDetailRecurrenceDraft = TaskRecurrenceEditorDraft()
-  public var selectedTab: MobileTab
+  public var selectedTab: MobileTab {
+    didSet {
+      if oldValue == .calendar, selectedTab != .calendar { clearEventLink() }
+    }
+  }
   public var routePath: [MobileRoute]
   /// Navigation path for the Tasks tab's `NavigationStack`, so a programmatic
   /// open (e.g. keyboard-driven) pushes detail here without teleporting to the
@@ -260,6 +274,8 @@ public final class MobileStore {
   /// failure it reports recovers (``clearRefreshFailure()``): another action's
   /// success never clears it, so an alert is not dismissed before it is read.
   public var errorMessage: String?
+  /// The open sheets that show ``errorMessage`` themselves, the topmost last.
+  var sheetsShowingErrors: [UUID] = []
 
   /// The message of the refresh failure already shown in the root alert. A
   /// refresh runs on its own (foreground, sync, push), so the same failure is
@@ -278,6 +294,8 @@ public final class MobileStore {
   public var databaseRecoveryMessage: String?
 
   /// The exact recovery notice last presented, used for dismissal and deduplication.
+  /// The daily backup the notice offers to restore, when there is one.
+  @ObservationIgnored var databaseRecoveryBackup: LorvexDailyBackup?
   @ObservationIgnored var presentedDatabaseRecoveryNotice: DatabaseRecoveryNotice?
 
   /// Explicit refresh callers share the result of every overlapping CloudKit pass.
@@ -294,6 +312,8 @@ public final class MobileStore {
 
   /// Serializes reminder reads, notification replacement, and delivery receipts.
   @ObservationIgnored let reminderReplanFlight = RefreshSingleFlight<Void>()
+
+  @ObservationIgnored let searchUpdates = MobileSearchUpdates()
 
   /// Coalesces the best-effort surfaces a habit write refreshes once it has
   /// committed: the widget snapshot and the reminder plan. A write that lands
@@ -315,6 +335,9 @@ public final class MobileStore {
   let taskReminderScheduler: any TaskReminderScheduling
   let habitReminderScheduler: any HabitReminderScheduling
   let widgetSnapshotPublisher: any MobileWidgetSnapshotPublishing
+  let taskSearchIndexer: any TaskSearchIndexing
+  let contentSearchIndexer: any ContentSearchIndexing
+  let clearDeliveredNotifications: @Sendable () async -> Void
   let setBadge: @Sendable (Int) async -> Void
   /// Live `UNUserNotificationCenter` authorization read, injected so tests can
   /// script the OS decision deterministically instead of depending on the
@@ -404,6 +427,9 @@ public final class MobileStore {
     habitReminderScheduler: any HabitReminderScheduling = NoopHabitReminderScheduler(),
     widgetSnapshotPublisher: any MobileWidgetSnapshotPublishing =
       NoopMobileWidgetSnapshotPublisher(),
+    taskSearchIndexer: any TaskSearchIndexing = NoopTaskSearchIndexer(),
+    contentSearchIndexer: any ContentSearchIndexing = NoopContentSearchIndexer(),
+    clearDeliveredNotifications: @escaping @Sendable () async -> Void = {},
     setBadge: @escaping @Sendable (Int) async -> Void = { _ in },
     badgeEnabled: Bool = true,
     isSetupCompleted: Bool = true,
@@ -434,6 +460,9 @@ public final class MobileStore {
     self.taskReminderScheduler = taskReminderScheduler
     self.habitReminderScheduler = habitReminderScheduler
     self.widgetSnapshotPublisher = widgetSnapshotPublisher
+    self.taskSearchIndexer = taskSearchIndexer
+    self.contentSearchIndexer = contentSearchIndexer
+    self.clearDeliveredNotifications = clearDeliveredNotifications
     self.setBadge = setBadge
     self.badgeEnabled = badgeEnabled
     self.isSetupCompleted = isSetupCompleted

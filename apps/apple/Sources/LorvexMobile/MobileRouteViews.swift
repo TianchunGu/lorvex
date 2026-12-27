@@ -9,7 +9,8 @@ struct MobileStoreRouteView: View {
   @Bindable var store: MobileStore
   /// Only the Tasks stack can return a scoped search to its own home.
   var broadenSearch: (@MainActor (String) -> Void)? = nil
-  @State private var failedRouteTaskIDs: Set<LorvexTask.ID> = []
+  @State private var taskFailure: (id: LorvexTask.ID, missing: Bool)?
+  @State private var retryCount = 0
   @State private var failedRouteHabitIDs: Set<LorvexHabit.ID> = []
   @State private var editingHabit: LorvexHabit?
   @State private var editingMemoryEntry: MemoryEntry?
@@ -20,11 +21,13 @@ struct MobileStoreRouteView: View {
     let taskID: LorvexTask.ID
     let revision: UInt64
     let isActive: Bool
+    let retry: Int
   }
 
   var body: some View {
     routeContent
       .mobileReadableWidth()
+      .belowNavigationBar()
   }
 
   @ViewBuilder
@@ -33,7 +36,6 @@ struct MobileStoreRouteView: View {
       switch route {
       case .capturedTasks(let receipt):
         MobileCapturedTasksView(receipt: receipt, store: store)
-          .belowTaskNavigationBar()
       case .task(let id):
         Group {
           if let task = store.resolveTask(id) {
@@ -50,7 +52,7 @@ struct MobileStoreRouteView: View {
                 await store.addChecklistItem(taskID: task.id, text: text)
               },
               removeChecklistItem: { item in await store.removeChecklistItem(item) },
-              addReminder: { date in await store.addReminder(taskID: task.id, date: date) },
+              addReminder: { date in try await store.addReminder(taskID: task.id, date: date) },
               removeReminder: { reminder in
                 await store.removeReminder(taskID: task.id, reminder: reminder)
               },
@@ -60,33 +62,33 @@ struct MobileStoreRouteView: View {
               },
               tagSuggestions: store.knownTagSuggestions,
               searchDependencyCandidates: { query, excluded in
-                await store.dependencyCandidates(matching: query, excluding: excluded)
+                await store.dependencyCandidates(
+                  for: task.id, matching: query, excluding: excluded)
               },
               resolveDependencyTasks: { ids in await store.dependencyTasks(for: ids) }
             )
+            // Words being written belong to this task, also where a split
+            // shows another one in the same place.
+            .id(task.id)
             .onAppear {
               store.selectTask(task.id)
             }
-          } else if failedRouteTaskIDs.contains(id) {
-            MobileEmptyState(
-              icon: "questionmark.circle",
-              title: String(
-                localized: "route.task_not_found", defaultValue: "Task Not Found",
-                table: "Localizable", bundle: MobileL10n.bundle)
-            )
-            .detailPlaceholder()
+          } else if let taskFailure, taskFailure.id == id {
+            taskRecovery(id, missing: taskFailure.missing)
           } else {
             List {
               MobileDetailSkeleton()
             }
           }
         }
-        .belowTaskNavigationBar()
         // The task belongs to the whole route state machine, including the
         // not-found branch. A transient read failure or later peer recreation
         // therefore retries when the canonical task revision advances instead
         // of leaving this route permanently stuck on its error placeholder.
-        .task(id: TaskReadKey(taskID: id, revision: store.taskWorkspaceRevision, isActive: scenePhase == .active)) {
+        .task(
+          id: TaskReadKey(
+            taskID: id, revision: store.taskWorkspaceRevision, isActive: scenePhase == .active, retry: retryCount)
+        ) {
           // Incoming links can push the route before the scene resumes its
           // database. Becoming active retries from any visible route state.
           guard scenePhase == .active, !DatabaseSuspension.isSuspended else { return }
@@ -149,6 +151,7 @@ struct MobileStoreRouteView: View {
                 table: "Localizable", bundle: MobileL10n.bundle)
             )
             .detailPlaceholder()
+            .navigationTitle(Self.habitTitle)
           } else {
             // The list hasn't loaded yet, or a reload is confirming the target:
             // show a skeleton rather than a false "Habit Not Found". A peer/MCP
@@ -156,6 +159,7 @@ struct MobileStoreRouteView: View {
             List {
               MobileDetailSkeleton()
             }
+            .navigationTitle(Self.habitTitle)
           }
         }
         // Re-key on the observed presence of this habit, not just its id: if the
@@ -165,13 +169,6 @@ struct MobileStoreRouteView: View {
         .task(id: "\(id)|\(store.habits?.habits.contains(where: { $0.id == id }) == true)") {
           await loadRouteHabit(id)
         }
-        .navigationTitle(
-          String(
-            localized: "detail.habit", defaultValue: "Habit", table: "Localizable",
-            bundle: MobileL10n.bundle)
-        )
-        // The habit's own name is the headline of the content; the generic
-        // navigation title stays small so it does not compete with it.
         .toolbarTitleDisplayMode(.inline)
       case .workspace(let destination):
         MobileDestinationView(destination: destination, store: store)
@@ -213,13 +210,65 @@ struct MobileStoreRouteView: View {
   }
 
   private func loadRouteTask(_ id: LorvexTask.ID) async {
-    let isAvailable = await store.refreshTaskForRoute(id)
+    let result = await store.readRoutedTask(id)
     guard !Task.isCancelled, !DatabaseSuspension.isSuspended else { return }
-    if isAvailable {
-      failedRouteTaskIDs.remove(id)
-    } else {
-      failedRouteTaskIDs.insert(id)
+    switch result {
+    case .loaded: taskFailure = nil
+    case .interrupted: break
+    case .failed: taskFailure = (id, false)
+    case .missing: taskFailure = (id, true)
     }
+  }
+
+  private func taskRecovery(_ id: LorvexTask.ID, missing: Bool) -> some View {
+    let title =
+      missing
+      ? String(
+        localized: "route.task_not_found", defaultValue: "Task Not Found",
+        table: "Localizable", bundle: MobileL10n.bundle)
+      : String(
+        localized: "route.task_load_failed", defaultValue: "Couldn’t Load Task",
+        table: "Localizable", bundle: MobileL10n.bundle)
+    return ScrollView {
+      VStack(spacing: LorvexDesign.Spacing.l) {
+        if missing {
+          LorvexSearchIllustration()
+        } else {
+          MobileIconTile(symbol: "exclamationmark.triangle", tint: LorvexDesign.Palette.warning, size: 48)
+        }
+        Text(title, serifVoice: .panelSentence)
+          .accessibilityAddTraits(.isHeader)
+        if missing {
+          MissingTaskSearch { words in
+            store.searchInsteadOfMissingTask(id, for: words)
+          }
+          .id(id)
+        } else {
+          Button {
+            taskFailure = nil
+            retryCount += 1
+          } label: {
+            Label(
+              String(
+                localized: "common.try_again", defaultValue: "Try Again",
+                table: "Localizable", bundle: MobileL10n.bundle), systemImage: "arrow.clockwise"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          .buttonStyle(LorvexWorkButtonStyle())
+          .accessibilityIdentifier("mobileRoute.retryTask")
+        }
+      }
+      .multilineTextAlignment(.center)
+      .padding(LorvexDesign.Spacing.l)
+      .frame(maxWidth: .infinity)
+    }
+    .defaultScrollAnchor(.center, for: .alignment)
+  }
+
+  /// The bar's title until the habit is there to give its name.
+  private static var habitTitle: String {
+    String(localized: "detail.habit", defaultValue: "Habit", table: "Localizable", bundle: MobileL10n.bundle)
   }
 
   private func loadRouteHabit(_ id: LorvexHabit.ID) async {
@@ -239,42 +288,45 @@ struct MobileStoreRouteView: View {
   }
 }
 
-private extension View {
-  @ViewBuilder func belowTaskNavigationBar() -> some View {
-    #if os(iOS)
-      background {
-        if #unavailable(iOS 27) { TaskNavigationBounds() }
+private struct MissingTaskSearch: View {
+  let search: (String) -> Void
+  @State private var text = ""
+
+  var body: some View {
+    let prompt = String(
+      localized: "tasks.search.prompt", defaultValue: "Search tasks",
+      table: "Localizable", bundle: MobileL10n.bundle)
+    let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    HStack(spacing: LorvexDesign.Spacing.s) {
+      Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+      TextField(prompt, text: $text)
+        .textFieldStyle(.plain)
+        .multilineTextAlignment(.leading)
+        .autocorrectionDisabled()
+        #if os(iOS)
+          .textInputAutocapitalization(.never)
+        #endif
+        .submitLabel(.search)
+        .onSubmit { if !query.isEmpty { search(query) } }
+        .accessibilityAddTraits(.isSearchField)
+        .accessibilityIdentifier("mobileRoute.searchTasks")
+        .frame(minHeight: 44)
+      Button {
+        search(query)
+      } label: {
+        Image(systemName: "arrow.forward.circle.fill")
+          .font(.title2)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
       }
-    #else
-      self
-    #endif
+      .buttonStyle(.borderless)
+      .accessibilityLabel(prompt)
+      .accessibilityIdentifier("mobileRoute.submitSearch")
+      .disabled(query.isEmpty)
+    }
+    .padding(.leading, LorvexDesign.Spacing.m)
+    .padding(.trailing, LorvexDesign.Spacing.xs)
+    .frame(maxWidth: 360)
+    .background(.quaternary, in: Capsule())
   }
 }
-
-#if os(iOS)
-  /// On iOS 26 a pushed task screen can extend behind the visible bar
-  /// with a zero top safe area. Let UIKit size that screen below the bar
-  /// so the first saved task and the task detail title can be reached.
-  private struct TaskNavigationBounds: UIViewRepresentable {
-    final class LayoutView: UIView {
-      override func didMoveToWindow() {
-        super.didMoveToWindow()
-        guard window != nil else { return }
-        var ancestor = next
-        while let current = ancestor {
-          if let controller = current as? UIViewController, let navigation = controller.navigationController {
-            if controller.view.safeAreaInsets.top == 0, controller.edgesForExtendedLayout.contains(.top) {
-              controller.edgesForExtendedLayout.remove(.top)
-              navigation.view.setNeedsLayout()
-            }
-            return
-          }
-          ancestor = current.next
-        }
-      }
-    }
-
-    func makeUIView(context: Context) -> LayoutView { LayoutView() }
-    func updateUIView(_ view: LayoutView, context: Context) {}
-  }
-#endif

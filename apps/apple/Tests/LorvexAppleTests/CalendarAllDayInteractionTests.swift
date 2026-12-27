@@ -200,6 +200,141 @@
       }
     }
 
+    @Test("A long task keeps the completion target with its label and inside its own interval")
+    func scrolledTaskLabel() async throws {
+      var completions = 0
+      var nextBlock = 0
+      let grid = LorvexScrollView {
+        VStack(spacing: 0) {
+          LorvexCalendarBlockText(title: "Prepare the proposal", time: "09:00") {
+            Button {
+              completions += 1
+            } label: {
+              Image(systemName: "circle").frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+          .lorvexCalendarScrollingLabel(blockHeight: 240)
+          .frame(width: 220, height: 240, alignment: .topLeading)
+          .clipped()
+          .background(Color.blue.opacity(0.12))
+          Color.gray.opacity(0.2).frame(height: 240).onTapGesture { nextBlock += 1 }
+        }
+      }
+      .frame(width: 220, height: 120)
+      let host = Host(rootView: grid)
+      let window = NSPanel(
+        contentRect: NSRect(x: -16000, y: -16000, width: 220, height: 120),
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      window.contentView = host
+      window.orderBack(nil)
+      defer { window.orderOut(nil); window.contentView = nil }
+      host.layoutSubtreeIfNeeded()
+      let scroll = try #require(scrollView(in: host))
+      for distance in [0, 120, 240] {
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: distance))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        host.layoutSubtreeIfNeeded()
+        if let path = ProcessInfo.processInfo.environment["LORVEX_STRIP_CAPTURES"] {
+          try capture(host, "long-task-\(distance)", path)
+        }
+        let frame = scroll.convert(scroll.bounds, to: nil)
+        // Deliver one click in a single turn. Yielding between down and up can
+        // let another window test take focus or turn the click into a long press.
+        let down = ProcessInfo.processInfo.systemUptime
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+          let click = try #require(
+            NSEvent.mouseEvent(
+              with: type, location: CGPoint(x: frame.minX + 9, y: frame.maxY - 11), modifierFlags: [],
+              timestamp: type == .leftMouseDown ? down : down + 0.04, windowNumber: window.windowNumber,
+              context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+          window.sendEvent(click)
+        }
+        let expected = distance == 0 ? 1 : 2
+        let expectedNext = distance == 240 ? 1 : 0
+        #expect(
+          try await waitForUIState { completions == expected && nextBlock == expectedNext }, "Scrolled by \(distance)")
+      }
+      #expect(nextBlock == 1)
+    }
+
+    @Test("A wide day opens the occupied hour all the way across and still creates in free time")
+    func wideDayHitTargets() async throws {
+      let suite = "lorvex.day.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      defaults.set("day", forKey: "calendar.workspace.mode")
+      let core = try makeInMemoryCore()
+      let day = try #require(try await core.loadToday().logicalDay)
+      _ = try await core.createCalendarEvent(
+        title: "Planning", startDate: day, endDate: nil, startTime: "10:00", endTime: "11:00",
+        allDay: false, location: "Studio", notes: nil)
+      _ = try await core.createCalendarEvent(
+        title: "Critique", startDate: day, endDate: nil, startTime: "13:00", endTime: "13:30",
+        allDay: false, location: "Room 12", notes: nil)
+      let task = try await core.createTask(
+        .init(
+          title: "Write minutes", plannedDate: PlannedDayBridge.storageDate(forLogicalDay: day),
+          plannedTime: 660..<720))
+      let store = AppStore(core: core, defaults: defaults)
+      store.today = try await core.loadToday()
+      let actions = CalendarEventActions()
+      let host = Host(
+        rootView: CalendarWorkspaceView(store: store)
+          .environment(\.mainCalendarEventActions, actions)
+          .defaultAppStorage(defaults).frame(width: 1080, height: 760))
+      let window = NSPanel(
+        contentRect: NSRect(x: -16000, y: -16000, width: 1080, height: 760),
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      window.contentView = host
+      window.orderBack(nil)
+      defer { window.orderOut(nil); window.contentView = nil }
+      try #require(
+        try await waitForUIState(timeout: .seconds(5)) {
+          store.calendarTimeline?.events.contains { $0.title == "Planning" } == true && self.scrollView(in: host) != nil
+        })
+      let event = try #require(store.calendarTimeline?.events.first { $0.title == "Planning" })
+      let scroll = try #require(scrollView(in: host))
+      let hour = CalendarWeekGridMetrics.hourHeight
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: 8 * hour))
+      scroll.reflectScrolledClipView(scroll.contentView)
+      try await Task.sleep(for: .milliseconds(150))
+      if let path = ProcessInfo.processInfo.environment["LORVEX_STRIP_CAPTURES"] {
+        try capture(host, "wide-day", path)
+      }
+      func click(_ time: CGFloat) throws {
+        let rect = scroll.convert(scroll.bounds, to: nil)
+        let point = CGPoint(x: rect.maxX - 70, y: rect.maxY + scroll.contentView.bounds.origin.y - time * hour)
+        try #require(rect.contains(point))
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+          let event = try #require(
+            NSEvent.mouseEvent(
+              with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+              windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+          window.sendEvent(event)
+        }
+      }
+      try click(10.5)
+      try #require(
+        try await waitForUIState(timeout: .seconds(3)) {
+          store.selectedCalendarEventID == event.id || actions.activeSheet != nil
+        })
+      #expect(store.selectedCalendarEventID == event.id)
+      #expect(actions.activeSheet == nil)
+      actions.activeSheet = nil
+      try click(11.5)
+      try #require(
+        try await waitForUIState(timeout: .seconds(3)) {
+          store.selectedTaskID == task.id || actions.activeSheet != nil
+        })
+      #expect(store.selectedTaskID == task.id)
+      #expect(actions.activeSheet == nil)
+      actions.activeSheet = nil
+      try click(12.5)
+      #expect(try await waitForUIState(timeout: .seconds(3)) { actions.activeSheet != nil })
+    }
+
     private func scrollView(in node: NSView) -> NSScrollView? {
       if let scroll = node as? NSScrollView { return scroll }
       for child in node.subviews {
@@ -213,6 +348,90 @@
       host.cacheDisplay(in: host.bounds, to: bitmap)
       let png = try #require(bitmap.representation(using: .png, properties: [:]))
       try png.write(to: URL(fileURLWithPath: path).appending(path: name + ".png"))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LORVEX_TEST_TODAY_RAIL"] == "1"))
+    func compareTwoClocksAndOpenTheRealTask() async throws {
+      let suite = "com.lorvex.tests.rail.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let core = try makeInMemoryCore()
+      let day = try #require(try await core.loadToday().logicalDay)
+      let task = try await core.createTask(
+        .init(
+          title: "Check the handout", plannedDate: PlannedDayBridge.storageDate(forLogicalDay: day),
+          plannedTime: 540..<600))
+      let store = AppStore(core: core, defaults: defaults)
+      store.today = try await core.loadToday()
+      let proposal = DayTimesProposal(
+        date: day, workingHours: 480..<1020, availableMinutes: 540, placements: [.init(task: task, time: 660..<720)])
+      let host = Host(
+        rootView: TodayDayRail(store: store).environment(\.layoutDirection, .leftToRight)
+          .frame(width: 408, height: 720).background(Color(nsColor: .windowBackgroundColor)))
+      let window = NSWindow(
+        contentRect: NSRect(x: -20000, y: -20000, width: 408, height: 720),
+        styleMask: [.borderless], backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+      window.contentView = host
+      window.orderBack(nil)
+      defer { window.close() }
+      try await Task.sleep(for: .milliseconds(500))
+      let scroll = try #require(scrollView(in: host))
+      // The default anchor tracks the wall clock. Scroll to the morning so
+      // both slots are visible even if the test runs in the evening.
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: 8 * CalendarWeekGridMetrics.hourHeight))
+      scroll.reflectScrolledClipView(scroll.contentView)
+      try await Task.sleep(for: .milliseconds(250))
+      let original = scroll.contentView.bounds.origin.y
+      let labels = [TodayCalmCopy.currentScheduleTitle, TodayCalmCopy.suggestionTitle]
+      let width = try #require(
+        ImageRenderer(
+          content: WorkspaceModeControl(selection: .constant(1), options: [0, 1], label: TodayCalmCopy.scheduleTitle) {
+            labels[$0]
+          }.fixedSize()
+        ).nsImage
+      ).size.width
+      func click(_ point: CGPoint) async throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+          let event = try #require(
+            NSEvent.mouseEvent(
+              with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+              windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+          window.sendEvent(event)
+        }
+        try await Task.sleep(for: .milliseconds(250))
+      }
+      func point(at hour: CGFloat) -> CGPoint {
+        let rect = scroll.convert(scroll.bounds, to: nil)
+        return CGPoint(
+          x: rect.midX, y: rect.maxY + scroll.contentView.bounds.origin.y - hour * CalendarWeekGridMetrics.hourHeight)
+      }
+      for attempt in 0..<3 {
+        store.proposedDayTimes = proposal
+        try await Task.sleep(for: .milliseconds(250))
+        try await click(CGPoint(x: LorvexDesign.Spacing.m + width * 0.25, y: 702))
+        #expect(abs(scroll.contentView.bounds.origin.y - original) < 1)
+        if let path = ProcessInfo.processInfo.environment["LORVEX_STRIP_CAPTURES"], attempt == 0 {
+          try capture(host, "saved", path)
+        }
+        try #require(scroll.convert(scroll.bounds, to: nil).contains(point(at: 9.5)))
+        try await click(point(at: 9.5))
+        #expect(store.selectedTaskID == task.id)
+        store.selectedTaskID = nil
+        try await click(CGPoint(x: LorvexDesign.Spacing.m + width * 0.75, y: 702))
+        #expect(abs(scroll.contentView.bounds.origin.y - original) < 1)
+        if let path = ProcessInfo.processInfo.environment["LORVEX_STRIP_CAPTURES"], attempt == 0 {
+          try capture(host, "proposed", path)
+        }
+        try #require(scroll.convert(scroll.bounds, to: nil).contains(point(at: 11.5)))
+        try await click(point(at: 11.5))
+        #expect(store.selectedTaskID == task.id)
+        #expect(try await core.loadTask(id: task.id).plannedTime == 540..<600)
+        store.selectedTaskID = nil
+        store.dismissSuggestedDayTimes()
+        try await Task.sleep(for: .milliseconds(300))
+      }
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["LORVEX_TEST_CALENDAR_STRIP"] == "1"))

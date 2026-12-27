@@ -4,6 +4,19 @@ import Testing
 
 @testable import LorvexMobile
 
+/// The page says next to the choices why the reminder was not added, so no alert says it again.
+@MainActor
+@Test
+func aRefusedReminderSaysWhyWithoutAnAlert() async throws {
+  let store = MobileStore(core: try SwiftLorvexCoreService.inMemory())
+  let refusal = await #expect(throws: MobileReminderRefusal.self) {
+    try await store.addReminder(
+      taskID: "01966a3f-7c8b-7d4e-8f3a-00000000ffff", date: Date().addingTimeInterval(3_600))
+  }
+  #expect(refusal?.reason == store.userFacingMessage(for: LorvexCoreError.taskNotFound))
+  #expect(store.errorMessage == nil)
+}
+
 @MainActor
 @Test
 func mobileStoreAddsAndRemovesRemindersThroughCore() async throws {
@@ -14,10 +27,9 @@ func mobileStoreAddsAndRemovesRemindersThroughCore() async throws {
   let task = try #require(store.snapshot.today.tasks.first)
   let reminderDate = Date(timeIntervalSince1970: 1_779_494_400)
 
-  let added = await store.addReminder(taskID: task.id, date: reminderDate)
+  try await store.addReminder(taskID: task.id, date: reminderDate)
   let reminder = try #require(store.snapshot.today.tasks.first { $0.id == task.id }?.reminders.first)
 
-  #expect(added)
   // Stored reminder instants carry millisecond precision; compare instants.
   let parser = ISO8601DateFormatter()
   parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -43,9 +55,8 @@ func mobileStoreReminderMutationsDoNotReloadPlanningSnapshots() async throws {
   let task = try #require(store.snapshot.today.tasks.first)
   let reminderDate = Date(timeIntervalSince1970: 1_779_494_400)
 
-  let added = await store.addReminder(taskID: task.id, date: reminderDate)
+  try await store.addReminder(taskID: task.id, date: reminderDate)
 
-  #expect(added)
   #expect(core.loadListsCallCount == listLoads)
   #expect(core.loadHabitsCallCount == habitLoads)
   #expect(core.loadCalendarTimelineCallCount == calendarLoads)
@@ -204,4 +215,54 @@ func mobileReminderRowNamesTheDayAndTheTimeInTheProductZone() throws {
   #expect(MobileReminderRow.title(reminder, logicalDay: "2026-08-01", timeZone: tokyo) == "Oct 4, \(time)")
   let unreadable = TaskReminder(id: "x", reminderAt: "not a time", status: nil)
   #expect(MobileReminderRow.title(unreadable, logicalDay: "2026-10-03", timeZone: tokyo) == "not a time")
+}
+
+@MainActor
+@Test
+func mobileReminderSubmissionKeepsThePickerOpenUntilItsFirstSuccessfulWrite() async {
+  let submission = MobileReminderSubmission()
+  let moment = Date(timeIntervalSince1970: 1_779_494_400)
+  let choice = moment.addingTimeInterval(60)
+  var attempts: [Date] = []
+  var dismissals = 0
+
+  await submission.submit(
+    choice, now: moment,
+    save: { date in
+      attempts.append(date)
+      #expect(submission.pending)
+      // A second tap before the store has replied must not create a duplicate.
+      await submission.submit(
+        choice, now: moment,
+        save: { duplicate in
+          attempts.append(duplicate)
+        }, dismiss: { dismissals += 1 })
+      throw MobileReminderRefusal(reason: "The task is gone.")
+    }, dismiss: { dismissals += 1 })
+  #expect(attempts == [choice])
+  #expect(dismissals == 0)
+  #expect(submission.refusal == MobileReminderRefusal(reason: "The task is gone."))
+  #expect(!submission.pending)
+
+  await submission.submit(
+    choice, now: moment,
+    save: { attempts.append($0) }, dismiss: { dismissals += 1 })
+  #expect(attempts == [choice, choice])
+  #expect(submission.refusal == nil)
+  #expect(dismissals == 1)
+}
+
+@MainActor
+@Test
+func mobileReminderSubmissionRejectsASelectionThatExpiredWhileEditing() async {
+  let submission = MobileReminderSubmission()
+  let date = Date(timeIntervalSince1970: 1_779_494_400)
+  for delay in [0.0, 30.0] {
+    await submission.submit(
+      date, now: date.addingTimeInterval(delay),
+      save: { _ in Issue.record("An expired reminder would never fire") },
+      dismiss: { Issue.record("The user needs to pick a later time") })
+    #expect(submission.refusal == MobileReminderRefusal())
+    #expect(!submission.pending)
+  }
 }

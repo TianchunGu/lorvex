@@ -16,6 +16,7 @@ struct MobileCalendarDayColumn: View {
   /// Whether the headers draw today's date in a filled circle; false under
   /// the week strip, which circles the chosen day itself.
   var circlesTodayInHeaders = true
+  var chosenDay: Date? = nil
   let events: [CalendarTimelineEvent]
   /// The window's tasks: a task with a time on a visible day is drawn on that
   /// day's time axis, any other in the all-day strip of its day.
@@ -29,7 +30,7 @@ struct MobileCalendarDayColumn: View {
   /// Deletes the events the column draws, asking first: each block and pill
   /// carries the question (``MobileCalendarEventDeletion``).
   let deletion: MobileCalendarEventDeletion
-  var onOpenWeekTasks: ((MobileCalendarWeekTasks) -> Void)? = nil
+  var onOpenWeekItems: ((MobileCalendarWeekItems) -> Void)? = nil
   var onOpenOverlap: ((MobileCalendarWeekOverlap) -> Void)? = nil
   let onTapTask: (LorvexTask) -> Void
   let onDropTask: (LorvexTaskRef, Date) -> Void
@@ -52,12 +53,23 @@ struct MobileCalendarDayColumn: View {
   /// is 0 until the pager has measured, which keeps the strip full-size.
   var pageWidth: CGFloat = 0
 
-  let hourHeight: CGFloat = 56
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-  /// A quarter hour gives a compact title 14 points per line. Reserve all
-  /// of that space for its first three lines before adding vertical padding.
+  /// One quarter hour gets a footnote line with breathing room. A short
+  /// landscape viewport keeps the denser clock. Hold the limit at the grid's
+  /// largest type size so a few appointments don't fill an entire screen.
+  var hourHeight: CGFloat {
+    let base: CGFloat = verticalSizeClass == .compact ? 56 : 72
+    return min(104, (base * max(1, gutterScale)).rounded())
+  }
+
+  var blockTitleFont: Font {
+    dayCount == 1 ? LorvexDesign.Typography.secondaryText : LorvexDesign.Typography.tertiaryText
+  }
+
+  /// Omit padding when it would displace one of four caption lines.
   func compactTitleNeedsFullHeight(_ height: CGFloat) -> Bool {
-    height <= hourHeight * 0.75
+    height <= 56 * gutterScale
   }
 
   /// Widens with the footnote style of the hour labels, so "10 AM" and the
@@ -129,7 +141,7 @@ struct MobileCalendarDayColumn: View {
           calendar: calendar,
           todayKey: productClock.logicalDay,
           gutterWidth: gutter,
-          circlesToday: circlesTodayInHeaders,
+          circlesToday: circlesTodayInHeaders, chosenDay: chosenDay,
           onOpenDay: onOpenDay
         )
         .mobileCalendarPageReachability()
@@ -145,7 +157,7 @@ struct MobileCalendarDayColumn: View {
           eventColor: eventColor,
           onTapEvent: onTapEvent,
           deletion: deletion,
-          onOpenWeekTasks: onOpenWeekTasks,
+          onOpenWeekItems: onOpenWeekItems,
           onTapTask: onTapTask,
           onToggleTask: onToggleTask,
           onDropTask: onDropTask

@@ -40,7 +40,7 @@ struct MobileStoreMemoryEditorSheet: View {
             MemoryEditComparison(
               conflict,
               keep: String(
-                localized: "suggestion.revision.carry", defaultValue: "Keep my edits",
+                localized: "suggestion.revision.carry", defaultValue: "Keep My Edits",
                 table: "Localizable", bundle: MobileL10n.bundle)
             ) { load in
               if load, let entry = conflict.current { content = entry.content }
@@ -90,13 +90,11 @@ struct MobileStoreMemoryEditorSheet: View {
       )
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(
-            String(
-              localized: "common.cancel", defaultValue: "Cancel", table: "Localizable",
-              bundle: MobileL10n.bundle)
-          ) {
-            dismiss()
-          }
+          MobileDraftCancelButton(
+            requiresConfirmation: { hasChanges },
+            discard: { dismiss() }
+          )
+          .disabled(store.isSavingMemory)
           .accessibilityIdentifier("mobileMemory.editor.cancel")
         }
 

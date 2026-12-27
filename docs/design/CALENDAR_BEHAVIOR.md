@@ -166,7 +166,10 @@ product zone; source-definition reads such as canonical search and write echoes
 name the stored source zone. All-day/date-only rows have no clock zone, and
 floating clocks never acquire an inferred absolute instant.
 
-Response-only `time_context` accompanies temporal/recurrence fields:
+Response-only `time_context` accompanies temporal/recurrence fields. A compact
+row leaves it out where the row's own clock and timezone say everything: an
+all-day event, or one shown in the zone it was made in that takes its time from
+the day. A day on which the clocks change always has it. Its fields:
 
 - `kind`: `zoned`, `floating`, `all_day`, `date_only`, or `unresolved`.
 - `clock_basis`: `display` for projected instants, `source` for unprojected
@@ -181,7 +184,7 @@ Response-only `time_context` accompanies temporal/recurrence fields:
   rows are read-only and omit this editing payload.
 
 Explicit `fields` selection still limits returned event data. Selected clocks
-receive `timezone` and time context automatically; date-only selections do not
+receive `timezone`, and time context where it is needed, automatically; date-only selections do not
 reveal clock values through instants, and title-only selections have no time
 context. Null policy applies inside the context and source timing; a selected
 clock's absent timezone is explicit. The input field enums remain unchanged.
@@ -202,6 +205,39 @@ provider series' first cached observation under its stable source identity,
 not expanded date-range occurrences. Linked provider reads use the same exact
 instant decoder as timeline/search while retaining their limited-detail and
 privacy-tier contract.
+
+## Copies in Apple Calendar
+
+With Two-Way Calendar Sync on, the Mac app keeps copies of Lorvex events in the
+system calendar. The database is the authority; a copy is found again by the
+`lorvex-event-id:` line in its notes. An edit in the app's window writes its own
+copy. Every other change reaches the database only, so a pass over the copies
+(`EventKitCoordinator.catchUpEventCopies`) follows it: after a local write to
+the event tables, after a sync that changed something, at launch, and when the
+app becomes active.
+
+The pass compares the stored events with a device-local record of what each copy
+was last known to say (`event_copies_v1` in `device_state`). Its rules:
+
+- The first pass records the events and writes nothing. What the calendar held
+  before is unknown, and a person may have edited it there on purpose. Turning
+  the setting off, or restoring a backup, starts the record over.
+- A changed event updates the copy it has, in the calendar the copy is in. Its
+  notes are written only when the stored notes changed, so text a person added
+  in Apple Calendar survives a change of time.
+- A new event gets a copy only on the Mac where it was written. Two Macs that
+  share a calendar account would otherwise each add one.
+- A copy is deleted only for an event with a delete record, never because an
+  event is not in the database. A copy a person deleted is not written again.
+- A moved occurrence and a later part split off from a series are events of
+  their own. They get a copy wherever the series has one, on any device, because
+  the series gives up those days. The series keeps the days until that copy is
+  written. When the split came from another device, the Macs take turns of 45
+  seconds by device identity, so that the second one finds the first one's copy.
+- EventKit cannot give a series back a day it lost. When a cancelled occurrence
+  returns, the copy is deleted and written again in the same calendar.
+- The record covers events with a day in the last 30 days or later. The copies
+  of older events stay as they are.
 
 ## Provider Mirrors
 

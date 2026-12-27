@@ -21,15 +21,15 @@ enum MobileTaskWorkShortcut {
 /// symbols before wrapping, and keep the font at the person's chosen size.
 struct MobileTaskActionSection: View {
   let task: LorvexTask
-  let statusBesideTitle: Bool
   let isMutating: Bool
   let isHeldUp: Bool?
   let actions: MobileTaskRowActions
   let markSomeday: () async -> Void
+  let moveToOpen: () async -> Void
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   enum Action: Hashable {
-    case start, pause, complete, deferTask, someday
+    case start, pause, moveToOpen, deferTask, someday
   }
 
   static func choices(for status: LorvexTask.Status, handoff: LorvexTaskDelegationMarker?) -> [Action] {
@@ -38,7 +38,7 @@ struct MobileTaskActionSection: View {
     case .pause: [.pause, .deferTask]
     case nil:
       switch status {
-      case .someday: [.complete, .deferTask]
+      case .someday: [.moveToOpen, .deferTask]
       case .open: [.deferTask, .someday]
       default: []
       }
@@ -98,14 +98,14 @@ struct MobileTaskActionSection: View {
       workButton(MobileTaskActionCopy.pause, symbol: "pause.fill", symbols: symbols, perform: actions.pause)
         .accessibilityIdentifier("task.detail.pause")
     }
-    if choices.contains(.complete) {
-      Button {
-        Task { await actions.complete() }
-      } label: {
-        secondaryLabel(MobileTaskActionCopy.complete, symbol: "checkmark", symbols: symbols)
-      }
-      .buttonStyle(LorvexTileButtonStyle())
-      .accessibilityIdentifier("task.detail.completeParked")
+    if choices.contains(.moveToOpen) {
+      workButton(
+        String(
+          localized: "action.move_to_open", defaultValue: "Move to Open", table: "Localizable",
+          bundle: MobileL10n.bundle),
+        symbol: "arrow.up.circle", symbols: symbols, perform: moveToOpen
+      )
+      .accessibilityIdentifier("task.detail.moveToOpen")
     }
     if choices.contains(.deferTask) {
       MobileDeferMenu(deferByDays: actions.deferByDays) {
@@ -129,11 +129,8 @@ struct MobileTaskActionSection: View {
     }
   }
 
-  // In a split pane or at large text sizes, Complete is already prominent
-  // in the content. After a reply, give the assistant's result precedence.
-  private var emphasizesWork: Bool {
-    !statusBesideTitle && LorvexTaskDelegationMarker(task: task) == nil
-  }
+  /// After a reply, the assistant's result comes first.
+  private var emphasizesWork: Bool { LorvexTaskDelegationMarker(task: task) == nil }
 
   @ViewBuilder
   private func workButton(
@@ -197,14 +194,16 @@ struct MobileTaskDelegationActions: View {
       Group {
         if let second = actions.dropFirst().first {
           ViewThatFits(in: .horizontal) {
-            HStack(spacing: LorvexDesign.Spacing.l) {
-              button(first)
-              button(second)
+            if !dynamicTypeSize.isAccessibilitySize {
+              HStack(spacing: LorvexDesign.Spacing.l) {
+                button(first)
+                button(second, secondary: true)
+              }
+              .fixedSize(horizontal: true, vertical: false)
             }
-            .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
               button(first, fillsRow: true)
-              button(second, fillsRow: true)
+              button(second, fillsRow: true, secondary: true)
             }
           }
         } else {
@@ -212,27 +211,51 @@ struct MobileTaskDelegationActions: View {
         }
       }
       .font(.subheadline.weight(.medium))
-      .buttonStyle(.borderless)
+      .buttonStyle(LorvexTileButtonStyle())
+      .opacity(isMutating ? 0.48 : 1)
       .disabled(isMutating)
       .listRowInsets(
         EdgeInsets(
-          top: 0, leading: LorvexDesign.Spacing.m,
-          bottom: 0, trailing: LorvexDesign.Spacing.m))
+          top: dynamicTypeSize.isAccessibilitySize ? LorvexDesign.Spacing.m : LorvexDesign.Spacing.xs,
+          leading: LorvexDesign.Spacing.l,
+          bottom: dynamicTypeSize.isAccessibilitySize ? LorvexDesign.Spacing.m : LorvexDesign.Spacing.xs,
+          trailing: LorvexDesign.Spacing.l))
     }
   }
 
-  private func button(_ action: LorvexTaskDelegationAction, fillsRow: Bool = false) -> some View {
-    Button {
+  private func button(_ action: LorvexTaskDelegationAction, fillsRow: Bool = false, secondary: Bool = false)
+    -> some View
+  {
+    // Acknowledge the reply here. Starting work becomes prominent again once it is read.
+    let primary = action == .markRead
+    let ink = secondary ? Color.primary : LorvexDesign.Palette.accent
+    return Button {
       Task { await delegate(action) }
     } label: {
       HStack(spacing: LorvexDesign.Spacing.xs) {
-        Image(systemName: action.systemImage).accessibilityHidden(true)
+        Image(systemName: action.systemImage).imageScale(.small).accessibilityHidden(true)
         Text(MobileTaskActionCopy.delegationAction(action))
           .fixedSize(horizontal: false, vertical: true)
       }
+      .fontWeight(primary ? .semibold : .medium)
+      .foregroundStyle(primary ? LorvexDesign.Palette.card : ink)
+      .multilineTextAlignment(fillsRow ? .center : .leading)
+      .padding(.horizontal, primary || fillsRow ? LorvexDesign.Spacing.m : 0)
+      .padding(.vertical, LorvexDesign.Spacing.s)
+      .frame(maxWidth: fillsRow ? .infinity : nil, minHeight: fillsRow ? 52 : nil, alignment: .center)
+      .background {
+        if primary {
+          RoundedRectangle(
+            cornerRadius: fillsRow ? LorvexDesign.Radius.m : LorvexDesign.Radius.card, style: .continuous
+          )
+          .fill(Color.primary)
+        } else if fillsRow {
+          RoundedRectangle(cornerRadius: LorvexDesign.Radius.m, style: .continuous)
+            .fill(LorvexDesign.Palette.insetFill)
+        }
+      }
       .frame(
-        maxWidth: fillsRow ? .infinity : nil, minHeight: dynamicTypeSize.isAccessibilitySize ? 52 : 44,
-        alignment: .leading
+        minHeight: dynamicTypeSize.isAccessibilitySize ? 52 : 44, alignment: .leading
       )
       .contentShape(Rectangle())
     }

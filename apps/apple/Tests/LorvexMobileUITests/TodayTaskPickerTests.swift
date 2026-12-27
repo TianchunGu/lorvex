@@ -5,7 +5,7 @@ final class TodayTaskPickerTests: XCTestCase {
   @MainActor
   func testPlanFromEmptyTodayCancelUndoAndReopen() throws {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = ["-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launch()
     let title = "Read the field notes " + UUID().uuidString.prefix(5)
@@ -84,7 +84,7 @@ final class TodayTaskPickerTests: XCTestCase {
   @MainActor
   func testNewTaskForTodayAndUndatedCapture() throws {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = ["-setupCompleted", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launch()
     let field = app.descendants(matching: .any).matching(identifier: "mobileCapture.title").firstMatch
@@ -126,7 +126,7 @@ final class TodayTaskPickerTests: XCTestCase {
   @MainActor
   func testKeepPlanningAfterTheFirstTaskAndUndoTogether() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = ["-setupCompleted", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launch()
     let first = app.textFields["today.firstTask.title"].firstMatch
@@ -170,7 +170,7 @@ final class TodayTaskPickerTests: XCTestCase {
     add.tap()
     let undo = app.buttons["mobile.undo.button"]
     XCTAssertTrue(undo.waitForExistence(timeout: 8))
-    attach(app, "Added together")
+    // The offer leaves after ten seconds, which a picture can use up on a slow machine.
     undo.tap()
     XCTAssertTrue(undo.waitForNonExistence(timeout: 8))
     plan.tap()
@@ -180,6 +180,12 @@ final class TodayTaskPickerTests: XCTestCase {
     XCTAssertEqual(rows.count, 2)
     rows.firstMatch.tap()
     XCTAssertTrue(undo.waitForExistence(timeout: 8))
+    // It leaves time to read it, and a swipe down clears it sooner.
+    let message = undo.coordinate(withNormalizedOffset: CGVector(dx: -1, dy: 0.5))
+    XCTAssertFalse(undo.waitForNonExistence(timeout: 6))
+    message.press(forDuration: 0.05, thenDragTo: message.withOffset(CGVector(dx: 0, dy: 90)))
+    XCTAssertTrue(undo.waitForNonExistence(timeout: 1))
+    XCTAssertEqual(app.state, .runningForeground)
   }
 
   @MainActor

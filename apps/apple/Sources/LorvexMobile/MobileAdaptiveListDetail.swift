@@ -31,24 +31,30 @@ import SwiftUI
 /// passes, keeps the layout its window calls for instead of swapping in the
 /// narrow one, which would push its selection a second time.
 ///
+/// A host that names a `first` item never shows an empty pane: while nothing is
+/// chosen, the wide layout selects it. That choice is the layout's and not the
+/// person's, so a narrow width drops it instead of pushing its page.
+///
 /// A single `selection` binding drives both modes, so rotating wide↔narrow keeps
 /// the selection and renders the detail in whichever shape the new width calls
-/// for. The threshold is `700pt`: an iPad in portrait is ~768pt wide, which is
-/// too narrow for a usable list+detail split once the outer shell sidebar is
-/// also on screen, so portrait falls into the narrow (pushed-detail) layout
-/// while landscape (~1024pt+) and full-screen multitasking stay side-by-side.
+/// for. Allow at least 320 points for rows and 380 for detail at the default
+/// text size. Larger text needs more room for both titles and actions.
 @MainActor
 struct MobileAdaptiveListDetail<ID: Hashable, List: View, Detail: View, Placeholder: View>: View {
   /// Width at or above which the side-by-side layout is used; below it, the
   /// list is full-width and the detail is pushed onto the enclosing stack.
-  static var widthThreshold: CGFloat { 700 }
+  @ScaledMetric(relativeTo: .body) private var widthThreshold: CGFloat = 700
 
   @Binding var selection: ID?
+  private let first: ID?
+  private let listOnly: Bool
   private let list: List
   private let detail: (ID) -> Detail
   private let placeholder: Placeholder
   /// The last real width measured, or nil before the first real layout.
   @State private var measuredWidth: CGFloat?
+  /// The item the wide layout selected on its own.
+  @State private var preselected: ID?
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   /// Sensible list width for the wide (side-by-side) layout. Mirrors the
@@ -59,11 +65,15 @@ struct MobileAdaptiveListDetail<ID: Hashable, List: View, Detail: View, Placehol
 
   init(
     selection: Binding<ID?>,
+    first: ID? = nil,
+    listOnly: Bool = false,
     @ViewBuilder list: () -> List,
     @ViewBuilder detail: @escaping (ID) -> Detail,
     @ViewBuilder placeholder: () -> Placeholder
   ) {
     self._selection = selection
+    self.first = first
+    self.listOnly = listOnly
     self.list = list()
     self.detail = detail
     self.placeholder = placeholder()
@@ -77,7 +87,7 @@ struct MobileAdaptiveListDetail<ID: Hashable, List: View, Detail: View, Placehol
 
   private var isWide: Bool {
     guard let measuredWidth else { return horizontalSizeClass == .regular }
-    return measuredWidth >= Self.widthThreshold
+    return measuredWidth >= max(700, widthThreshold)
   }
 
   var body: some View {
@@ -101,32 +111,53 @@ struct MobileAdaptiveListDetail<ID: Hashable, List: View, Detail: View, Placehol
         measuredWidth = width
       }
     }
+    .onChange(of: isWide && !listOnly && measuredWidth != nil && selection == nil ? first : nil, initial: true) {
+      _, first in
+      guard let first else { return }
+      preselected = first
+      selection = first
+    }
+    .onChange(of: isWide) { _, wide in
+      guard !wide, let preselected else { return }
+      if selection == preselected { selection = nil }
+      self.preselected = nil
+    }
+  }
+
+  /// What the narrow layout pushes: the person's own choice.
+  private var pushed: Binding<ID?> {
+    Binding(get: { selection == preselected ? nil : selection }, set: { selection = $0 })
   }
 
   private var wideBody: some View {
     HStack(spacing: 0) {
+      // Keep the same list and scroll position when there is no individual
+      // detail to show. The wider column includes the list's own insets.
       list
-        .frame(minWidth: listMinWidth, idealWidth: listIdealWidth, maxWidth: listMaxWidth)
+        .frame(minWidth: listMinWidth, idealWidth: listIdealWidth, maxWidth: listOnly ? 800 : listMaxWidth)
 
-      Divider()
+      if !listOnly {
+        Divider()
 
-      Group {
-        if let selection {
-          // One identity per item: text typed into a composer for one task
-          // must not stay open over the next and be saved to it.
-          detail(selection)
-            .id(selection)
-        } else {
-          placeholder
+        Group {
+          if let selection {
+            // One identity per item: text typed into a composer for one task
+            // must not stay open over the next and be saved to it.
+            detail(selection)
+              .id(selection)
+          } else {
+            placeholder
+          }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.mobileDetailPresentation, .pane)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .environment(\.mobileDetailPresentation, .pane)
-      // Both panes sit on the same grouped background so the divider is the
-      // only seam; a bare detail column would otherwise read as a white sheet
-      // beside the grouped list.
-      .background(LorvexDesign.Palette.groupedBackground)
     }
+    .frame(maxWidth: .infinity)
+    // One ground under both panes and the divider, so the divider is the only
+    // seam. It runs under the bar, where the divider does not reach and the
+    // window would show as a white line between the panes.
+    .background(LorvexDesign.Palette.groupedBackground)
     // The Tasks home caps its own content at a readable width through scroll
     // content margins, and a workspace pushed from it inherits them. Each
     // pane here is already narrower than that cap, so the panes go back to
@@ -137,7 +168,7 @@ struct MobileAdaptiveListDetail<ID: Hashable, List: View, Detail: View, Placehol
 
   private var narrowBody: some View {
     list
-      .navigationDestination(item: $selection) { id in
+      .navigationDestination(item: pushed) { id in
         detail(id)
       }
   }

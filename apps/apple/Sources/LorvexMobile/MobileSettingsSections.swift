@@ -117,11 +117,6 @@ struct MobileStoreSettingsCloudSyncSection: View {
         }
         .accessibilityIdentifier("mobileSettings.cloudSync.inProgress")
       }
-    } header: {
-      Text(
-        String(
-          localized: "settings.section.cloud_sync", defaultValue: "Cloud Sync",
-          table: "Localizable", bundle: MobileL10n.bundle))
     } footer: {
       if store.mobileCloudSyncStatusReport.isOperational, let warning = store.syncStatus?.incomingChangeWarning {
         Label {
@@ -135,7 +130,16 @@ struct MobileStoreSettingsCloudSyncSection: View {
         .font(LorvexDesign.Typography.secondaryText)
         .accessibilityIdentifier("mobileSettings.sync.incomingWarning")
       } else {
-        Text(modeDetail)
+        VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
+          Text(modeDetail)
+          // The one way an assistant's work reaches this device.
+          Text(
+            String(
+              localized: "settings.sync.assistant_detail",
+              defaultValue:
+                "Connect Claude or another assistant in Lorvex’s settings on your Mac, and it adds tasks and plans your day with you.",
+              table: "Localizable", bundle: MobileL10n.bundle))
+        }
       }
     }
   }
@@ -164,7 +168,7 @@ struct MobileStoreSettingsCloudSyncSection: View {
       LabeledContent(
         String(
           localized: "settings.sync.account", defaultValue: "Account", table: "Localizable",
-          bundle: MobileL10n.bundle), value: syncAccountValue
+          bundle: MobileL10n.bundle), value: store.syncAccountValue
       )
       .accessibilityIdentifier("mobileSettings.syncAccount")
       if shouldShowICloudSettingsLink {
@@ -174,7 +178,7 @@ struct MobileStoreSettingsCloudSyncSection: View {
             table: "Localizable", bundle: MobileL10n.bundle),
           accessibilityIdentifier: "mobileSettings.sync.openICloudSettings")
       }
-      if let activityDescription = syncActivityValue {
+      if let activityDescription = store.syncActivityValue {
         LabeledContent(
           String(
             localized: "settings.sync.status", defaultValue: "Status", table: "Localizable",
@@ -318,47 +322,50 @@ struct MobileStoreSettingsCloudSyncSection: View {
   /// copy gone without re-enabling sync (which would move data) first.
   private var deleteCloudDataSection: some View {
     Section {
-      // The in-flight spinner rides the trailing edge rather than replacing
-      // the label, so the row keeps its title and its width while it works.
-      Button(role: .destructive) {
-        showDeleteCloudConfirmation = true
-      } label: {
-        Label(
-          String(
-            localized: "settings.sync.delete_cloud.title", defaultValue: "Delete iCloud Data…",
-            table: "Localizable", bundle: MobileL10n.bundle),
-          systemImage: "icloud.slash")
-      }
-      .mobileDestructiveRowStyle()
-      .disabled(
-        deleteCloudInProgress || store.isSettingCloudSyncMode || store.isDataImportRunning
-      )
-      .overlay(alignment: .trailing) {
-        if deleteCloudInProgress { ProgressView() }
-      }
-      .accessibilityIdentifier("mobileSettings.sync.deleteCloudData")
-      .sheet(isPresented: $showDeleteCloudConfirmation) {
-        MobileDestructiveConfirmationSheet(
-          title: String(
-            localized: "settings.sync.delete_cloud.confirm.action",
-            defaultValue: "Delete iCloud Data", table: "Localizable", bundle: MobileL10n.bundle),
+      if deleteCloudInProgress || store.isCloudDataDeletionRunning {
+        MobileErasureProgress(
           message: String(
-            localized: "settings.sync.delete_cloud.confirm.message",
-            defaultValue:
-              "This permanently removes all Lorvex data from your iCloud account, for every device that syncs with it. Data stored on this device stays intact. Sync stays off until you turn it back on.",
-            table: "Localizable", bundle: MobileL10n.bundle),
-          confirmTitle: String(
-            localized: "settings.sync.delete_cloud.confirm.action",
-            defaultValue: "Delete iCloud Data", table: "Localizable", bundle: MobileL10n.bundle),
-          accessibilityIdentifierPrefix: "mobileSettings.sync.deleteCloudData.confirm"
-        ) {
-          deleteCloudInProgress = true
-          deleteCloudErrorMessage = nil
-          deleteCloudSucceeded = false
-          Task {
-            deleteCloudErrorMessage = await store.deleteCloudDataEverywhere()
-            deleteCloudSucceeded = deleteCloudErrorMessage == nil
-            deleteCloudInProgress = false
+            localized: "settings.sync.delete_cloud.progress", defaultValue: "Deleting Lorvex data from iCloud…",
+            table: "Localizable", bundle: MobileL10n.bundle)
+        )
+        .accessibilityIdentifier("mobileSettings.sync.deleteCloudData.progress")
+      } else {
+        Button(role: .destructive) {
+          showDeleteCloudConfirmation = true
+        } label: {
+          Label(
+            String(
+              localized: "settings.sync.delete_cloud.title", defaultValue: "Delete iCloud Data…",
+              table: "Localizable", bundle: MobileL10n.bundle),
+            systemImage: "icloud.slash")
+        }
+        .mobileDestructiveRowStyle()
+        .disabled(store.isSettingCloudSyncMode || store.isDataImportRunning)
+        .accessibilityIdentifier("mobileSettings.sync.deleteCloudData")
+        .sheet(isPresented: $showDeleteCloudConfirmation) {
+          MobileDestructiveConfirmationSheet(
+            systemImage: "icloud.slash",
+            title: String(
+              localized: "settings.sync.delete_cloud.confirm.action",
+              defaultValue: "Delete iCloud Data", table: "Localizable", bundle: MobileL10n.bundle),
+            message: String(
+              localized: "settings.sync.delete_cloud.confirm.message",
+              defaultValue:
+                "This permanently removes all Lorvex data from your iCloud account, for every device that syncs with it. Data stored on this device stays intact. Sync stays off until you turn it back on.",
+              table: "Localizable", bundle: MobileL10n.bundle),
+            confirmTitle: String(
+              localized: "settings.sync.delete_cloud.confirm.action",
+              defaultValue: "Delete iCloud Data", table: "Localizable", bundle: MobileL10n.bundle),
+            accessibilityIdentifierPrefix: "mobileSettings.sync.deleteCloudData.confirm"
+          ) {
+            deleteCloudInProgress = true
+            deleteCloudErrorMessage = nil
+            deleteCloudSucceeded = false
+            Task {
+              deleteCloudErrorMessage = await store.deleteCloudDataEverywhere()
+              deleteCloudSucceeded = deleteCloudErrorMessage == nil
+              deleteCloudInProgress = false
+            }
           }
         }
       }
@@ -409,57 +416,6 @@ struct MobileStoreSettingsCloudSyncSection: View {
     return String(
       localized: "settings.sync.enabling", defaultValue: "Updating Cloud Sync…",
       table: "Localizable", bundle: MobileL10n.bundle)
-  }
-
-  /// Cloud Sync state for the Status row, or `nil` while the user's chosen mode
-  /// is Off — the mode footer already covers that case, and a state line for a
-  /// sync that will not run would be noise.
-  private var syncActivityValue: String? {
-    switch store.cloudSyncActivityState {
-    case .disabled:
-      return nil
-    case .checking:
-      return String(
-        localized: "settings.sync.status.checking", defaultValue: "Checking…", table: "Localizable",
-        bundle: MobileL10n.bundle)
-    case .upToDate:
-      return String(
-        localized: "settings.sync.status.up_to_date", defaultValue: "Up to date",
-        table: "Localizable", bundle: MobileL10n.bundle)
-    case .syncing:
-      return String(
-        localized: "settings.sync.status.syncing", defaultValue: "Syncing…", table: "Localizable",
-        bundle: MobileL10n.bundle)
-    case .waiting:
-      return String(
-        localized: "settings.sync.status.waiting", defaultValue: "Waiting to sync",
-        table: "Localizable", bundle: MobileL10n.bundle)
-    }
-  }
-
-  private var syncAccountValue: String {
-    switch store.cloudKitAccountAvailability {
-    case .available:
-      return String(
-        localized: "settings.sync.account.available", defaultValue: "Available",
-        table: "Localizable", bundle: MobileL10n.bundle)
-    case .noAccount:
-      return String(
-        localized: "settings.sync.account.no_account", defaultValue: "Not signed in",
-        table: "Localizable", bundle: MobileL10n.bundle)
-    case .restricted:
-      return String(
-        localized: "settings.sync.account.restricted", defaultValue: "Restricted",
-        table: "Localizable", bundle: MobileL10n.bundle)
-    case .couldNotDetermine:
-      return String(
-        localized: "settings.sync.account.unknown", defaultValue: "Unknown", table: "Localizable",
-        bundle: MobileL10n.bundle)
-    case .temporarilyUnavailable:
-      return String(
-        localized: "settings.sync.account.temporarily_unavailable",
-        defaultValue: "Temporarily unavailable", table: "Localizable", bundle: MobileL10n.bundle)
-    }
   }
 
   private var shouldShowICloudSettingsLink: Bool {

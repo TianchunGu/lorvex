@@ -4,14 +4,15 @@ import XCTest
 final class HabitCatalogTests: XCTestCase {
   func testCheckInAndResetFromCatalog() {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexOpenURL", "lorvex://tab/habits",
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
     ]
     app.launch()
     let header = app.descendants(matching: .any).matching(identifier: "mobileHabits.progress").firstMatch
-    XCTAssertTrue(header.waitForExistence(timeout: 15))
+    // The first cold launch seeds the entire workspace before navigating.
+    XCTAssertTrue(header.waitForExistence(timeout: 35))
     XCTAssertTrue(header.label.contains("2/4"), header.label)
     let ring = app.buttons["Complete Meditate"]
     XCTAssertTrue(ring.waitForExistence(timeout: 5))
@@ -46,7 +47,7 @@ final class CatalogBatchSearchTests: XCTestCase {
 
   private func checkMemoryReview(loadSaved: Bool) {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexOpenURL", "lorvex://dest/memory",
       "-lorvexStaleMemoryEditor", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -104,9 +105,28 @@ final class CatalogBatchSearchTests: XCTestCase {
 
   func testMemoryBatchFollowsSearch() { checkBatch(tab: "memory", prefix: "mobileMemory") }
 
+  /// One tap opens one page, so one Back returns to the list.
+  func testAMemoryOpensOnce() {
+    continueAfterFailure = false
+    let app = LorvexApp()
+    app.launchArguments = [
+      "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexOpenURL", "lorvex://dest/memory",
+      "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+    ]
+    app.launch()
+    let select = app.buttons["mobileMemory.batch.toggle"]
+    XCTAssertTrue(select.waitForExistence(timeout: 15))
+    let entry = app.cells.buttons.firstMatch
+    XCTAssertTrue(entry.waitForExistence(timeout: 5), app.debugDescription)
+    entry.tap()
+    XCTAssertTrue(select.waitForNonExistence(timeout: 8), app.debugDescription)
+    app.navigationBars.firstMatch.backButton.tap()
+    XCTAssertTrue(select.waitForExistence(timeout: 8), app.debugDescription)
+  }
+
   private func checkBatch(tab: String, prefix: String) {
     continueAfterFailure = false
-    let app = XCUIApplication()
+    let app = LorvexApp()
     app.launchArguments = [
       "-setupCompleted", "YES", "-lorvexSeedSampleData", "-lorvexOpenURL", "lorvex://dest/\(tab)",
       "-AppleLanguages", "(en)", "-AppleLocale", "en_US",

@@ -14,6 +14,8 @@ import SwiftUI
 /// the row (``MobileCalendarEventDeletion``). A free today, or a free pinned day, reads
 /// "Nothing planned"; so does an agenda with no day to list.
 struct MobileCalendarAgendaPanel: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
+
   /// Where the agenda stands: `.beside` the grid, a sidebar list on its own
   /// grouped background, as beside an iPad's grid; or `.under` it, a plain
   /// list that continues the grid's surface, as under the month grid of an
@@ -105,7 +107,9 @@ struct MobileCalendarAgendaPanel: View {
             case .task(let task):
               MobileCalendarAgendaTaskRow(
                 task: task, dayKey: day.key, isMutating: taskIsMutating(task.id),
-                isBlocked: taskIsBlocked(task.id), actions: taskActions(task),
+                isBlocked: taskIsBlocked(task.id),
+                clock: typeSize.isAccessibilitySize ? nil : MobileAgendaClock(task: task, day: day.key),
+                actions: taskActions(task),
                 open: {
                   selectDay?(day.date)
                   openTask(task)
@@ -120,7 +124,7 @@ struct MobileCalendarAgendaPanel: View {
                 top: LorvexDesign.Spacing.xs, leading: LorvexDesign.Spacing.l,
                 bottom: LorvexDesign.Spacing.xs, trailing: LorvexDesign.Spacing.l) : nil)
         } header: {
-          header(for: day)
+          MobileAgendaHeading(name: dayTitle(day), dateText: dateLine(day.date))
         }
         .id(day.key)
       }
@@ -137,7 +141,9 @@ struct MobileCalendarAgendaPanel: View {
       selectDay?(day.date)
       editEvent(event)
     } label: {
-      MobileCalendarAgendaRow(event: event, dayKey: dayKey, isPast: isPast, searchQuery: searchQuery)
+      MobileCalendarAgendaRow(
+        event: event, dayKey: dayKey, isPast: isPast, searchQuery: searchQuery,
+        clock: typeSize.isAccessibilitySize ? nil : MobileAgendaClock(event: event, day: dayKey))
     }
     .buttonStyle(.plain)
     .lorvexRowHoverEffect()
@@ -201,32 +207,6 @@ struct MobileCalendarAgendaPanel: View {
     .accessibilityIdentifier("mobileCalendar.agenda.empty")
   }
 
-  /// Preserve both parts of the heading at large text sizes. Keep short
-  /// dates on the same baseline to leave more room for the day's entries.
-  private func header(for day: MobileCalendarAgendaDay) -> some View {
-    let title = Text(dayTitle(day))
-      .font(LorvexDesign.Typography.primaryEmphasis)
-      .foregroundStyle(Color.primary)
-    let date = Text(dateLine(day.date))
-      .font(LorvexDesign.Typography.secondaryText)
-      .foregroundStyle(Color.primary.opacity(0.72))
-    return ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
-        title
-        date
-      }
-      .fixedSize(horizontal: true, vertical: false)
-      VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-        title
-        date
-      }
-      .fixedSize(horizontal: false, vertical: true)
-    }
-    .textCase(nil)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isHeader)
-  }
-
   /// The day's date, without the year inside the current year: the week
   /// header above already names it.
   private func dateLine(_ date: Date) -> String {
@@ -245,5 +225,35 @@ struct MobileCalendarAgendaPanel: View {
     }
     return LorvexDateFormatters.string(
       day.date, template: "EEEE", timeZone: calendar.timeZone, position: .leading)
+  }
+}
+
+struct MobileAgendaHeading: View {
+  let name: String
+  let dateText: String
+  var highlighted = false
+
+  var body: some View {
+    let title = Text(verbatim: name)
+      .font(LorvexDesign.Typography.primaryEmphasis)
+      .foregroundStyle(highlighted ? LorvexDesign.Palette.textTint(LorvexDesign.Palette.accent) : .primary)
+    let date = Text(verbatim: dateText)
+      .font(LorvexDesign.Typography.secondaryText)
+      .foregroundStyle(Color.primary.opacity(0.72))
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
+        title
+        date
+      }
+      .fixedSize(horizontal: true, vertical: false)
+      VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
+        title
+        date
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .textCase(nil)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
   }
 }

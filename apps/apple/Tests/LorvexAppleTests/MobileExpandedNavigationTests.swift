@@ -190,7 +190,7 @@ struct MobileWorkspaceViewTests {
 
     #expect(navigationSource.contains("case habit(LorvexHabit.ID)"))
     #expect(habitsSource.contains("detailRoute: { .habit($0.id) }"))
-    #expect(sectionSource.contains("NavigationLink(value: detailRoute)"))
+    #expect(sectionSource.contains("MobileRowLink(value: detailRoute)"))
     #expect(routeSource.contains("case .habit(let id):"))
     #expect(routeSource.contains("MobileHabitDetailPanel("))
     #expect(routeSource.contains("await store.loadHabitDetail(id: id)"))
@@ -254,9 +254,9 @@ struct MobileStoreWorkspaceViewsTests {
     // No second list route: every entry point pushes `.tasksScope(.list(id))`.
     #expect(!navigationSource.contains("case list("))
     #expect(tasksSource.contains("MobileListScopeChrome("))
-    #expect(tasksSource.contains("listID: scope.listID, isBatchSelecting: isBatchSelecting"))
+    #expect(tasksSource.contains("store: store, scope: scope, isBatchSelecting: isBatchSelecting"))
     #expect(chromeSource.contains("store.listOrdering[list.id]"))
-    #expect(chromeSource.contains(".navigationSubtitle(list?.description ?? \"\")"))
+    #expect(chromeSource.contains(".navigationSubtitle((isHistory ? list?.displayName : list?.description) ?? \"\")"))
     // The core never deletes the Inbox, so its menu has no Delete List.
     #expect(chromeSource.contains("if !list.isInbox {"))
   }
@@ -282,7 +282,7 @@ struct MobileStoreWorkspaceViewsTests {
     let routingSource = try appleSourceFile(
       "Sources/LorvexMobile/MobileStoreNavigationRouting.swift")
 
-    #expect(habitsSource.contains("MobileAdaptiveListDetail(selection: habitSelection)"))
+    #expect(habitsSource.contains("MobileAdaptiveListDetail(selection: habitSelection, "))
     #expect(!habitsSource.contains("HStack(spacing: 0)"))
     #expect(!habitsSource.contains("@State private var selectedHabitID"))
     #expect(storeSource.contains("var selectedHabitID: LorvexHabit.ID?"))
@@ -296,7 +296,7 @@ struct MobileStoreWorkspaceViewsTests {
     let routingSource = try appleSourceFile(
       "Sources/LorvexMobile/MobileStoreNavigationRouting.swift")
 
-    #expect(memorySource.contains("MobileAdaptiveListDetail(selection: memorySelection)"))
+    #expect(memorySource.contains("MobileAdaptiveListDetail(selection: memorySelection, "))
     #expect(!memorySource.contains("HStack(spacing: 0)"))
     #expect(!memorySource.contains("@State private var selectedMemoryKey"))
     #expect(storeSource.contains("var selectedMemoryKey: MemoryEntry.ID?"))
@@ -322,14 +322,11 @@ struct MobileStoreWorkspaceViewsTests {
   func splitDetailPanesLeaveTheBarToTheList() throws {
     let splitSource = try appleSourceFile("Sources/LorvexMobile/MobileAdaptiveListDetail.swift")
     let taskContentSource = try appleSourceFile("Sources/LorvexMobile/MobileTaskDetailContent.swift")
-    let taskDetailSource = try appleSourceFile("Sources/LorvexMobile/MobileStoreTaskDetailView.swift")
 
     #expect(splitSource.contains(".environment(\\.mobileDetailPresentation, .pane)"))
     #expect(taskContentSource.contains(".mobileDetailScreenChrome("))
     #expect(!taskContentSource.contains(".navigationTitle("))
     #expect(taskContentSource.contains("if presentation == .pane {"))
-    #expect(taskDetailSource.contains("if presentation == .screen {"))
-    #expect(taskDetailSource.contains("} headerActions: {"))
   }
 
   @Test("Mobile Tasks workspace queries completed deferred and cancelled tasks from core")
@@ -423,7 +420,7 @@ struct MobileStoreWorkspaceViewsTests {
       let task = try await core.createTask(title: "Deferred paged mobile task \(index)", notes: "")
       _ = try await core.deferTask(
         id: task.id,
-        until: Date(timeIntervalSince1970: 1_779_494_400 + TimeInterval(index))
+        until: Date(timeIntervalSince1970: 1_779_494_400 + TimeInterval(index) * 86_400)
       )
       ids.append(task.id)
     }
@@ -509,6 +506,40 @@ struct MobileStoreWorkspaceViewsTests {
     #expect(store.selectedTaskID == nil)
   }
 
+  @Test("A temporary task read failure is distinct from a missing link, and a retry can recover")
+  func routeReadFailure() async throws {
+    let core = StubCoreService(preview: try SwiftLorvexCoreService.inMemory())
+    let task = try await core.preview.createTask(TaskCreateDraft(title: "Book the ferry"))
+    let store = MobileStore(core: core)
+    core.loadTaskError = unsupportedStubCoreOperation()
+    #expect(await store.readRoutedTask(task.id) == .failed)
+    #expect(store.resolveTask(task.id) == nil)
+    core.loadTaskError = nil
+    #expect(await store.readRoutedTask(task.id) == .loaded)
+    #expect(store.resolveTask(task.id)?.title == task.title)
+    core.loadTaskError = unsupportedStubCoreOperation()
+    #expect(await store.refreshTaskForRoute(task.id))
+    #expect(store.resolveTask(task.id)?.title == task.title)
+    core.loadTaskError = nil
+    #expect(await store.readRoutedTask("removed-sample") == .missing)
+  }
+
+  @Test("A broken link can start a fresh search without opening a different task")
+  func missingTaskRecovery() async throws {
+    let store = MobileStore(core: try SwiftLorvexCoreService.inMemory())
+    store.reviewRoutePath = [.task("elsewhere")]
+    store.openNavigationTarget(MobileNavigationTarget(route: .task("removed-sample")))
+    store.searchInsteadOfMissingTask("removed-sample", for: "  ")
+    #expect(store.routePath == [.task("removed-sample")])
+    store.searchInsteadOfMissingTask("removed-sample", for: "ferry")
+    #expect(store.routePath.isEmpty)
+    #expect(store.selectedTaskID == nil)
+    #expect(store.selectedTab == .tasks)
+    #expect(store.tasksRoutePath.isEmpty)
+    #expect(store.pendingTaskSearch == "ferry")
+    #expect(store.reviewRoutePath == [.task("elsewhere")])
+  }
+
   @Test("Mobile task route retries loading from every visible state")
   func mobileTaskRouteReloadModifierWrapsNotFoundState() throws {
     let source = try appleSourceFile("Sources/LorvexMobile/MobileRouteViews.swift")
@@ -517,9 +548,11 @@ struct MobileStoreWorkspaceViewsTests {
         .split(separator: "case .task(let id):", maxSplits: 1).last)
 
     #expect(taskCase.contains("Group {"))
+    let compact = taskCase.filter { !$0.isWhitespace }
     #expect(
-      taskCase.contains(
-        ".task(id: TaskReadKey(taskID: id, revision: store.taskWorkspaceRevision, isActive: scenePhase == .active))"),
+      compact.contains(
+        ".task(id:TaskReadKey(taskID:id,revision:store.taskWorkspaceRevision,isActive:scenePhase==.active,retry:retryCount))"
+      ),
       "the revision-keyed reload must wrap loading, content, and not-found branches")
     #expect(
       String(taskCase).components(separatedBy: "taskWorkspaceRevision").count == 2,

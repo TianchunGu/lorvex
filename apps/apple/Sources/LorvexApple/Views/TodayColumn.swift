@@ -45,7 +45,7 @@ struct TodayColumn: View {
         TodayTaskRow(
           task: item.task, store: store, isBlocked: item.task.status.isActive && store.isBlocked(item.task),
           timeLabel: item.time.map { TodayCalmCopy.timeRange(start: $0.lowerBound, end: $0.upperBound) },
-          timeIsRunning: item.isRunning, chips: Self.chips(for: item), workCue: content.workCue,
+          timeIsRunning: item.isRunning, pushedLabel: Self.pushedLabel(for: item), workCue: content.workCue,
           isFeatured: true
         )
         .padding(.top, LorvexDesign.Spacing.m)
@@ -135,15 +135,14 @@ struct TodayColumn: View {
   private var header: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       LorvexDayHeading(
-        date: TodayCalmCopy.dateLine(logicalDay: store.logicalTodayDateString),
+        logicalDay: store.logicalTodayDateString,
         page: page, facts: TodayCalmCopy.facts(page.facts, workIsStated: page.overbooked != nil),
         nowMinutes: nowMinutes,
-        missingEstimate: String(
-          localized: "task_detail.picker.no_length", defaultValue: "No Estimate", table: "Localizable",
-          bundle: LorvexL10n.bundle),
         delegated: TaskDisplayText.delegation(.withAssistant),
         done: TodayCalmCopy.doneTitle,
-        open: { id in store.selectOnlyTodayTask(id) })
+        open: { id in store.selectOnlyTodayTask(id) }
+      )
+      .padding(.leading, LorvexTaskRow.titleInset)
       if let briefing = LorvexCalmToday.briefing(from: store.today.briefing) {
         briefingView(briefing)
           .padding(.top, LorvexDesign.Spacing.s)
@@ -156,9 +155,10 @@ struct TodayColumn: View {
   /// column's width opens on three, with a toggle for the rest; a shorter one
   /// shows in full and has no toggle.
   private func briefingView(_ text: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: LorvexDesign.Spacing.s) {
+    HStack(alignment: .firstTextBaseline, spacing: WorkspaceTaskColumns.markerSpacing) {
       Image(systemName: "sparkles")
         .foregroundStyle(LorvexDesign.Palette.accent)
+        .frame(width: WorkspaceTaskColumns.markerWidth)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
         Text(userContent: text)
@@ -177,6 +177,7 @@ struct TodayColumn: View {
       }
     }
     .padding(.vertical, LorvexDesign.Spacing.xs)
+    .padding(.horizontal, LorvexDesign.Spacing.s)
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(TodayCalmCopy.briefingLabel)
@@ -212,7 +213,7 @@ struct TodayColumn: View {
               : TodayCalmCopy.timeRange(start: time.lowerBound, end: time.upperBound)
           },
           timeIsRunning: item.isRunning,
-          chips: Self.chips(for: item)
+          pushedLabel: Self.pushedLabel(for: item)
         )
         .id(item.id)
       }
@@ -220,17 +221,10 @@ struct TodayColumn: View {
     .accessibilityIdentifier("today.list")
   }
 
-  /// The chips a Today row carries: "Pushed N times" once a task has been
-  /// deferred often.
-  static func chips(for item: LorvexCalmToday.Item) -> [LorvexTaskRowChip] {
-    var chips: [LorvexTaskRowChip] = []
-    if item.task.deferCount >= LorvexCalmToday.deferredOftenThreshold {
-      chips.append(
-        LorvexTaskRowChip(
-          id: "pushed", title: TodayCalmCopy.pushedChip(item.task.deferCount),
-          systemImage: "arrow.uturn.forward", tint: LorvexDesign.Palette.neutral))
-    }
-    return chips
+  /// "Pushed 3 times" once a task has been deferred often.
+  static func pushedLabel(for item: LorvexCalmToday.Item) -> String? {
+    item.task.deferCount >= LorvexCalmToday.deferredOftenThreshold
+      ? TodayCalmCopy.pushedLabel(item.task.deferCount) : nil
   }
 
   // MARK: Overbooked
@@ -269,16 +263,19 @@ struct TodayColumn: View {
         lorvexAnimated(LorvexDesign.Motion.quick) { store.isTodayDoneCollapsed.toggle() }
       } label: {
         // A record rather than work, so a quiet line, not a section title.
-        HStack(spacing: LorvexDesign.Spacing.xs) {
-          Text(TodayCalmCopy.doneTitle)
-          if store.isTodayDoneCollapsed {
-            Text("\(content.doneListTasks.count)")
-              .monospacedDigit()
-              .transition(.opacity)
-          }
+        HStack(spacing: WorkspaceTaskColumns.markerSpacing) {
           LorvexDisclosureChevron(isExpanded: !store.isTodayDoneCollapsed)
             .imageScale(.small)
             .foregroundStyle(.tertiary)
+            .frame(width: WorkspaceTaskColumns.markerWidth)
+          HStack(spacing: LorvexDesign.Spacing.xs) {
+            Text(TodayCalmCopy.doneTitle)
+            if store.isTodayDoneCollapsed {
+              Text("\(content.doneListTasks.count)")
+                .monospacedDigit()
+                .transition(.opacity)
+            }
+          }
           Spacer(minLength: 0)
         }
         .font(LorvexDesign.Typography.secondaryText)

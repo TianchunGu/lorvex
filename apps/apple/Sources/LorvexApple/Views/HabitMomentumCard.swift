@@ -143,9 +143,6 @@ struct HabitMomentumCard: View {
   /// the same day as its check-ins.
   private var progress: HabitPeriodProgress.Value { HabitPeriodProgress.current(habit: habit) }
   private var isComplete: Bool { progress.isComplete }
-  /// A habit whose per-day target is more than one check-in (e.g. "8 glasses of
-  /// water"); these accumulate per ring tap and clear only via the menu.
-  private var isMultiTarget: Bool { habit.targetCount > 1 }
   private var tint: Color { isComplete ? LorvexDesign.Palette.done : LorvexHabitPalette.baseColor(for: habit) }
   /// Real current streak from the core; 0 until stats load.
   private var streak: Int { stats?.currentStreak ?? 0 }
@@ -156,6 +153,7 @@ struct HabitMomentumCard: View {
   private func rhythmCells(at now: Date, timeZone: TimeZone) -> [HabitRhythmStrip.Cell] {
     HabitRhythmStrip.cells(
       completions: Set(stats?.recentCompletions ?? []),
+      dailyCounts: stats?.recentDailyCounts ?? [:],
       skips: Set(stats?.recentSkips ?? []),
       habit: habit,
       today: now,
@@ -214,7 +212,7 @@ struct HabitMomentumCard: View {
     ) {
       Button(
         String(
-          localized: "habits.row.reset_today", defaultValue: "Reset today", table: "Localizable",
+          localized: "habits.row.reset_today", defaultValue: "Reset Today", table: "Localizable",
           bundle: LorvexL10n.bundle), role: .destructive, action: reset)
       Button(
         String(localized: "common.keep", defaultValue: "Keep", table: "Localizable", bundle: LorvexL10n.bundle),
@@ -230,7 +228,8 @@ struct HabitMomentumCard: View {
 
   private func boardRow(_ layout: HabitBoardLayout) -> some View {
     HStack(spacing: LorvexDesign.Spacing.m) {
-      ring
+      ring(diameter: HabitBoardMetrics.ringDiameter)
+        .padding(.trailing, HabitBoardMetrics.nameSpacing - LorvexDesign.Spacing.m)
       VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
         name
         if layout.progressWidth == nil {
@@ -243,8 +242,10 @@ struct HabitMomentumCard: View {
       }
       rhythmRow.frame(width: layout.historyWidth)
     }
-    .padding(LorvexDesign.Spacing.m)
-    .frame(minHeight: 74)
+    .padding(.leading, HabitBoardMetrics.ringInset)
+    .padding(.trailing, LorvexDesign.Spacing.m)
+    .padding(.vertical, LorvexDesign.Spacing.s)
+    .frame(minHeight: 60)
     .background {
       RoundedRectangle(cornerRadius: LorvexDesign.Radius.m, style: .continuous)
         .fill(isSelected ? Color.accentColor.opacity(0.12) : (hovering ? LorvexDesign.Palette.insetFill : .clear))
@@ -253,7 +254,7 @@ struct HabitMomentumCard: View {
 
   private var progressSummary: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
-      if isMultiTarget { accumulativeStepper }
+      if habit.usesCheckInCount { accumulativeStepper }
       if HabitPeriodProgress.period(for: habit) != .day {
         Text(HabitDisplayText.ringProgress(progress, habit: habit))
           .font(LorvexDesign.Typography.secondaryText.monospacedDigit())
@@ -279,9 +280,10 @@ struct HabitMomentumCard: View {
   private var compactCard: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.s) {
       header
-      if isMultiTarget {
+      if habit.usesCheckInCount {
         accumulativeStepper
-      } else if HabitPeriodProgress.period(for: habit) != .day {
+      }
+      if HabitPeriodProgress.period(for: habit) != .day {
         // Use the full card width so a new check-in does not push the
         // last word under the name or compete with the ring.
         Text(HabitDisplayText.ringProgress(progress, habit: habit))
@@ -317,7 +319,7 @@ struct HabitMomentumCard: View {
     HStack(alignment: .top, spacing: LorvexDesign.Spacing.s) {
       name
       Spacer(minLength: 0)
-      ring
+      ring()
     }
   }
 
@@ -346,13 +348,13 @@ struct HabitMomentumCard: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
-  private var ring: some View {
+  private func ring(diameter: CGFloat = 38) -> some View {
     HabitProgressRing(
       completed: progress.completed,
       target: progress.required,
       tint: tint,
       icon: LorvexSymbol.name(for: habit.icon, fallback: "repeat.circle"),
-      diameter: 38,
+      diameter: diameter,
       isSkipped: habit.isSkipped,
       segments: habit.ringSegments,
       checkIn: ringAction,
@@ -440,6 +442,12 @@ struct HabitMomentumCard: View {
           localized: "habit_detail.history.cell.skipped", defaultValue: "%@ · Skipped",
           table: "Localizable", bundle: LorvexL10n.bundle), day)
     }
+    if cell.progress.required > 1 || cell.progress.completed > 1 {
+      return String(
+        localized: "habit_detail.history.cell.count",
+        defaultValue: "\(day) · \(cell.progress.completed) of \(cell.progress.required)",
+        table: "Localizable", bundle: LorvexL10n.bundle)
+    }
     let status =
       cell.filled
       ? String(
@@ -522,7 +530,7 @@ struct HabitMomentumCard: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .disabled(isComplete)
+      .disabled(habit.completionsToday >= habit.targetCount)
       .help(
         String(
           localized: "habits.row.add_one", defaultValue: "Add one", table: "Localizable", bundle: LorvexL10n.bundle)
@@ -613,6 +621,8 @@ struct HabitRhythmMark: View {
             .foregroundStyle(cell.isCurrent || cell.filled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .lineLimit(1)
             .padding(.bottom, LorvexDesign.Spacing.xxs)
+        } else if cell.isPartial {
+          HabitPeriodCount(cell: cell)
         }
         if cell.isSkipped {
           tile.strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
@@ -621,14 +631,35 @@ struct HabitRhythmMark: View {
         }
       }
       .overlay(alignment: .bottom) {
-        if cell.filled {
-          Capsule()
-            .fill(identity.mix(with: .primary, by: 0.32))
-            .frame(height: 3)
-            .padding(.horizontal, LorvexDesign.Spacing.xs)
-            .padding(.bottom, LorvexDesign.Spacing.xxs)
+        if cell.filled || (label != nil && cell.isPartial) {
+          let fraction = CGFloat(cell.progress.completed) / CGFloat(max(1, cell.progress.required))
+          GeometryReader { geometry in
+            let width = geometry.size.width
+            let partial = min(width - 3, max(3, width * fraction))
+            Capsule()
+              .fill(identity.mix(with: .primary, by: 0.45))
+              .frame(width: cell.filled ? width : max(0, partial))
+          }
+          .frame(height: 3)
+          .padding(.horizontal, LorvexDesign.Spacing.xs)
+          .padding(.bottom, LorvexDesign.Spacing.xxs)
         }
       }
+  }
+}
+
+private struct HabitPeriodCount: View {
+  let cell: HabitRhythmStrip.Cell
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      Text(verbatim: "\(cell.progress.completed.formatted())/\(cell.progress.required.formatted())")
+        .fixedSize()
+      Text(verbatim: cell.progress.completed.formatted())
+        .minimumScaleFactor(0.8)
+    }
+    .font(LorvexDesign.Typography.tertiaryText.monospacedDigit().weight(.medium))
+    .lineLimit(1)
   }
 }
 
@@ -650,6 +681,9 @@ struct HabitBoardMark: View {
         Image(systemName: "checkmark")
           .font(LorvexDesign.Typography.primaryEmphasis.bold())
           .foregroundStyle(ink.mix(with: .primary, by: 0.28))
+      } else if loaded && cell.isPartial {
+        tile.fill(ink.opacity(0.08))
+        HabitPeriodCount(cell: cell)
       } else if loaded && cell.isSkipped {
         Image(systemName: "minus")
           .font(LorvexDesign.Typography.primaryEmphasis)

@@ -3,7 +3,8 @@ import SwiftUI
 
 extension TaskDetailView {
   /// Title block: the task's completion circle, the inline title, when the task's time ends
-  /// while that time is running, and the status facts that are true right now.
+  /// while that time is running, when a completed task was completed, and the status facts
+  /// that are true right now.
   ///
   /// The list and priority live in the property sentence below, and the
   /// started state in the Start toggle under the header, so this block does
@@ -45,14 +46,29 @@ extension TaskDetailView {
               .foregroundStyle(LorvexDesign.Palette.accent)
               .accessibilityIdentifier("task.detail.header.until")
           }
+          if let completed = task.completionLabel(timeZone: store.logicalTimeZone) {
+            Text(completed)
+              .font(LorvexDesign.Typography.secondaryText)
+              .foregroundStyle(.secondary)
+              .accessibilityIdentifier("task.detail.header.completed")
+          }
 
           statusPills(task: task)
           if let request = task.visibleHandoffRequest {
-            Text(userContent: request)
-              .font(LorvexDesign.Typography.secondaryText)
+            VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xxs) {
+              Text(
+                String(
+                  localized: "task.delegation.your_request", defaultValue: "Your request",
+                  table: "Localizable", bundle: LorvexL10n.bundle)
+              )
+              .font(LorvexDesign.Typography.tertiaryText.weight(.medium))
               .foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-              .accessibilityIdentifier("task.detail.handoffRequest")
+              Text(userContent: request)
+                .font(LorvexDesign.Typography.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("task.detail.handoffRequest")
+            }
           }
         }
 
@@ -124,7 +140,7 @@ extension TaskDetailView {
             text: String(
               localized: "task_detail.pill.overdue", defaultValue: "Overdue", table: "Localizable",
               bundle: LorvexL10n.bundle),
-            systemImage: "clock.badge.exclamationmark",
+            systemImage: "flag.fill",
             tint: LorvexDesign.Palette.overdue)
         }
         if isBlocked {

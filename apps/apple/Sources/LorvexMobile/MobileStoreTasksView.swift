@@ -36,6 +36,8 @@ public struct MobileStoreTasksView: View {
   /// touched stays where it is.
   @State var keyboardScrollTarget: LorvexTask.ID?
   @State var isBatchSelecting = false
+  /// How many someday, completed and cancelled tasks this list holds.
+  @State var history: [MobileTaskWorkspaceStatus: Int] = [:]
   @FocusState var isTaskListFocused: Bool
 
   public init(
@@ -50,9 +52,36 @@ public struct MobileStoreTasksView: View {
     self.broadenSearch = broadenSearch
   }
 
+  // Keep the current presentation through a background refresh. Changing
+  // the query clears loadedKey, so no previous list leaks into a search.
+  private var captureList: LorvexList? {
+    guard case .list(let id) = scope, !isBatchSelecting, query.isEmpty,
+      results.loadedKey?.scope == scope, !results.failed, page.nextOffset == nil
+    else { return nil }
+    return store.lists?.lists.first { $0.id == id && !$0.isArchived }
+  }
+
+  private var addTaskTitle: String {
+    String(
+      localized: "tasks.list.add", defaultValue: "Add a Task",
+      table: "Localizable", bundle: MobileL10n.bundle)
+  }
+
   public var body: some View {
     Group {
-      if horizontalSizeClass == .regular {
+      if let emptyList = captureList, page.totalMatching == 0,
+        MobileTaskWorkspaceStatus.history.allSatisfy({ history[$0] == 0 })
+      {
+        MobileCatalogInvitation(
+          minutes: store.nowMinutesInProductDay ?? 720,
+          title: scope.emptyTitle,
+          question: String(
+            localized: "tasks.list.first.question", defaultValue: "What goes on this list?",
+            table: "Localizable", bundle: MobileL10n.bundle),
+          buttonTitle: addTaskTitle,
+          identifier: "mobileTasks.list.addFirst", canCreate: store.canStartScopedCapture
+        ) { store.openCapture(in: emptyList) }
+      } else if horizontalSizeClass == .regular {
         regularBody
       } else {
         compactBody
@@ -72,33 +101,31 @@ public struct MobileStoreTasksView: View {
       .toolbar(isBatchSelecting ? .hidden : .visible, for: .tabBar)
     #endif
     .toolbar {
-      Button {
-        toggleBatchSelectionMode()
-      } label: {
-        // Words, as Mail and Files write them: a glyph here would repeat the
-        // Tasks tab's checklist and read as a jump to Tasks.
-        Text(
-          isBatchSelecting
-            ? String(
-              localized: "common.done", defaultValue: "Done", table: "Localizable",
-              bundle: MobileL10n.bundle)
-            : String(
-              localized: "tasks.batch.select", defaultValue: "Select", table: "Localizable",
-              bundle: MobileL10n.bundle))
+      if isBatchSelecting || !page.tasks.isEmpty || scope.listID == nil || !query.isEmpty {
+        Button {
+          toggleBatchSelectionMode()
+        } label: {
+          // Words, as Mail and Files write them: a glyph here would repeat the
+          // Tasks tab's checklist and read as a jump to Tasks.
+          Text(
+            isBatchSelecting
+              ? String(
+                localized: "common.done", defaultValue: "Done", table: "Localizable",
+                bundle: MobileL10n.bundle)
+              : String(
+                localized: "tasks.batch.select", defaultValue: "Select", table: "Localizable",
+                bundle: MobileL10n.bundle))
+        }
+        // Never disable while batch selecting, or an emptied page would trap the
+        // user in selection mode with no way back out.
+        .disabled(!isBatchSelecting && (page.tasks.isEmpty || isLoading))
+        .lorvexToolbarHoverEffect()
+        .accessibilityIdentifier("mobileTasks.batch.toggle")
       }
-      // Never disable while batch selecting, or an emptied page would trap the
-      // user in selection mode with no way back out.
-      .disabled(!isBatchSelecting && (page.tasks.isEmpty || isLoading))
-      .lorvexToolbarHoverEffect()
-      .accessibilityIdentifier("mobileTasks.batch.toggle")
-
-      // No manual refresh button — pull-to-refresh (.refreshable) + live sync
-      // already keep the list current; a refresh button reads as a stale idiom.
-      // No ＋ either: the tab bar's round ＋ raises capture on every tab.
     }
     .modifier(
       MobileListScopeChrome(
-        store: store, listID: scope.listID, isBatchSelecting: isBatchSelecting,
+        store: store, scope: scope, isBatchSelecting: isBatchSelecting,
         isSearching: !query.isEmpty)
     )
     .refreshable {
@@ -152,40 +179,38 @@ public struct MobileStoreTasksView: View {
         table: "Localizable", bundle: MobileL10n.bundle)
   }
 
-  /// Selection binding for the regular-width path. Reads/writes
-  /// `store.selectedTaskID` (settable only via `store.selectTask`) so the
-  /// selection survives the shell flipping `horizontalSizeClass` on rotation /
-  /// multitasking, and so the same value drives both the side-by-side detail
-  /// and the narrow navigation-stack push.
+  // A list and its history can both be mounted. Each page remembers its
+  // own row. Only the visible page may drive navigation or the task cache.
+  private var presentsTask: Bool {
+    isFrontmost && !isBatchSelecting && results.loadedKey != nil
+  }
+
   private var regularSelection: Binding<LorvexTask.ID?> {
     Binding(
-      get: { store.selectedTaskID },
-      set: { store.selectTask($0) }
+      get: { presentsTask ? selectedTaskID : nil },
+      set: { id in
+        guard presentsTask else { return }
+        selectedTaskID = id
+        store.selectTask(id)
+      }
     )
   }
 
+  private var isFrontmost: Bool {
+    !store.showsTaskPage && (store.frontmostTasksScope.map { $0 == scope } ?? true)
+  }
+
   private var regularBody: some View {
-    MobileAdaptiveListDetail(selection: regularSelection) {
+    MobileAdaptiveListDetail(
+      selection: regularSelection,
+      first: presentsTask && !results.failed ? page.tasks.first?.id : nil,
+      listOnly: isBatchSelecting || (results.loadedKey != nil && page.tasks.isEmpty)
+    ) {
       taskList
     } detail: { id in
       MobileStoreRouteView(route: .task(id), store: store)
     } placeholder: {
-      if page.tasks.isEmpty || isBatchSelecting {
-        // Keep the pane width stable. No row can open details in either state.
-        Color.clear.accessibilityHidden(true)
-      } else {
-        MobileEmptyState(
-          icon: "sidebar.right",
-          title: String(
-            localized: "tasks.detail.empty.title", defaultValue: "Select a Task",
-            table: "Localizable", bundle: MobileL10n.bundle),
-          message: String(
-            localized: "tasks.detail.empty.message",
-            defaultValue: "Choose a task to see its details.",
-            table: "Localizable", bundle: MobileL10n.bundle)
-        )
-        .detailPlaceholder()
-      }
+      Color.clear.accessibilityHidden(true)
     }
   }
 
@@ -195,14 +220,19 @@ public struct MobileStoreTasksView: View {
 
   private var taskList: some View {
     ScrollViewReader { proxy in
-      List(selection: horizontalSizeClass == .regular ? regularSelection : $selectedTaskID) {
-        if scope == .scheduled, query.isEmpty, !page.tasks.isEmpty {
-          scheduledSections
+      // The pane's buttons drive selection. Native solid selection turns
+      // titles white but leaves due dates and other colored labels on blue.
+      List(selection: horizontalSizeClass == .regular ? nil : $selectedTaskID) {
+        if query.isEmpty, !page.tasks.isEmpty, scope == .scheduled || scope.baseStatus == .completed {
+          datedSections
           if !results.failed, page.nextOffset != nil {
             Section { loadingMore }
           }
         } else {
           ungroupedSection
+        }
+        if case .list(let listID) = scope, query.isEmpty, !isBatchSelecting, !results.failed, page.nextOffset == nil {
+          MobileListHistorySection(store: store, listID: listID, counts: history)
         }
         if results.failed {
           Button(
@@ -213,7 +243,9 @@ public struct MobileStoreTasksView: View {
         }
       }
       .scrollDismissesKeyboard(.interactively)
-      .focusable()
+      // A selectable List already participates in keyboard focus. A
+      // second focus target on the collection can re-enter its layout
+      // during an iPadOS 26.5 push from a list into its history.
       .focused($isTaskListFocused)
       .onAppear(perform: seedTaskListFocusIfNeeded)
       .onChange(of: keyboardScrollTarget) { _, taskID in
@@ -235,6 +267,23 @@ public struct MobileStoreTasksView: View {
     }
   }
 
+  // “All” here only covers active work. In search it could otherwise
+  // suggest the count already includes completed and cancelled tasks.
+  private var searchScopeTitle: String {
+    scope == .all ? LorvexTask.Status.open.localizedName : scopeTitle
+  }
+
+  private var searchOutsideScope: (() -> Void)? {
+    guard !query.isEmpty, !isBatchSelecting, !results.failed, results.loadedKey == loadKey,
+      let broadenSearch
+    else { return nil }
+    let words = query
+    return {
+      guard !isBatchSelecting, query == words else { return }
+      broadenSearch(words)
+    }
+  }
+
   private var ungroupedSection: some View {
     Section {
       if !page.tasks.isEmpty {
@@ -243,51 +292,78 @@ public struct MobileStoreTasksView: View {
         if results.loadedKey == nil {
           MobileSkeletonRows(count: query.isEmpty ? 5 : 3)
         } else if !query.isEmpty {
-          MobileTaskSearchMiss(query: query, broaden: isBatchSelecting ? nil : broadenSearch)
-        } else {
+          MobileTaskSearchMiss(query: query, broaden: searchOutsideScope)
+        } else if captureList == nil {
           MobileStoreTaskEmptyState(store: store, title: scope.emptyTitle, message: scope.emptyMessage)
         }
       }
-    } header: {
-      if !query.isEmpty {
-        HStack {
-          Text(verbatim: scopeTitle)
-          Spacer(minLength: LorvexDesign.Spacing.s)
-          if isBatchSelecting && !results.selection.isEmpty {
-            Text(batchSelectionTitle)
-          } else if !page.tasks.isEmpty {
-            Text(page.totalMatching, format: .number).monospacedDigit()
+      if let list = captureList {
+        Button {
+          store.openCapture(in: list)
+        } label: {
+          HStack(spacing: LorvexDesign.Spacing.m) {
+            Image(systemName: "plus").font(.body.weight(.medium)).mobileTaskCircleFrame()
+            Text(addTaskTitle).font(LorvexDesign.Typography.primaryText)
           }
+          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .contentShape(Rectangle())
         }
-        .textCase(nil)
-        .foregroundStyle(LorvexDesign.Palette.taskMetadata)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.borderless)
+        .disabled(!store.canStartScopedCapture)
+        .accessibilityIdentifier("mobileTasks.list.add")
+      }
+    } header: {
+      if page.tasks.isEmpty, captureList != nil {
+        Text(scope.emptyTitle).textCase(nil)
+      } else if !query.isEmpty {
+        if !page.tasks.isEmpty, let broaden = searchOutsideScope {
+          MobileTaskSearchHeader(scope: searchScopeTitle, count: page.totalMatching, broaden: broaden)
+        } else {
+          HStack {
+            Text(verbatim: searchScopeTitle)
+            Spacer(minLength: LorvexDesign.Spacing.s)
+            if isBatchSelecting && !results.selection.isEmpty {
+              Text(batchSelectionTitle)
+            } else if !page.tasks.isEmpty {
+              Text(page.totalMatching, format: .number).monospacedDigit()
+            }
+          }
+          .textCase(nil)
+          .foregroundStyle(LorvexDesign.Palette.taskMetadata)
+          .accessibilityElement(children: .combine)
+        }
       }
     } footer: {
       if !results.failed, page.nextOffset != nil { loadingMore }
     }
   }
 
-  private var scheduledSections: some View {
+  private var datedSections: some View {
+    let history = scope.baseStatus == .completed
+    let zone = store.logicalTimeZone
     let groups = Dictionary(grouping: page.tasks) { task in
-      (task.plannedDate ?? task.dueDate).map(LorvexDateFormatters.ymdUTC.string(from:)) ?? ""
+      let date = history ? task.completionDay(timeZone: zone) : (task.plannedDate ?? task.dueDate)
+      return date.map(LorvexDateFormatters.ymdUTC.string(from:)) ?? ""
     }
-    var dayStyle = Date.FormatStyle().weekday(.wide).month(.abbreviated).day().year()
-    dayStyle.timeZone = store.logicalTimeZone
-    return ForEach(groups.keys.sorted(), id: \.self) { day in
+    let days = history ? groups.keys.sorted(by: >) : groups.keys.sorted()
+    return ForEach(days, id: \.self) { day in
       Section {
-        taskRows(groups[day] ?? [])
+        taskRows(groups[day] ?? [], on: day)
+          .environment(\.lorvexTaskRowDay, day)
       } header: {
-        if let date = PlannedDayBridge.displayDate(forLogicalDay: day, timeZone: store.logicalTimeZone) {
-          Text(date.formatted(dayStyle))
+        if let date = LorvexDateFormatters.ymdUTC.date(from: day) {
+          MobileAgendaHeading(storageDate: date, today: store.logicalTodayString)
         }
       }
+      .mobileListSectionSpacing(LorvexDesign.Spacing.l)
     }
   }
 
-  private func taskRows(_ tasks: [LorvexTask]) -> some View {
+  private func taskRows(_ tasks: [LorvexTask], on day: String? = nil) -> some View {
     ForEach(tasks) { task in
-      taskRow(task)
+      let clock = typeSize.isAccessibilitySize ? nil : day.flatMap { MobileAgendaClock(task: task, day: $0) }
+      let finished = day == nil ? nil : task.completionTime(timeZone: store.logicalTimeZone)
+      taskRow(task, clock: clock, finished: finished)
         .id(task.id)
     }
   }
@@ -310,9 +386,24 @@ public struct MobileStoreTasksView: View {
       .onDisappear { isLoadedEndVisible = false }
   }
 
+  private var previewBackground: some View {
+    LorvexDesign.Palette.card
+      .overlay(LorvexDesign.Palette.selectionFill)
+      .overlay(alignment: .leading) {
+        Capsule()
+          .fill(Color.accentColor)
+          .frame(width: 3)
+          .padding(.vertical, LorvexDesign.Spacing.m)
+          .padding(.leading, LorvexDesign.Spacing.s)
+      }
+      .accessibilityHidden(true)
+  }
+
   @ViewBuilder
-  private func taskRow(_ task: LorvexTask) -> some View {
+  private func taskRow(_ task: LorvexTask, clock: MobileAgendaClock?, finished: String?) -> some View {
+    let listName = scope.listID == nil ? store.owningListName(for: task) : nil
     if horizontalSizeClass == .regular || isBatchSelecting {
+      let previewed = horizontalSizeClass == .regular && regularSelection.wrappedValue == task.id
       MobileTaskWorkspaceSelectableRow(
         task: task,
         isMutating: store.taskIsMutating(task.id),
@@ -320,23 +411,25 @@ public struct MobileStoreTasksView: View {
           if isBatchSelecting {
             toggleBatchSelection(task.id)
           } else {
-            store.selectTask(task.id)
+            regularSelection.wrappedValue = task.id
           }
         },
         isBatchSelecting: isBatchSelecting,
         isBatchSelected: results.selection.contains(task.id),
+        isPreviewed: previewed,
         actions: store.rowActions(for: task.id) { await load() },
         isBlocked: page.blockedTaskIDs.contains(task.id),
-        searchQuery: query
+        timeLabel: finished, searchQuery: query, listName: listName, clock: clock
       )
       .tag(task.id)
+      .listRowBackground(previewed ? previewBackground : nil)
     } else {
       MobileActionTaskRow(
         task: task,
         isBlocked: page.blockedTaskIDs.contains(task.id),
         isMutating: store.taskIsMutating(task.id),
         actions: store.rowActions(for: task.id) { await load() },
-        searchQuery: query
+        timeLabel: finished, searchQuery: query, listName: listName, clock: clock
       )
     }
   }
@@ -354,5 +447,26 @@ extension View {
         localized: "tasks.search.prompt", defaultValue: "Search tasks",
         table: "Localizable", bundle: MobileL10n.bundle)
     return mobileCatalogSearch(text: text, prompt: prompt, isPresented: presentHomeSearch)
+  }
+}
+
+extension MobileAgendaHeading {
+  /// All three day keys already represent whole days stored at UTC midnight.
+  init(storageDate date: Date, today: String) {
+    let offset = lorvexDayOffset(from: today, to: date)
+    let name: String
+    if let offset, (-1...1).contains(offset) {
+      name = LorvexDayPhrase.phrase(for: date, logicalDay: today, position: .leading)
+    } else {
+      name = LorvexDateFormatters.string(date, template: "EEEE", timeZone: .gmt, position: .leading)
+    }
+    var calendar = Calendar.autoupdatingCurrent
+    calendar.timeZone = .gmt
+    let thisYear =
+      LorvexDateFormatters.ymdUTC.date(from: today).map {
+        calendar.isDate(date, equalTo: $0, toGranularity: .year)
+      } ?? false
+    let stamp = LorvexDateFormatters.string(date, template: thisYear ? "MMMd" : "yMMMd", timeZone: .gmt)
+    self.init(name: name, dateText: stamp, highlighted: offset == 0)
   }
 }

@@ -125,6 +125,61 @@ final class ChangelogWriteTests: XCTestCase {
     XCTAssertTrue(preview.hasSuffix("…"))
   }
 
+  func testLongTextTheChangeLeftAloneIsLeftOutOfBothSnapshots() throws {
+    let notes = JSONValue.string(String(repeating: "n", count: 9_000))
+    func task(_ title: String, _ body: JSONValue) -> JSONValue {
+      .object(["title": .string(title), "body": body, "raw_input": .string("typed")])
+    }
+    let state = try ChangelogWrite.encodeStateJson(before: task("Old", notes), after: task("New", notes))
+    for (text, title) in [(state.before, "Old"), (state.after, "New")] {
+      XCTAssertEqual(
+        JSONValue.parse(try XCTUnwrap(text)),
+        .object([
+          "title": .string(title), "raw_input": .string("typed"),
+          ChangelogWrite.omittedKey: .array([.string("body")]),
+        ]))
+    }
+
+    let short = try ChangelogWrite.encodeStateJson(
+      before: task("Old", .string("n")), after: task("New", .string("n")))
+    XCTAssertEqual(JSONValue.parse(try XCTUnwrap(short.before)), task("Old", .string("n")))
+
+    let rewritten = try ChangelogWrite.encodeStateJson(
+      before: task("Old", notes), after: task("Old", .string("n")))
+    XCTAssertTrue(try XCTUnwrap(rewritten.before).contains("_lorvex_truncated"), "the change moved it")
+    XCTAssertEqual(JSONValue.parse(try XCTUnwrap(rewritten.after)), task("Old", .string("n")))
+
+    let undoable = try ChangelogWrite.encodeStateJson(
+      before: task("Old", notes), after: task("Old", .string("n")), isUndoable: true)
+    XCTAssertEqual(
+      JSONValue.parse(try XCTUnwrap(undoable.before)),
+      .object([
+        "title": .string("Old"), "body": notes, ChangelogWrite.omittedKey: .array([.string("raw_input")]),
+      ]), "what the change moved stays, and the rest is still left out")
+    let huge = JSONValue.string(String(repeating: "n", count: ChangelogWrite.maxUndoableStateJsonBytes))
+    let tooLong = try ChangelogWrite.encodeStateJson(
+      before: task("Old", huge), after: task("Old", .string("n")), isUndoable: true)
+    XCTAssertTrue(try XCTUnwrap(tooLong.before).contains("_lorvex_truncated"))
+  }
+
+  func testAShortenedSnapshotKeepsTheReasonOfADeferral() throws {
+    func shortened(note: String) throws -> [String: JSONValue] {
+      let encoded = try ChangelogWrite.encodeStateJson(
+        .object([
+          "body": .string(String(repeating: "x", count: ChangelogWrite.maxChangelogStateJsonBytes * 2)),
+          "_defer": .object(["note": .string(note)]),
+        ]))
+      let text = try XCTUnwrap(encoded)
+      XCTAssertLessThanOrEqual(text.utf8.count, ChangelogWrite.maxChangelogStateJsonBytes)
+      XCTAssertEqual(AiChangelogDeferHistory.parseDeferDetail(text).note, note.count < 100 ? note : nil)
+      guard case .object(let sentinel)? = JSONValue.parse(text) else { return [:] }
+      return sentinel
+    }
+    XCTAssertEqual(try shortened(note: "Waiting for Sam")["_lorvex_truncated"], .bool(true))
+    let long = String(repeating: "y", count: ChangelogWrite.maxChangelogStateJsonBytes)
+    XCTAssertEqual(try shortened(note: long)["_lorvex_truncated"], .bool(true), "a note too long for it goes")
+  }
+
   func testSchemaRejectsInvalidBeforeAfterJson() throws {
     let store = try TestSupport.freshStore()
     try store.writer.write { db in

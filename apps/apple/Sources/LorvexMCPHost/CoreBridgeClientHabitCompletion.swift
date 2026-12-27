@@ -8,22 +8,22 @@ extension CoreBridgeClient {
     guard let habit = snapshot.habits.first(where: { $0.id == id }) else {
       throw LorvexCoreError.unsupportedOperation("Habit '\(id)' not found after mutation.")
     }
-    return Self.habitCompletionValue(from: habit)
+    return Self.habitCompletionValue(from: habit, date: date)
   }
 
   func uncompleteHabit(id: String, date: String) async throws -> Value {
     let snapshot = try await service.uncompleteHabit(id: id, date: date)
-    return try habitValue(in: snapshot, id: id)
+    return try habitDayValue(in: snapshot, id: id, date: date)
   }
 
   func skipHabit(id: String, date: String) async throws -> Value {
     let snapshot = try await service.skipHabit(id: id, date: date)
-    return try habitValue(in: snapshot, id: id)
+    return try habitDayValue(in: snapshot, id: id, date: date)
   }
 
   func unskipHabit(id: String, date: String) async throws -> Value {
     let snapshot = try await service.unskipHabit(id: id, date: date)
-    return try habitValue(in: snapshot, id: id)
+    return try habitDayValue(in: snapshot, id: id, date: date)
   }
 
   func adjustHabitCompletion(id: String, date: String, delta: Int) async throws -> Value {
@@ -33,7 +33,7 @@ extension CoreBridgeClient {
     }
     // Carries `reached_milestone` (the milestone a positive adjust just crossed),
     // matching complete_habit / batch_complete_habits.
-    return Self.habitCompletionValue(from: habit)
+    return Self.habitCompletionValue(from: habit, date: date)
   }
 
   func batchCompleteHabits(ids: [String], date: String) async throws -> Value {
@@ -57,7 +57,7 @@ extension CoreBridgeClient {
       } else if alreadyCompleteIDs.contains(id) {
         skipped.append(.object(["id": .string(id), "reason": .string("already complete")]))
       } else if completedIDs.contains(id), let after = afterByID[id] {
-        completed.append(Self.habitCompletionValue(from: after))
+        completed.append(Self.habitCompletionValue(from: after, date: date))
       } else {
         throw LorvexCoreError.unsupportedOperation(
           "Habit '\(id)' missing from its transactional completion receipt.")
@@ -80,6 +80,8 @@ extension CoreBridgeClient {
       to: (to?.isEmpty ?? true) ? nil : to,
       limit: limit + 1
     )
+    // Nothing done and no such habit read the same; the stats refuse the second.
+    if snapshot.completions.isEmpty { _ = try await service.getHabitStats(id: id) }
     return Self.habitCompletionsValue(from: snapshot, limit: limit)
   }
 
@@ -87,10 +89,10 @@ extension CoreBridgeClient {
     Self.habitStatsValue(from: try await service.getHabitStats(id: id))
   }
 
-  private func habitValue(in snapshot: HabitCatalogSnapshot, id: String) throws -> Value {
+  private func habitDayValue(in snapshot: HabitCatalogSnapshot, id: String, date: String) throws -> Value {
     guard let habit = snapshot.habits.first(where: { $0.id == id }) else {
       throw LorvexCoreError.unsupportedOperation("Habit '\(id)' not found after mutation.")
     }
-    return Self.habitValue(from: habit)
+    return Self.habitDayValue(from: habit, date: date)
   }
 }

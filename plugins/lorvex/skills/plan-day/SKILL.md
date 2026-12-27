@@ -1,6 +1,6 @@
 ---
 name: plan-day
-description: Plan the user's day in Lorvex. Use when the user asks what to work on today, to plan the day or the rest of it, or to fit their tasks around today's meetings.
+description: Plan the user's day in Lorvex. Use when the user asks what to work on today, to plan the day or the rest of it, to plan tomorrow, or to fit their tasks around the day's meetings.
 argument-hint: "[anything to account for, e.g. 'I leave at 4pm']"
 ---
 
@@ -15,6 +15,18 @@ Today in Lorvex is one list: every unfinished task whose day is today or
 earlier, and every started task. A task's day is its `planned_date` when it has
 one, else its `due_date`. Planning the day means deciding what belongs on that
 list.
+
+For tomorrow or a later day, use the requested date throughout. Find its
+tasks with `get_upcoming_tasks`. Give `get_calendar_timeline` that day's
+bounds. Pass the target `date` when reading, proposing and saving a schedule
+and when calling `set_daily_briefing`. Use that day as the `planned_date`
+for additions. Leave today's briefing and timetable alone.
+
+Check which arguments the installed app offers on `propose_daily_schedule`.
+If `keep_free` or `task_windows` is absent, omit that argument and check the
+corresponding constraints yourself before proposing times. If the suggestion
+includes `carried_over`, leave room for unfinished work from prior days. The
+sample lists at most ten tasks, so check the count before totaling estimates.
 
 Extra context from the user, if any: $ARGUMENTS
 
@@ -35,7 +47,9 @@ Call these Lorvex tools, in parallel where possible:
 - `get_calendar_timeline` with `from` and `to` set to today: the meetings the
   day has to fit around.
 - `propose_daily_schedule`: its `available_minutes` is the working time
-  today's meetings leave free, counted from now. It saves nothing.
+  today's meetings leave free, counted from now. It saves nothing. Once the
+  memory is read, pass the hours the user keeps for something else, such as
+  lunch or the school run, as `keep_free`.
 - `read_memory` with `keys: ["user_profile", "routines",
   "behavioral_patterns", "pending_followups"]`: energy patterns, the rules the
   user plans by, estimation habits, and promises from earlier sessions.
@@ -64,16 +78,20 @@ it:
 1. `batch_update_tasks` (or `update_task`) with `planned_date` set to today for
    the tasks you add to the day.
 2. `batch_defer_tasks` (or `defer_task`) for the work that moves, with a
-   `structured_reason` such as `not_today` or `low_energy` when one applies.
-   Deferrals are counted, and the weekly review uses them.
+   `structured_reason` such as `not_today` or `low_energy` when one applies,
+   and none when none does, such as on a sick day. Deferrals are counted, and
+   the weekly review uses them.
 3. `set_daily_briefing` with two or three sentences on the shape of the day:
    what matters and why, and what you moved.
 4. Only when the user wants a timetable: call `propose_daily_schedule` again
-   now that the day's list is settled. For today it starts no earlier than now
-   and returns tasks that no longer fit as unscheduled; name them. Save with
-   `save_daily_schedule` only after the user accepts the times. To time a
-   single task, use `update_task` with `planned_start_time` and
-   `planned_end_time`.
+   with the same `keep_free` now that the day's list is settled. Say in
+   `task_windows` which tasks belong in a part of the day: what prepares a
+   meeting ends before it, and a call the user wants to make after three does
+   not start earlier. Name any tasks that no longer fit. Save only after
+   the user accepts the times. A call to `save_daily_schedule` replaces the
+   whole timetable. Include existing times the user is keeping and every
+   assistant reservation. To time a single task, use `update_task` with
+   `planned_start_time` and `planned_end_time`.
 
 ## 4. Close
 

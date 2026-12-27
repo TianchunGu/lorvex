@@ -70,8 +70,9 @@ extension AppStore {
       )
       return
     }
-    // No pre-reset refresh may remain in flight while its detached Spotlight,
-    // notification, badge, or widget work is about to be cleared. New ordinary
+    // No pre-reset refresh may
+    // remain in flight while its Spotlight, notification, badge, or widget work is
+    // about to be cleared. New ordinary
     // refresh triggers observe `isLocalFactoryResetRunning` and no-op until the
     // replacement core is installed; this await drains a leader that entered
     // before the flag was raised.
@@ -123,26 +124,27 @@ extension AppStore {
     // stable minimum avoids reintroducing the device-timezone/midnight race the
     // production widget source deliberately eliminates.
     let resetBarrierLogicalDay = "1970-01-01"
-    let cutover: @Sendable () async throws -> WidgetSnapshotFactoryResetOutcome? = {
+    let cutover: @Sendable () async throws -> (widget: WidgetSnapshotFactoryResetOutcome?, searchIsEmpty: Bool) = {
       // Clear every OS-owned derived surface directly. The ordinary refresh
       // path deliberately preserves old content on read failure; factory reset
       // has the opposite contract and must not rely on that best-effort fan-out.
-      try await self.clearDerivedSurfacesForFactoryReset()
+      let searchIsEmpty = try await self.clearDerivedSurfacesForFactoryReset()
       if let widgetResetTarget {
         guard widgetResetTarget.managedDatabasePath == url.path else {
           throw FactoryResetDerivedSurfaceError.widgetDestinationMismatch
         }
-        return try await widgetResetTarget.replaceWithEmptyBarrier(
+        let widget = try await widgetResetTarget.replaceWithEmptyBarrier(
           logicalDay: resetBarrierLogicalDay,
           resetStorage: resetStorage)
+        return (widget, searchIsEmpty)
       } else {
         _ = try resetStorage()
-        return nil
+        return (nil, searchIsEmpty)
       }
     }
-    let widgetResetOutcome: WidgetSnapshotFactoryResetOutcome?
+    let outcome: (widget: WidgetSnapshotFactoryResetOutcome?, searchIsEmpty: Bool)
     do {
-      widgetResetOutcome = try await cutover()
+      outcome = try await cutover()
     } catch {
       // Every throw from `cutover` means the storage reset did not report a
       // completed canonical wipe. Derived OS surfaces may already have been
@@ -170,7 +172,15 @@ extension AppStore {
       await cloudSyncController?.replaceStore(engineStore)
     }
     await refreshAndWaitForLatest()
-    if widgetResetOutcome?.publicationSucceeded == false,
+    if !outcome.searchIsEmpty {
+      // The first write for the new workspace also removes what is left of the old one.
+      updateSystemSearch([.tasks, .content])
+      errorMessage = String(
+        localized: "settings.reset.search_warning",
+        defaultValue: "Local data was erased. Some titles may still appear in system search for a while.",
+        table: "Localizable", bundle: LorvexL10n.bundle)
+    }
+    if outcome.widget?.publicationSucceeded == false,
       lastPublishedWidgetSnapshot == nil
     {
       // Canonical storage and settings are already reset. This is deliberately
@@ -189,13 +199,20 @@ extension AppStore {
   /// Deterministically remove user-derived data from OS-owned local surfaces.
   /// This never touches EventKit: system-calendar events and Lorvex's dedicated
   /// write-back calendar remain owned by Calendar, exactly as the reset dialog
-  /// promises.
-  func clearDerivedSurfacesForFactoryReset() async throws {
-    try await taskSearchIndexer.replaceIndexedTasks([])
-    try await contentSearchIndexer.replaceIndexedLists([])
-    try await contentSearchIndexer.replaceIndexedHabits([])
-    try await contentSearchIndexer.replaceIndexedDailyReview(nil)
-    try await contentSearchIndexer.replaceIndexedCalendarEvents([])
+  /// promises. Returns whether nothing can be found in the system's search any more.
+  func clearDerivedSurfacesForFactoryReset(searchDeadline: Duration = .seconds(20)) async throws -> Bool {
+    let searchIsEmpty = await SystemSearchCleanup.run(deadline: searchDeadline) { [self] in
+      // A write of before the erase would put its titles back.
+      await systemSearchUpdate?.value
+      try Task.checkCancellation()
+      try await taskSearchIndexer.replaceIndexedTasks([])
+      try await contentSearchIndexer.replaceIndexedLists([])
+      try await contentSearchIndexer.replaceIndexedHabits([])
+      try await contentSearchIndexer.replaceIndexedDailyReview(nil)
+      try await contentSearchIndexer.replaceIndexedCalendarEvents([])
+      try await taskSearchIndexer.waitUntilErased()
+      try await contentSearchIndexer.waitUntilErased()
+    }
 
     let taskReport = await taskReminderScheduler.scheduleReminders([])
     guard taskReport.status == .scheduled || taskReport.status == .disabled else {
@@ -220,5 +237,6 @@ extension AppStore {
     lastTaskReminderScheduleReport = taskReport
     lastHabitReminderScheduleReport = habitReport
     lastPublishedWidgetSnapshot = nil
+    return searchIsEmpty
   }
 }

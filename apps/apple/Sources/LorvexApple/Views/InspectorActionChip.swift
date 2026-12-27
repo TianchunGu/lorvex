@@ -1,8 +1,9 @@
 import LorvexCore
 import SwiftUI
 
-/// A task or habit action. The leading verb starts the task. Secondary
-/// actions sit on a quiet fill, with the same 28 pt minimum hit area.
+/// A task, habit, or event action. The leading verb starts the task or joins
+/// the meeting. Secondary actions sit on a quiet fill, with the same 28 pt
+/// minimum hit area.
 /// Menu labels use the same face as buttons. The caller supplies a spoken
 /// label for an icon-only action.
 struct InspectorActionChip: View {
@@ -13,6 +14,7 @@ struct InspectorActionChip: View {
   /// Whether the chip draws the on state of a toggle.
   var isActive = false
   var isPrimary = false
+  var wrapsTitle = false
   @State private var hovering = false
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.colorSchemeContrast) private var contrast
@@ -25,7 +27,7 @@ struct InspectorActionChip: View {
       if let title {
         Text(title)
           .font(LorvexDesign.Typography.secondaryText.weight(.medium))
-          .fixedSize()
+          .fixedSize(horizontal: !wrapsTitle, vertical: true)
       }
     }
     .foregroundStyle(isPrimary ? LorvexDesign.Palette.card : Color.primary)

@@ -9,13 +9,18 @@ private enum WorkspaceTaskSectionMetrics {
 /// lane's edge: the marker column, where a task row's completion circle and a
 /// fold row's chevron sit, and the text column, where both titles start.
 enum WorkspaceTaskColumns {
-  /// From the lane's edge to the marker column: the row's outer inset plus its
-  /// own inner padding.
-  static let markerLeading = LorvexDesign.Spacing.m + LorvexDesign.Spacing.s
+  /// From the pane's leading edge to a row's highlight, a field or a card.
+  static let edge = LorvexDesign.Spacing.l
+  /// From the pane's leading edge to the marker column: the edge plus the
+  /// row's own inner padding.
+  static let markerLeading = edge + LorvexDesign.Spacing.s
   /// The marker column's width: a task row's completion circle.
   static let markerWidth = LorvexTaskRow.completionTarget
   /// From the marker column to the text column.
   static let markerSpacing = LorvexDesign.Spacing.m
+  /// From the pane's leading edge to the text column, where every page's
+  /// title, row titles and section labels start.
+  static let textLeading = markerLeading + markerWidth + markerSpacing
 }
 
 private enum WorkspaceTaskSectionTypography {
@@ -153,8 +158,17 @@ struct WorkspaceTaskContextMenu: View {
   let task: LorvexTask
   /// Offered on rows that take part in batch selection; `nil` elsewhere.
   var batchItem: WorkspaceTaskBatchMenuItem? = nil
+  var planPage: CalendarPlanPage?
   @Environment(\.undoManager) private var undoManager
   @Environment(\.openWindow) private var openWindow
+
+  private func planDays(_ dates: [Date], on page: CalendarPlanPage) -> some View {
+    ForEach(dates, id: \.self) { day in
+      Button(page.title(for: day)) {
+        Task { await store.planTasks(ids: [task.id], on: day, time: .unchanged, undoManager: undoManager) }
+      }
+    }
+  }
 
   var body: some View {
     if task.status == .inProgress {
@@ -204,7 +218,7 @@ struct WorkspaceTaskContextMenu: View {
     ) {
       Label(
         String(
-          localized: "task.snooze.title", defaultValue: "Snooze Until", table: "Localizable", bundle: LorvexL10n.bundle),
+          localized: "task.snooze.title", defaultValue: "Hide Until", table: "Localizable", bundle: LorvexL10n.bundle),
         systemImage: "eye.slash"
       )
     }
@@ -274,7 +288,23 @@ struct WorkspaceTaskContextMenu: View {
     // The day choices of dragging the row onto the calendar, for a pointer or a
     // keyboard that cannot drag. The task keeps its time of day.
     Menu {
-      ForEach(TaskPlanDayChoice.allCases) { choice in
+      let weeks = planPage?.weeks ?? []
+      let shortcuts = TaskPlanDayChoice.allCases.filter { choice in
+        weeks.count != 1 || !weeks[0].contains { planPage?.shortcut(for: $0) == choice }
+      }
+      if let planPage {
+        if weeks.count == 1 {
+          planDays(weeks[0], on: planPage)
+        } else {
+          ForEach(weeks, id: \.self) { week in
+            if let first = week.first, let last = week.last {
+              Menu(planPage.weekTitle(from: first, to: last)) { planDays(week, on: planPage) }
+            }
+          }
+        }
+        if !shortcuts.isEmpty { Divider() }
+      }
+      ForEach(shortcuts) { choice in
         Button {
           Task {
             await store.planTasks(

@@ -166,7 +166,6 @@ struct ContentView: View {
         showSetupWizard = true
       }
     }
-    .lorvexErrorAlert(store)
     .alert(
       String(
         localized: "database.recovery.title",
@@ -174,12 +173,24 @@ struct ContentView: View {
         table: "Localizable",
         bundle: LorvexL10n.bundle),
       isPresented: Binding(
-        get: { store.databaseRecoveryMessage != nil },
-        set: { if !$0 { store.dismissDatabaseRecoveryNotice() } }
+        get: { store.showsDatabaseRecoveryNotice },
+        set: { store.showsDatabaseRecoveryNotice = $0 }
       )
     ) {
-      Button(String(localized: "common.ok", defaultValue: "OK", table: "Localizable", bundle: LorvexL10n.bundle)) {
-        store.dismissDatabaseRecoveryNotice()
+      if store.databaseRecoveryBackup != nil {
+        Button(DatabaseRecoveryOffer.restoreTitle) {
+          Task { await store.restoreDatabaseRecoveryBackup() }
+        }
+        Button(
+          String(localized: "setup.not_now", defaultValue: "Not Now", table: "Localizable", bundle: LorvexL10n.bundle),
+          role: .cancel
+        ) {
+          store.dismissDatabaseRecoveryNotice()
+        }
+      } else {
+        Button(String(localized: "common.ok", defaultValue: "OK", table: "Localizable", bundle: LorvexL10n.bundle)) {
+          store.dismissDatabaseRecoveryNotice()
+        }
       }
     } message: {
       if let message = store.databaseRecoveryMessage {
@@ -194,11 +205,7 @@ struct ContentView: View {
         store.milestoneCelebration = nil
       }
     }
-    // Recurring-cancel scope choice for the main workspace store. Detached
-    // task/list windows mount the same modifier on their per-window stores.
-    .lorvexRecurringCancelDialog(store)
-    .lorvexPermanentDeleteDialog(store)
-    .lorvexSnoozeDaySheet(store)
+    .lorvexStoreDialogs(store)
   }
 
   /// Before attachment the screen is unknown. Applying the uncapped

@@ -8,7 +8,7 @@ import Foundation
 /// task's own fields, the estimate, the due day, whether it repeats, and its
 /// tags.
 ///
-/// Example (English): "Write release notes: High priority, In Progress,
+/// Example (English): "Write release notes: High priority, Started,
 /// 9:45 – 10:30 AM, 30 minutes, due tomorrow, repeats, #writing"
 ///
 /// Normal priority and the open status are what a task is unless it says
@@ -24,7 +24,8 @@ public func taskAccessibilityLabel(
   timeLabel: String? = nil,
   details: [String] = [],
   timeZone: TimeZone = .current,
-  visiblePlan: LorvexTaskRowPlan? = nil
+  visiblePlan: LorvexTaskRowPlan? = nil,
+  isFeatured: Bool = false
 ) -> String {
   var facts: [String] = []
   if task.priority != .p2 {
@@ -33,25 +34,33 @@ public func taskAccessibilityLabel(
   if task.status != .open {
     facts.append(task.status.localizedName)
   }
+  // A completed task says when that was in place of its plan and deadline.
+  let finished = task.completionDay(timeZone: timeZone).map {
+    LorvexDayPhrase.phrase(
+      for: $0, storageToday: PlannedDayBridge.storageDate(forLocalInstant: Date(), timeZone: timeZone),
+      position: .inline)
+  }
+  if let finished { facts.append(finished) }
   if let timeLabel {
     facts.append(timeLabel)
   }
   // Reuse the same row's plan. When a heading supplied the day in
   // place of a visible plan, speech still names it on the task itself.
   let plan = visiblePlan ?? LorvexTaskRowPlan(task, timeZone: timeZone, timeAlreadyShown: timeLabel != nil)
-  if let plan {
+  if finished == nil, let plan {
     // Pause between a saved day and its time instead of reading a middle dot.
     facts.append(task.plannedTime == nil ? plan.work : plan.work.replacingOccurrences(of: " · ", with: ", "))
   }
   facts.append(contentsOf: details)
-  if let minutes = task.estimatedMinutes {
-    facts.append(LorvexDurationFormat.minutes(minutes, style: .spoken))
+  if let estimate = LorvexTaskFieldChoices.estimateLabel(task, style: .spoken) {
+    facts.append(estimate)
   }
-  if plan?.sharesDeadline != true || plan?.overdue == true,
+  if finished == nil, plan?.sharesDeadline != true || plan?.overdue == true,
     let due = taskDueAccessibilityPhrase(task, timeZone: timeZone)
   {
     facts.append(due)
   }
+  if let progress = TaskChecklistProgress(task, isFeatured: isFeatured) { facts.append(progress.spoken) }
   if task.recurrence != nil {
     facts.append(
       String(localized: "a11y.task.repeats", defaultValue: "repeats", table: "Localizable", bundle: CoreL10n.bundle))
@@ -64,7 +73,7 @@ public func taskAccessibilityLabel(
 
 /// What VoiceOver reads after a dependency's title in a task's Waits On
 /// section, in the app's language: its status, then when an unfinished one is
-/// due ("In Progress, due tomorrow"). A dependency row's circle and facts line
+/// due ("Started, due tomorrow"). A dependency row's circle and facts line
 /// are not read aloud, so the status is always named, open included.
 public func taskDependencyAccessibilityValue(_ task: LorvexTask, timeZone: TimeZone) -> String {
   var parts = [task.status.localizedName]
@@ -74,20 +83,25 @@ public func taskDependencyAccessibilityValue(_ task: LorvexTask, timeZone: TimeZ
   return parts.joined(separator: ", ")
 }
 
-/// The due day as VoiceOver reads it ("due tomorrow", "overdue 2 days ago"),
+/// The due day as VoiceOver reads it ("due tomorrow", "overdue 9 days ago"),
 /// counted from today in `timeZone`; `nil` for a task without a due day. The
-/// distance is worded in full, where a row's chip abbreviates it ("2d ago").
-/// A surface that draws the due day as a separate cell, such as the Mac Tasks
-/// table's Due column, labels that cell with this phrase so an overdue day is
-/// named, not only tinted.
-public func taskDueAccessibilityPhrase(_ task: LorvexTask, timeZone: TimeZone) -> String? {
-  guard let day = task.cachedDueRelativeLabel(timeZone: timeZone, unitsStyle: .full) else { return nil }
-  return task.isOverdue(timeZone: timeZone)
-    ? String(
+/// words are the row's, except that a passed deadline always says how long ago
+/// it was, since a listener does not see the flag's color beside a date.
+public func taskDueAccessibilityPhrase(
+  _ task: LorvexTask, now: Date = Date(), timeZone: TimeZone
+) -> String? {
+  guard let due = task.dueDate else { return nil }
+  if task.isOverdue(now: now, timeZone: timeZone) {
+    let day = LorvexDateFormatters.relativeDays(
+      PlannedDayBridge.dayOffset(from: now, toStorageDate: due, timeZone: timeZone))
+    return String(
       localized: "a11y.task.overdue_format", defaultValue: "overdue \(day)", table: "Localizable",
       bundle: CoreL10n.bundle)
-    : String(
-      localized: "a11y.task.due_format", defaultValue: "due \(day)", table: "Localizable", bundle: CoreL10n.bundle)
+  }
+  let day = LorvexDayPhrase.deadline(
+    due, storageToday: PlannedDayBridge.storageDate(forLocalInstant: now, timeZone: timeZone))
+  return String(
+    localized: "a11y.task.due_format", defaultValue: "due \(day)", table: "Localizable", bundle: CoreL10n.bundle)
 }
 
 // MARK: - Memory entry accessibility helpers

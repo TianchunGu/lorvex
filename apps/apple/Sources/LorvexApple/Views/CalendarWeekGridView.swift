@@ -38,6 +38,7 @@ struct CalendarWeekGridView: View {
   /// The tasks the grid draws, when the host holds them itself; nil draws the
   /// calendar's loaded range (``AppStore/scheduledTasks``).
   var tasks: [LorvexTask]? = nil
+  var suggestion: DayTimesProposal.Preview? = nil
   /// The most rows each day may show in the all-day strip, which the person
   /// sets by dragging the strip's bottom edge; nil keeps
   /// ``CalendarAllDayRows/defaultRows`` and offers no edge to drag.
@@ -54,7 +55,7 @@ struct CalendarWeekGridView: View {
       allDayLabel: allDayLabel)
   }
   /// Maximum simultaneous lanes shown per day column before the "+N more" overflow badge appears.
-  let maxDisplayedLanes = 3
+  var maxDisplayedLanes = 3
   // The environment calendar lays out civil day labels and the locale's first
   // weekday. The product clock separately determines today and the now line.
   @Environment(\.calendar) var calendar
@@ -156,13 +157,13 @@ struct CalendarWeekGridView: View {
     }
   }
 
-  private var days: [CalendarGridDay] {
+  private func days(preview: DayTimesProposal.Preview? = nil) -> [CalendarGridDay] {
     CalendarGridModel.buildDays(
       rangeStart: weekStart,
       dayCount: visibleDayCount,
       calendar: calendar,
       events: store.calendarTimeline?.events ?? [],
-      tasks: tasks ?? store.scheduledTasks,
+      tasks: tasks ?? store.scheduledTasks, preview: preview,
       dayKeyFor: { AppStore.ymdFormatter.string(from: $0) }
     )
   }
@@ -188,17 +189,19 @@ struct CalendarWeekGridView: View {
   }
 
   var body: some View {
-    let columns = days
+    let columns = days(preview: suggestion)
+    // Keep the same clock position when comparing two versions of today.
+    let anchorColumns = suggestion == nil ? columns : days()
     let cap = allDayCap
     let anchorHour = CalendarGridModel.initialScrollAnchorHour(
-      for: columns, todayKey: productClock.logicalDay, nowMinute: productClock.nowMinutes())
+      for: anchorColumns, todayKey: productClock.logicalDay, nowMinute: productClock.nowMinutes())
     // The axis stands on `anchorHour` until the person scrolls it. A change
     // of the signature puts it there again wherever it stands; the signature
     // keys off the anchor the days' content gives without the clock, so a
     // clock tick cannot pull the person away from where they scrolled to.
     let scrollSignature = calendarWeekScrollAnchorSignature(
       columns: columns,
-      anchorHour: CalendarGridModel.initialScrollAnchorHour(for: columns),
+      anchorHour: CalendarGridModel.initialScrollAnchorHour(for: anchorColumns),
       weekStart: weekStart)
     VStack(spacing: 0) {
       if showsDayHeader {
@@ -310,6 +313,8 @@ struct CalendarWeekGridView: View {
     _ day: CalendarGridDay, dayIndex: Int, totalDays: Int
   ) -> some View {
     GeometryReader { geo in
+      // Blocks and the creation gesture share one day. An uncovered trailing
+      // band would turn a click in an occupied hour into a new event.
       let width = geo.size.width
       ZStack(alignment: .topLeading) {
         // Hour grid lines.
@@ -393,8 +398,13 @@ struct CalendarWeekGridView: View {
         }
 
         ForEach(day.taskBlocks.filter { $0.lane < maxDisplayedLanes }) { block in
-          taskBlock(
-            block, on: day, dayIndex: dayIndex, totalDays: totalDays, columnWidth: width)
+          if suggestion?.date == day.dayKey, suggestion?.addedOrMoved[block.task.id] != nil {
+            TodaySuggestedBlock(
+              block: block, laneWidth: width / CGFloat(min(block.laneCount, maxDisplayedLanes)), openTask: openTask)
+          } else {
+            taskBlock(
+              block, on: day, dayIndex: dayIndex, totalDays: totalDays, columnWidth: width)
+          }
         }
 
         if let target = timeDropTarget, target.dayIndex == dayIndex {

@@ -18,8 +18,17 @@ public protocol LorvexSystemServicing: Sendable {
   /// `lastSyncedAt` is likewise runtime state the app layer owns.
   func loadSyncStatus() async throws -> SyncStatusSnapshot
 
-  func previewAssistantEdit(id: String) async throws -> AssistantTaskEdit
-  func undoAssistantEdit(_ reviewed: AssistantTaskEdit, fields: Set<String>?) async throws -> UndoAIChangeResult?
+  /// The newest things assistants did on this device, at most `limit`, newest first.
+  func loadAssistantActivity(limit: Int) async throws -> AssistantActivityPage
+
+  /// Tasks as they were before an assistant completed or cancelled them, for
+  /// `restoreReopenedTasks(_:now:)`. `finishIDs` are the log rows of those writes
+  /// (`AssistantActivity.Item.finishID`). A task that was reopened and finished anew since is left
+  /// out: that finish took other things from it.
+  func tasksBeforeAssistantFinished(_ finishIDs: [String]) async throws -> [LorvexTask]
+
+  func previewAssistantEdit(id: String) async throws -> AssistantEdit
+  func undoAssistantEdit(_ reviewed: AssistantEdit, fields: Set<String>?) async throws -> UndoAIChangeResult?
 
   func loadAIChangelog(
     limit: Int?,
@@ -30,7 +39,7 @@ public protocol LorvexSystemServicing: Sendable {
     since: String?
   ) async throws -> AIChangelogSnapshot
 
-  /// Undoes a logged assistant update to a task or one-off event, or a task
+  /// Undoes a logged assistant update to a task or calendar event, or a task
   /// deferral. Restores only fields still carrying the recorded state. A
   /// deferral treats its plan and history as a unit and checks shifted
   /// reminders individually. The restore is attributed, synced and logged.

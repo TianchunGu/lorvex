@@ -8,9 +8,8 @@ import Synchronization
   import UIKit
 #endif
 
-/// Renders up to three lines of a compact calendar title. It keeps a short
-/// title when its actual glyphs fit, and shortens an overwide word without
-/// spending the next line on the rest of that word. A lane too narrow for any
+/// A tall lane can wrap a title across more lines. Where the whole word
+/// would crowd out the next one, keep a short prefix instead. A lane too narrow for any
 /// meaningful text shows a more indicator. Its owning block still opens and
 /// exposes the complete title to VoiceOver.
 public struct LorvexCalendarCompactBlockTitle: View {
@@ -18,11 +17,15 @@ public struct LorvexCalendarCompactBlockTitle: View {
   private let isDone: Bool
   private let handoff: ScheduleHandoff?
   private let width: CGFloat
+  private let inStack: Bool
   /// ``LorvexDesign/CalendarMetrics/compactBlockText``'s size, scaled with
   /// the text.
   @ScaledMetric(relativeTo: .caption2) private var baseSize: CGFloat = 11
 
-  public init(_ title: String, width: CGFloat, isDone: Bool = false, handoff: ScheduleHandoff? = nil) {
+  public init(
+    _ title: String, width: CGFloat, isDone: Bool = false, handoff: ScheduleHandoff? = nil, inStack: Bool = false
+  ) {
+    self.inStack = inStack
     self.handoff = handoff
     self.title = title
     self.width = width
@@ -48,6 +51,7 @@ public struct LorvexCalendarCompactBlockTitle: View {
     return Group {
       if let text = fit.text {
         Text(userContent: text)
+          .lineLimit(inStack || fit.lineLimit == 1 ? fit.lineLimit : 5)
           .font(
             .system(  // lorvex-design-token: allow
               size: fit.size,
@@ -57,7 +61,6 @@ public struct LorvexCalendarCompactBlockTitle: View {
           )
           .strikethrough(isDone)
           .foregroundStyle(isDone ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-          .lineLimit(fit.lineLimit)
       } else {
         Image(systemName: "ellipsis")
           .font(LorvexDesign.Typography.tertiaryText)
@@ -90,7 +93,7 @@ enum LorvexCalendarCompactTitleFit {
     var cursor = title.startIndex
     var hasReadableText = false
     var lineLimit = 3
-    for run in title.split(whereSeparator: \.isWhitespace) {
+    for run in runs(in: title) {
       text.append(contentsOf: title[cursor..<run.startIndex])
       cursor = run.endIndex
       if LorvexUserContentTypesetting.containsCJK(run) {
@@ -160,13 +163,33 @@ enum LorvexCalendarCompactTitleFit {
     let wrapsBetweenCharacters: Bool
   }
 
+  /// Measure a compound at the same breaks the text system can use. Keep
+  /// the hyphen with the preceding letters. Dates and nonbreaking hyphens
+  /// stay intact. Substrings retain their indices in the original title.
+  private static func runs(in title: String) -> [Substring] {
+    let runs = title.split(whereSeparator: \.isWhitespace)
+    guard title.contains("-") || title.contains("‐") else { return runs }
+    return runs.flatMap { run -> [Substring] in
+      var parts: [Substring] = []
+      var start = run.startIndex
+      for i in run.indices where run[i] == "-" || run[i] == "‐" {
+        let next = run.index(after: i)
+        guard i > start, next < run.endIndex, run[run.index(before: i)].isLetter, run[next].isLetter else { continue }
+        parts.append(run[start..<next])
+        start = next
+      }
+      parts.append(run[start...])
+      return parts
+    }
+  }
+
   /// The words of `title`: the runs between spaces, with a run in a script that
   /// marks no word boundary (Thai, Lao, Myanmar, Khmer) cut into the
   /// dictionary words the system breaks lines between, and a run that holds
   /// Chinese, Japanese, or Korean kept whole and marked as wrapping between
   /// characters.
   static func words(in title: String) -> [Word] {
-    title.split(whereSeparator: \.isWhitespace).flatMap { run -> [Word] in
+    runs(in: title).flatMap { run -> [Word] in
       if LorvexUserContentTypesetting.containsCJK(run) {
         return [Word(text: String(run), wrapsBetweenCharacters: true)]
       }

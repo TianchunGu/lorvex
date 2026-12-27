@@ -141,6 +141,11 @@ struct MobileTodayPage: View {
     .sensoryFeedback(.success, trigger: store.doneTodayCount)
     .toolbar {
       if portion != .tasks, store.isSetupCompleted, !page.items.isEmpty || !store.doneTodayTasks.isEmpty {
+        // Settings is no part of planning the day, so it keeps a capsule of
+        // its own.
+        if #available(iOS 26, macOS 26, *) {
+          ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         ToolbarItem(placement: .primaryAction) {
           MobileTodayPlanMenu(store: store, openPicker: chooseTask)
         }
@@ -197,23 +202,20 @@ struct MobileTodayPage: View {
   private var header: some View {
     VStack(alignment: .leading, spacing: LorvexDesign.Spacing.xs) {
       LorvexDayHeading(
-        date: MobileTodayCalmCopy.dateLine(logicalDay: store.logicalTodayString),
+        logicalDay: store.logicalTodayString,
         page: page,
         facts: MobileTodayCalmCopy.facts(
           page.facts, workIsStated: page.overbooked != nil,
           hasCalendarEntries: !store.todayScheduleEvents.isEmpty),
         nowMinutes: nowMinutes,
-        missingEstimate: String(
-          localized: "task_detail.picker.no_length", defaultValue: "No Estimate", table: "Localizable",
-          bundle: MobileL10n.bundle),
         delegated: MobileTaskDisplayText.delegation(.withAssistant),
         done: MobileTodayCalmCopy.done,
         shortEvents: MobileCalendarCounts.label(events: page.remainingMeetings, tasks: 0),
-        open: { id in store.openTaskRouteOnCurrentStack(id) })
+        openSchedule: openSchedule, open: { id in store.openTaskRouteOnCurrentStack(id) })
       let briefing = LorvexCalmToday.briefing(from: store.snapshot.today.briefing)
       if briefing != nil || !store.reviewCards.isEmpty {
         briefingView(briefing)
-          .padding(.top, LorvexDesign.Spacing.s)
+          .padding(.top, page.items.isEmpty && page.remainingMeetings == 0 ? LorvexDesign.Spacing.s : 0)
       }
     }
     .padding(.top, LorvexDesign.Spacing.xs)
@@ -338,18 +340,8 @@ struct MobileTodayPage: View {
           : MobileTodayCalmCopy.timeRange(start: $0.lowerBound, end: $0.upperBound)
       },
       timeIsRunning: item.isRunning && item.time != nil,
-      chips: chips(for: item))
-  }
-
-  private func chips(for item: LorvexCalmToday.Item) -> [LorvexTaskRowChip] {
-    var chips: [LorvexTaskRowChip] = []
-    if item.task.deferCount >= LorvexCalmToday.deferredOftenThreshold {
-      chips.append(
-        LorvexTaskRowChip(
-          id: "pushed", title: MobileTodayCalmCopy.pushedChip(item.task.deferCount),
-          systemImage: "arrow.uturn.forward", tint: LorvexDesign.Palette.neutral))
-    }
-    return chips
+      pushedLabel: item.task.deferCount >= LorvexCalmToday.deferredOftenThreshold
+        ? MobileTodayCalmCopy.pushedLabel(item.task.deferCount) : nil, listName: store.owningListName(for: item.task))
   }
 
   /// A new workspace gets inline entry. On a free day offer a task
@@ -358,7 +350,7 @@ struct MobileTodayPage: View {
     Section {
       let entry = store.emptyDayEntry
       if entry == .firstTask {
-        LorvexTodayTaskForm(create: store.addTaskForToday)
+        LorvexTodayTaskForm { title in try await store.addTaskForToday(title) }
       } else if appointment == nil, let nowMinutes {
         LorvexSunArc(
           nowMinutes: nowMinutes, startLabel: MobileTodayCalmCopy.sunStart,
@@ -569,7 +561,7 @@ struct MobileTodayPage: View {
         ForEach(store.doneTodayTasks) { task in
           MobileTodayDoneRow(
             task: task, isMutating: store.taskIsMutating(task.id),
-            reopen: { await store.reopenTask(task.id) })
+            reopen: { await store.reopenTask(task.id) }, listName: store.owningListName(for: task))
         }
       }
     } header: {
@@ -606,26 +598,13 @@ struct MobileTodayDoneRow: View {
   let task: LorvexTask
   let isMutating: Bool
   let reopen: () async -> Void
+  var listName: String? = nil
   @Environment(\.lorvexProductTimeZone) private var productTimeZone
 
   var body: some View {
     HStack(alignment: .top, spacing: LorvexDesign.Spacing.m) {
-      Button {
-        Task { await reopen() }
-      } label: {
-        Image(systemName: "checkmark.circle.fill")
-          .font(.title3)
-          .foregroundStyle(LorvexDesign.Palette.done)
-          .mobileTaskCircleFrame()
-          .padding(MobileTaskCircleFrame.tapOutset)
-          .contentShape(Rectangle())
-          .padding(.top, LorvexDesign.Spacing.xs)
-      }
-      .buttonStyle(.borderless)
-      .padding(-MobileTaskCircleFrame.tapOutset)
-      .disabled(isMutating)
-      .accessibilityLabel(Self.reopenLabel(for: task))
-      MobileTaskRow(task: task, showsLeadingCircle: false, timeZone: productTimeZone)
+      MobileTaskCompletionCircle(task: task, isMutating: isMutating, complete: {}, reopen: reopen, listName: listName)
+      MobileTaskRow(task: task, showsLeadingCircle: false, listName: listName, timeZone: productTimeZone)
         .equatable()
     }
     .accessibilityIdentifier("today.done.row")

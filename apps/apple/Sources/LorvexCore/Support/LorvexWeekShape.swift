@@ -66,6 +66,30 @@ extension WeeklyReviewSnapshot {
   }
 }
 
+/// Compare like with like. A one-off score belongs on its journal entry,
+/// not in a chart with six gaps. Review dates are logical days, not instants.
+struct WeekRatings {
+  let mood: [String: Int]
+  let energy: [String: Int]
+
+  init(week: LorvexWeekShape, journal: [DailyReviewEntry]) {
+    let dates = Set(week.days.map(\.key))
+    func series(_ key: KeyPath<DailyReviewEntry, Int?>) -> [String: Int] {
+      var scores: [String: Int] = [:]
+      for day in journal where dates.contains(day.date) {
+        if let score = day[keyPath: key], (1...5).contains(score) { scores[day.date] = score }
+      }
+      return scores.count > 1 ? scores : [:]
+    }
+    mood = series(\.mood)
+    energy = series(\.energyLevel)
+  }
+
+  func labels(for key: String) -> [String] {
+    [mood[key].map(WeekJournalCopy.mood), energy[key].map(WeekJournalCopy.energy)].compactMap { $0 }
+  }
+}
+
 /// Seven date buttons for the journal, with the completion distribution
 /// when available. Entry markers are independent of task activity.
 public struct LorvexWeekShapeStrip: View {
@@ -85,6 +109,7 @@ public struct LorvexWeekShapeStrip: View {
   private let words: Words
   private let today: String?
   private let journalDates: Set<String>
+  private let ratings: WeekRatings
   private let daysLabel: String
   private let reserveBars: Bool
   private let openDay: ((String) -> Void)?
@@ -95,15 +120,21 @@ public struct LorvexWeekShapeStrip: View {
 
   @ScaledMetric(relativeTo: .footnote) private var barHeight: CGFloat = 28
   @ScaledMetric(relativeTo: .footnote) private var barWidth: CGFloat = 12
-  @ScaledMetric(relativeTo: .footnote) private var maxStripWidth: CGFloat = 540
+  #if os(macOS)
+    @ScaledMetric(relativeTo: .footnote) private var maxStripWidth: CGFloat = 540
+  #else
+    /// As wide as the journal's cards under it.
+    private let maxStripWidth = CGFloat.infinity
+  #endif
 
   public init(
-    shape: LorvexWeekShape, words: Words, today: String? = nil, journalDates: Set<String> = [],
+    shape: LorvexWeekShape, words: Words, today: String? = nil, journal: [DailyReviewEntry] = [],
     daysLabel: String? = nil, reserveBars: Bool = false, openDay: ((String) -> Void)? = nil
   ) {
     self.reserveBars = reserveBars
     self.today = today
-    self.journalDates = journalDates
+    self.journalDates = Set(journal.map(\.date))
+    self.ratings = WeekRatings(week: shape, journal: journal)
     self.daysLabel = daysLabel ?? words.label
     self.shape = shape
     self.words = words
@@ -123,7 +154,7 @@ public struct LorvexWeekShapeStrip: View {
   private var legend: some View {
     HStack(spacing: LorvexDesign.Spacing.sm) {
       dot
-      Text(entry).font(LorvexDesign.Typography.tertiaryText).foregroundStyle(.secondary)
+      Text(entry).font(LorvexDesign.Typography.tertiaryText).foregroundStyle(LorvexDesign.Palette.taskMetadata)
         .fixedSize(horizontal: false, vertical: true)
     }
     .accessibilityHidden(true)
@@ -189,6 +220,7 @@ public struct LorvexWeekShapeStrip: View {
           let date = lorvexDayLine(logicalDay: day.key, position: .leading)
           let label = shape.peak > 0 ? words.dayCount(date, day.finished) : date
           let hasEntry = journalDates.contains(day.key)
+          let details = ((hasEntry ? [entry] : []) + ratings.labels(for: day.key)).joined(separator: " · ")
           Button {
             openDay(day.key)
           } label: {
@@ -201,9 +233,9 @@ public struct LorvexWeekShapeStrip: View {
           }
           .buttonStyle(LorvexTileButtonStyle())
           .accessibilityLabel(label)
-          .accessibilityValue(hasEntry ? entry : "")
+          .accessibilityValue(details)
           .accessibilityIdentifier("review.week.shape.\(day.key)")
-          .help(hasEntry ? [label, entry].joined(separator: " · ") : label)
+          .help(details.isEmpty ? label : [label, details].joined(separator: " · "))
           #if os(macOS) || os(iOS)
             .onHover { inside in
               if inside { hoveredDay = day.key } else if hoveredDay == day.key { hoveredDay = nil }
@@ -242,11 +274,31 @@ public struct LorvexWeekShapeStrip: View {
           }
           .frame(height: LorvexDesign.Spacing.xs)
         }
+        ForEach(ratings.labels(for: day.key), id: \.self) { label in
+          Text(label)
+            .font(LorvexDesign.Typography.secondaryText)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       .padding(.vertical, LorvexDesign.Spacing.xs)
       .frame(minHeight: 44)
     } else {
       column(day)
+    }
+  }
+
+  @ViewBuilder
+  private func mark(_ kind: LorvexRatingScale.Illustration, _ series: [String: Int], _ key: String) -> some View {
+    if !series.isEmpty {
+      // Missing answers keep the row aligned. A dash above the date already
+      // means zero completed tasks, which is different from a skipped rating.
+      let size: CGFloat = 24
+      if let score = series[key] {
+        LorvexRatingMark(kind: kind, level: score, selected: true, size: size)
+      } else {
+        Color.clear.frame(width: size, height: size)
+      }
     }
   }
 
@@ -260,7 +312,7 @@ public struct LorvexWeekShapeStrip: View {
         VStack(spacing: LorvexDesign.Spacing.xxs) {
           Text(day.finished, format: .number)
             .font(LorvexDesign.Typography.tertiaryText)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(LorvexDesign.Palette.taskMetadata)
             .monospacedDigit()
             .lineLimit(1)
             .opacity(day.finished > 0 ? 1 : 0)
@@ -277,12 +329,12 @@ public struct LorvexWeekShapeStrip: View {
         Text(Self.weekday(day.key, style: .narrow)).fixedSize()
       }
       .font(LorvexDesign.Typography.tertiaryText)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(LorvexDesign.Palette.taskMetadata)
       Text(Self.dayNumber(day.key))
         .font(LorvexDesign.Typography.primaryEmphasis)
         .monospacedDigit()
         .frame(height: dateDiameter)
-        .foregroundStyle(isToday ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        .foregroundStyle(isToday ? LorvexDesign.Palette.textTint(LorvexDesign.Palette.accent) : .primary)
         .background {
           if isToday {
             Circle().fill(LorvexDesign.Palette.accent.opacity(0.14))
@@ -290,7 +342,14 @@ public struct LorvexWeekShapeStrip: View {
           }
         }
       dot.opacity(journalDates.contains(day.key) ? 1 : 0)
+        .padding(.vertical, LorvexDesign.Spacing.xxs)
+      if !ratings.mood.isEmpty || !ratings.energy.isEmpty {
+        VStack(spacing: 0) {
+          mark(.mood, ratings.mood, day.key)
+          mark(.energy, ratings.energy, day.key)
+        }
         .padding(.top, LorvexDesign.Spacing.xxs)
+      }
     }
     .padding(.vertical, LorvexDesign.Spacing.xs)
     .frame(minHeight: 44)
@@ -305,7 +364,10 @@ public struct LorvexWeekShapeStrip: View {
   }
 
   private var accessibilityText: String {
-    let days = shape.days.map { words.dayCount(Self.weekday($0.key, style: .wide), $0.finished) }
+    let days = shape.days.map { day in
+      let count = words.dayCount(Self.weekday(day.key, style: .wide), day.finished)
+      return ([count] + ratings.labels(for: day.key)).joined(separator: " · ")
+    }
     return "\(words.label): \(days.formatted(.list(type: .and, width: .narrow)))"
   }
 

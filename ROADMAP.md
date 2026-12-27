@@ -69,8 +69,9 @@ person living with the app, and then a decision.
   with unusual schedules or a habit that belongs to both routines.
 - The time grid beside Mac Today's task list
   ([build 172](docs/releases/1.0.0-172.md)): whether it replaces trips to
-  Calendar, and whether suggested times should be drawn on it as draft
-  blocks.
+  Calendar. On `next`, compare Current Schedule with Suggested Times on
+  the same clock. Revisit if opening a proposed block makes someone
+  mistake the saved time in the inspector for a change to the draft.
 - Siri working with tasks ([build 173](docs/releases/1.0.0-173.md)), on a
   device where Siri AI is available: whether Siri picks Lorvex for a request
   that names it; whether a day given to Siri should be the planned day, as
@@ -102,7 +103,7 @@ person living with the app, and then a decision.
   open a task, switch a tab or workspace), the hitch rate while scrolling
   long lists and the calendar, and each animation's duration and curve.
   MetricKit on the owner's Mac has one data point already: a 3.3 s launch
-  against 0.7 to 1.2 s on other days (see "Disk writes and launch time"
+  against 0.7 to 1.2 s on other days (see "Slow launches on the owner's Mac"
   below). Then fix the slowest and the most visible first, and keep the
   measurements as a repeatable script.
 
@@ -132,7 +133,9 @@ person living with the app, and then a decision.
   9.1 ms after reducing the Spotlight task read to id, title, and due day
   (median of five calls to `reindexTasksForSpotlight`). The benchmark uses
   an inert Spotlight backend, so this covers the database read and index
-  preparation. The system index still receives the complete searchable set.
+  preparation. Since 2026-12-23 a launch that finds nothing changed writes
+  nothing to the system index. One that finds a change writes the whole set
+  once, and only the changes after that.
 
   The Spotlight content pass on the same fixture (including 1,000 calendar
   events) fell from 268.2 ms to 44.4 ms after the calendar index reused the
@@ -640,10 +643,10 @@ person living with the app, and then a decision.
      rows and detail views with `appEntityIdentifier` so "this task" resolves
      to what is on screen, which needs the iOS interface module to depend on
      the intents module; index tasks as `IndexedEntity` so Siri finds them
-     through Spotlight's semantic search (the Mac indexes tasks for Spotlight
-     already, iOS has no index); and give calendar events the `.calendar`
-     domain's entity with its create, update and delete intents. Limits as of
-     2026-11-22
+     through Spotlight's semantic search (both apps already write tasks,
+     lists and habits to the system's search index as plain items); and give
+     calendar events the `.calendar` domain's entity with its create, update
+     and delete intents. Limits as of 2026-11-22
      ([Apple's requirements](https://support.apple.com/en-us/127893)): Siri
      AI is in beta, supports six languages without Chinese, and does not
      work for an Apple Account in mainland China or on iPhone and iPad in
@@ -695,16 +698,28 @@ person living with the app, and then a decision.
   an assistant takes back its own task update, deferral, or one-off event
   update from the `ai_changelog` snapshots. Undoing a deferral restores its
   previous schedule, defer count and reason. It checks the paused status and
-  shifted reminders against later edits. On Mac, Assistant Task Edits in
-  Settings or on a task handles individual task updates and deferrals.
-  Still open: in-app review of one-off event updates,
-  rows of a batch (each batch row records the batch, not
-  one task's snapshot), repeating events and series edits (their occurrence
-  bookkeeping is not a field restore), and habits and lists. A record whose
-  snapshot exceeds the 4000-byte log cap (long notes) cannot be undone from
-  the log alone.
-- Locale follow-ups: weekday and Siri list joins, a few English strings
-  outside the catalogs, and the week's first day.
+  shifted reminders against later edits. On Mac, the Assistant Activity window
+  handles individual task updates, deferrals and updates of one-off events, and
+  Assistant Task Edits those of one task. A batch update, deferral or move to
+  another list logs each of its tasks (2026-12-23, moves 2026-12-24), so each can
+  be taken back, or all of them. A task
+  it completed or cancelled reopens from its row with its plan, future reminders
+  and dependencies, one or a whole batch (2026-12-24), and tasks it created
+  together can be archived and restored. Updates of lists, habits and memories
+  can be taken back too (2026-12-24). Still open: repeating events and series
+  edits (their occurrence bookkeeping is not a field restore), and bringing back
+  a list or memory an assistant deleted. A record over
+  the 4000-byte log cap leaves out long notes and checklists the change did not
+  touch, and one an undo can use keeps the long text it did change
+  (2026-12-24).
+- Locale follow-ups. Lists of names are joined the way the system does, and the
+  calendar starts its week as the system does. A habit's week starts on Monday
+  everywhere, so that its count is the same on every device.
+  On 2026-12-23 a scan of the sources found no interface text outside the
+  catalogs. The core's own validation sentences are English: those a person
+  can cause from the app have a translated one
+  (`UserFacingError+Reason.swift`); give any other the same when someone
+  meets it.
 - Calendar:
   - Calendar availability uses this device’s cache. MCP timeline and schedule
     results now show which instants were observed. Fetching a date on demand
@@ -718,8 +733,7 @@ person living with the app, and then a decision.
     focused text field in the selection highlight (owner's screenshot,
     2026-11-10). Review the outline in an active Mac window before replacing
     it, including with Full Keyboard Access enabled.
-- Polish: Settings > Diagnostics and the activity log show English changelog
-  summaries; German Memory sheet titles truncated at 375 pt (rechecked
+- Polish: German Memory sheet titles truncated at 375 pt (rechecked
   2026-10-12 at 402 pt: "Neuer Gedächtniseintrag" wraps to two lines in the
   title bar's three-step fit, so only a 375 pt device could still show it;
   none is installed here); the Urdu Today medium widget shows one row; in
@@ -740,8 +754,11 @@ noticed.
   only as screenshots until build 174 added Share to the list. TestFlight's
   crash submissions were read for the first time on 2026-11-22
   (`apps/apple/script/testflight_crashes.py`): five, the newest from
-  2026-10-18 on build 135, and none for a build since. Not read so far:
-  TestFlight's screenshot feedback, and which builds run side by side on one
+  2026-10-18 on build 135, and none for a build since. TestFlight's screenshot
+  feedback was read for the first time on 2026-12-24
+  (`apps/apple/script/testflight_feedback.py`): five, from builds 2, 7 and 15,
+  about swiping between days, the number of habit icons, sync and a crash, all
+  dealt with since. Not read so far: which builds run side by side on one
   person's devices (on 2026-11-22 the owner's Mac ran 171 beside a phone on
   173). First steps: read App Store Connect's crash and feedback records in
   each release cycle, and read the Mac's log at the start of a work session.
@@ -760,28 +777,35 @@ noticed.
   chose different steps, so only the size of the same call compares
   directly: `get_overview` with `shape` `full` went from 17,725 to 9,376
   bytes, `get_upcoming_tasks` for seven days from 10,416 to 5,603, and
-  `get_session_context` from 241 to 154. Run the set again after a change to
-  the tools an assistant reads first. What the runs left open:
+  `get_session_context` from 241 to 154. On 2026-12-22 the seven ran again:
+  68 calls, 191,615 bytes, no failed call, every request carried out. What
+  they reported led to one shape for every task a write returns (an
+  `update_task` result went from 992 to 518 bytes), `keep_free` and
+  `longest_free_minutes` in `propose_daily_schedule`, the days done so far in a
+  habit counted by week or month, the reason why a calendar could not be read,
+  and `list_id` in `update_task`. Three of them ran once more on that build: 24
+  calls, no failed call. One of the three wrote down a passport renewal that was
+  already in the inbox under other words, and nothing told it so; a new task now
+  comes back with the unfinished ones that have nearly the same title. On
+  2026-12-23 four of the requests ran again: 34 calls, 88,121 bytes, no failed
+  call, every request carried out. Three of the four assistants named the size of
+  the calendar rows, which has halved since. Run the set after a change to the
+  tools an assistant reads first.
+  What the runs left open:
   - Status changes use separate lifecycle tools, one call for each kind of
     change.
-  - A write returns every changed task in full: 3,298 bytes for one field
-    changed on four tasks.
-  - Calendar reads. A `get_calendar_timeline` row keeps `time_context` and
-    its recurrence identifiers under a narrow `fields` list (2,999 bytes
-    for six days of titles and times).
-  - Days off. A day off is an all-day calendar event and a line in the
-    routines memory. No read marks a day as one and the defer tools accept
-    it. `get_free_time` lists each day's all-day events beside its openings,
-    so an assistant that asks for them can see one.
-  - `propose_daily_schedule` reads the calendar and the working hours, not
-    the routines kept in memory: it placed a task across the person's
-    lunch and put the preparation for a meeting after the meeting.
-  - Task rows name their list by id, so reading them takes a `get_lists`
-    call (1,761 bytes).
+  - `reopen_task` takes no `planned_date`, so reopening a task for a day takes
+    two calls.
+  - The reasons `defer_task` takes in `structured_reason` have none for an illness.
+  - `propose_daily_schedule` puts a task after the ones it waits on, and since
+    2026-12-23 it keeps a task in the part of the day given in `task_windows`. It
+    does not know by itself that a task prepares for a meeting: the assistant has
+    to say so. It places a task as one block, and a task holds one time, so an
+    assistant that splits a long task cannot save both parts.
   - Server-written text inside the user-data markers: error messages and
     memory keys come back wrapped in `⟦user⟧…⟦/user⟧`.
-  - The tool list is 122 tools; the `tools/list` result is 165,447 bytes of
-    compact JSON (development host, 2026-11-23). Claude Code loads
+  - The tool list is 126 tools; the `tools/list` result is 174,071 bytes of
+    compact JSON (development host, 2026-12-23). Claude Code loads
     it on demand, and a client that loads all of it pays that size in every
     conversation. Whether to offer a smaller default set is open.
 
@@ -789,13 +813,16 @@ noticed.
   Code 2.1.330 run gave its model the serialized `structuredContent` and
   none of the text blocks, and several other clients are reported to forward
   text only, so every result carries its data in both.
-- Connecting an assistant. Setup is a path into the app bundle, typed into a
-  client's configuration. When the helper moved into `LorvexMCPHost.app`, an
-  entry with the earlier path stopped working with no message from either
-  side (seen on the owner's Mac, 2026-11-22). The Claude Code plugin finds
-  the helper itself; other clients do not. To weigh: a bundle a desktop
-  client installs in one step, and a line in Settings saying when an
-  assistant last connected, so a broken entry shows.
+- Connecting an assistant. The Claude Code plugin and the extension Settings
+  hands to the Claude desktop app start a launcher that finds the installed app.
+  Every other client gets a path into the app bundle in its configuration. When
+  the helper moved into `LorvexMCPHost.app`, an entry with the earlier path
+  stopped working with no message from either side (seen on the owner's Mac,
+  2026-11-22). Settings lists the assistants that used the helper and when
+  (`SettingsAssistantSessionsSection`), which shows a broken entry only to
+  someone who looks. Installing the extension in the Claude app has not been
+  tried: the hand-over and the file's content are tested, the install dialog is
+  Claude's.
 - An automated accessibility audit. XCTest's `performAccessibilityAudit`
   runs on seventeen iPhone screens through
   `apps/apple/script/ios_sim_accessibility_audit.sh`; how to read its
@@ -810,40 +837,35 @@ noticed.
   control sizes), other languages, and screens the sample day's routes do
   not reach (batch selection, onboarding, the editors other than the task
   editor).
-- Selective backup recovery for other item types and edited fields.
-  Recover Tasks in Settings already copies individual missing tasks from
-  a device's own backups. On the Mac, assistants can compare every
-  category with `compare_with_daily_backup` and recreate missing items
-  or update changed fields.
-- Disk writes and launch time on a real store. MetricKit on the owner's Mac,
-  whose database is 2.5 MB, reported 28.5 MB written on 2026-11-22 and
-  10.2 MB on 2026-11-14, against 1.2 to 4.1 MB on three other days, and one
-  launch of 3.3 s against 0.7 to 1.2 s. The causes are not established; the
-  rewrite-whole sync caches under "CloudKit traffic and scale" below are the
-  first suspects. First step: attribute the writes on a day of normal use.
-  The day ending 2026-12-09 recorded a launch of 52.9 s while the app used
-  1 s of processor time. That log kept only the mean of MetricKit's launch
-  histogram, in which one launch in a wide bucket and a real slow launch read
-  the same. Later builds record the number of launches and the bounds of the
-  slowest bucket beside it: read those when a slow launch shows again.
-- Hosted CI. `Apple CI` passes on the hosted `xcode-27` runner (first passing
-  run 2026-11-23, 79 min 42 s) and is dispatched by hand on each release
-  commit, because a run that long says little about a push made 80 minutes
-  earlier. A run between 00:00 and 08:00 UTC, when the runner's day is one
-  ahead of the day in America/Los_Angeles that many fixtures set, passed on
-  2026-12-22. One thing is open: 57 of the 80 minutes are the verification
-  gate on three cores from a cold checkout, and caching the SwiftPM build would
-  make an automatic trigger worth having again.
-- The tests on a Mac whose language is not English. A contributor's first
-  full run on a Chinese-language Mac failed in tests that assert English
-  text, and passed once the test runner's language was set to English
-  (`AppleLanguages` and `AppleLocale` in the `swiftpm-testing-helper`,
-  `xctest`, and `com.apple.dt.xctest.tool` preference domains). Not
-  reproduced on the development Mac, which runs in English, so which tests
-  fail is not known. First step: run `script/verify_swift.sh` with those
-  domains set to another language and list the failures, then choose between
-  a script that pins the runner's language and assertions that read their
-  expected text from the catalog.
+- Selective backup recovery for lists and edited fields. Recover Deleted
+  Items in Settings copies missing tasks, habits, events and memories from a
+  device's own backups. A list can be deleted only when it is empty. A task that was edited or emptied by mistake is not
+  found there. On the Mac, assistants can compare every category with
+  `compare_with_daily_backup` and recreate missing items or update changed
+  fields.
+- Slow launches on the owner's Mac. MetricKit reported launches of about 1 s on
+  most days, a few days with a mean above 2 s, and one launch of 52.9 s in which
+  the app used 1 s of processor time. No version is the cause: on 2026-12-23
+  eight releases from 1.0.2 to 1.0.8 each started 24 times on hosted Macs, and
+  the medians after the first launch were between 0.90 and 1.10 s for all of them
+  (`compare` in `mac-release-runtime.yml`). What is left is the Mac itself, which
+  builds several projects at once, or a store larger than a new one. Builds from
+  1.0.8 on record the number of launches and the bounds of the slowest bucket:
+  look again only when they show a slow launch on a quiet Mac.
+- Disk writes on a real store. MetricKit reported 1 to 4 MB on most days and far
+  more on a few.
+  Measured on 2026-12-23 with 500 tasks, one change by an assistant writes 100
+  to 180 KB, opening the store 150 KB, and an idle host nothing, so 29 MB is
+  about 200 changes. The caches of sync append their changes and are
+  not written whole. Nothing to fix here.
+- Hosted CI. `Apple CI` runs on every push to `next` and `main` and answers in
+  about 45 minutes, and with the iPhone interface tests in about 90
+  ([its jobs and their times](apps/apple/docs/execution/CI_RELEASE_TRIGGER_POLICY.md)).
+  The longest is `Gate (tests)`: 21 of its 29 minutes are the build from a clean
+  checkout on three cores. SwiftPM decides by file times what to rebuild and a
+  checkout renews them all, so restoring its build folder from a cache saves
+  nothing by itself. Look for another way only when waiting for the result holds
+  up the work.
 
 ## Sync and data
 
@@ -854,9 +876,10 @@ Each is traced to the code; none is reproduced on devices.
   day is a UTC midnight (`PlannedDayBridge`), and nothing in the type stops a
   caller from passing a local instant instead; about fifty tests and the
   iPhone edit sheet's default day did so until 2026-11-23, and each was
-  wrong only in some time zones. A day type of its own (year, month, day)
-  would make the mistake a compile error. The change touches every surface's
-  model and draft types, so it is a planned refactor, not a fix.
+  wrong only in some time zones. A debug build refuses such a write
+  (`SwiftLorvexCoreService.dayKey`), so the tests find one. A day type of its
+  own (year, month, day) would make the mistake a compile error. The change
+  touches 377 files, so it is a planned refactor, not a fix.
 - Devices on different system versions can hold different canonical timezone
   lists, so a name one device writes may be refused by an older one. Inbound
   sync keeps the strict rule and does not rewrite a peer's value. A device on
@@ -950,7 +973,8 @@ Each is traced to the code; none is reproduced on devices.
 - A set-aside database is not salvaged. When the open path quarantines a
   corrupt file (`LorvexStore.open`, `recoverManagedByQuarantine`), nothing
   readable is copied into the new database and the unsent outbox rows stay
-  in the set-aside file. A local marker lets the next open finish an interrupted
+  in the set-aside file. The notice offers the last daily backup from before
+  (`DatabaseRecoveryOffer`), so what is lost without sync is the time since it. A local marker lets the next open finish an interrupted
   quarantine and record the notice in the fresh database until the user sees
   it. On iPhone and iPad, Settings › Database Recovery can save an archive
   and the matching WAL/SHM files still present on the device. An automatic
@@ -1019,19 +1043,19 @@ Found by read-only audits (2026-11-09) and a read-through of the Watch app
   re-plan (N6). The combined snooze budget and the authorization preflight in
   `apps/apple/docs/reference/apple-official/APPLE_NOTIFICATION_REMINDER_AUDIT.md`
   remain open (N8, N10).
-- What Lorvex wrote into Apple Calendar is updated only by Mac actions
-  (`AppStoreCalendarWriteBack`): an event deleted or moved on the iPhone or
-  by the assistant keeps its old copy in Apple Calendar, which Lorvex itself
-  hides. The Mac looks near the previous event day before its general search,
-  updating or removing old mirrors in place. Scoped edits and deletes also
-  carry the original dates of the detached copies they invalidate. Timed
-  mirrors keep the event's stored time zone, and a missing occurrence cannot
-  select a neighboring day's event. If a mirror was moved in Apple Calendar
-  to a time outside all search windows, the Mac can still miss it.
-- The Watch complications show Today as unavailable from midnight until the
-  phone app publishes a snapshot for the new day (the Watch app asks the
-  phone for one when opened): the iPhone widgets rebuild their own file when
-  they reload, but that write never reaches the Watch.
+- The copies in Apple Calendar follow every change while the Mac app runs
+  ([the rules](docs/design/CALENDAR_BEHAVIOR.md#copies-in-apple-calendar)), but
+  not while it is closed: a change by the assistant reaches them at the next
+  launch. An event added on the iPhone gets no copy. The Mac looks for a copy
+  near the event's previous day and then across the coming years; if a copy was
+  moved in Apple Calendar to a time outside those windows, the Mac can still
+  miss it. The passes are tested against stand-ins for EventKit. How a real
+  calendar account carries a copy between two Macs within the 45-second turns
+  has not been checked.
+- The Watch turns to the new day at midnight from the copy iPhone sent the day
+  before. What changed on another device overnight reaches it with the next copy.
+  After two midnights without one it shows Today as unavailable, as it does after
+  the first when a very long list left no room for the next day.
 - A widget's Complete or check-in runs in the widget extension. It re-plans
   the reminders itself (`WidgetReminderReplan` over `ReminderReplan`), a
   repeat's next occurrence included, but the extension cannot read the badge

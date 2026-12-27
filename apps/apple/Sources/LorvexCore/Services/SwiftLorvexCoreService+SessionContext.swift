@@ -29,6 +29,7 @@ extension SwiftLorvexCoreService {
         logicalDay: logicalDay,
         localChangeSequence: Int(try LocalChangeSeq.read(db)),
         tasks: try Self.enrich(db, rows: Array(others)),
+        otherTaskCount: try TaskRepo.Read.openTaskIDs(db, today: logicalDay).count { !onToday.contains($0) },
         todayTasks: try Self.enrich(db, rows: today),
         briefing: try Overview.loadBriefing(db, date: logicalDay))
     }
@@ -55,7 +56,8 @@ extension SwiftLorvexCoreService {
           status: row.core.status,
           listID: row.core.listId,
           priority: row.core.priority.map(Int.init),
-          dueDate: row.scheduling.dueDate?.asString
+          dueDate: row.scheduling.dueDate?.asString,
+          plannedDate: row.scheduling.plannedDate?.asString
         )
       }
       return OverviewCompactSnapshot(

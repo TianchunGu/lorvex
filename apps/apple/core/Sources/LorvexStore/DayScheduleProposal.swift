@@ -66,14 +66,22 @@ public enum DayScheduleProposal {
   public struct Proposal: Sendable, Equatable {
     public var date: LorvexDate
     public var workingHours: WorkingHours
-    /// Working minutes left free by the events, from the suggestion's start.
+    /// Working minutes left free by the events and the hours kept free, from
+    /// the suggestion's start.
     public var totalMinutesAvailable: Int64
+    /// The longest uninterrupted part of ``totalMinutesAvailable``, before any
+    /// task takes its time: a task that needs more has no place on this day.
+    public var longestFreeMinutes: Int64
     /// The placed tasks, in start order.
     public var slots: [Slot]
     /// The events inside the working window, in start order.
     public var events: [Event]
     /// The tasks that did not fit, in the day's order.
     public var unscheduled: [Task]
+    /// For a day after today, the unfinished tasks of the days before it, in
+    /// the order Today will show them. Each is on that day's list too unless it
+    /// is finished or moved first, and none of them is placed here.
+    public var carriedOver: [Task] = []
     /// Optional native preview using the very same tasks, clock and events.
     public var keepingTimes: Layout? = nil
   }
@@ -86,6 +94,9 @@ public enum DayScheduleProposal {
   /// working hours).
   static let breakMinutes: Int64 = 10
 
+  /// The midnight that ends the day.
+  private static let dayEnd: Int64 = 1440
+
   // MARK: - Time helpers
 
   /// Render a typed `TimeOfDay` as the integer minute offset from midnight
@@ -94,22 +105,17 @@ public enum DayScheduleProposal {
     Int64(value.minutesOfDay)
   }
 
-  /// Provenance-free union used only by the task packer, so overlapping
-  /// canonical and provider events are never collapsed into one fabricated
-  /// event.
-  private struct OccupancyRange {
-    var start: Int64
-    var end: Int64
-  }
-
-  private static func mergedOccupancy(_ sortedEvents: [Event]) -> [OccupancyRange] {
-    var merged: [OccupancyRange] = []
-    merged.reserveCapacity(sortedEvents.count)
-    for event in sortedEvents {
-      if let lastIndex = merged.indices.last, event.start <= merged[lastIndex].end {
-        merged[lastIndex].end = max(merged[lastIndex].end, event.end)
+  /// The union of the events and the hours to keep free, in start order. It has
+  /// no provenance and only the task packer reads it, so overlapping canonical
+  /// and provider events are never collapsed into one fabricated event.
+  private static func mergedOccupancy(_ ranges: [Range<Int64>]) -> [Range<Int64>] {
+    var merged: [Range<Int64>] = []
+    merged.reserveCapacity(ranges.count)
+    for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+      if let last = merged.last, range.lowerBound <= last.upperBound {
+        merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
       } else {
-        merged.append(OccupancyRange(start: event.start, end: event.end))
+        merged.append(range)
       }
     }
     return merged
@@ -129,7 +135,8 @@ public enum DayScheduleProposal {
   /// returns it, which carries unfinished work from earlier days. For any other
   /// day they are the open tasks planned for or (with no planned date) due on
   /// that day (``TaskRepo/Read/getTasksOnDay(_:day:)``), so a suggestion for a
-  /// later day is not filled with today's work. `today` is the product's
+  /// later day is not filled with today's work. What that day's Today list
+  /// would hold besides them comes back as ``Proposal/carriedOver``. `today` is the product's
   /// current day as `YYYY-MM-DD`, read in `anchorTimezone` from the clock the
   /// caller takes `notBefore` from. Today's list comes started tasks first,
   /// then canonical order. In that order, each task takes
@@ -138,13 +145,21 @@ public enum DayScheduleProposal {
   /// fit, while a task earlier in the order always chooses first. A task takes
   /// its estimate, else the length of its saved time, else
   /// ``defaultTaskMinutes``, and a short break follows each placed task when it
-  /// fits. A day with no open tasks comes back with no placements and no
+  /// fits. A task that waits on others of the day comes after them: they choose
+  /// their time before it, and when one of them does not fit it does not either.
+  /// A started task leads all the same. A day with no open tasks comes back with no placements and no
   /// unscheduled tasks, still listing its events.
   ///
   /// `workingHoursStart`/`workingHoursEnd` (HH:MM) override the stored
   /// working-hours preference for this suggestion only; each side falls back
   /// to the preference independently. `includeCalendarEvents: false` skips the
   /// day's blocking ranges, suggesting as if the calendar were empty.
+  /// `keepFree` holds times of the day, in minutes since midnight, that take no
+  /// task and do not count as available: the lunch hour, or the way home.
+  /// `taskWindows` gives the part of the day a task belongs in, by its identifier.
+  /// A task that has to end by some time chooses before those that do not, the
+  /// earliest such time first. One that has no room in its part of the day is
+  /// unscheduled. Every task named must be one this suggestion places.
   ///
   /// `notBefore` is the earliest time of day work may be placed, which a
   /// caller suggesting the rest of today sets to the current time. Tasks pack
@@ -164,6 +179,8 @@ public enum DayScheduleProposal {
     workingHoursStart: String? = nil,
     workingHoursEnd: String? = nil,
     includeCalendarEvents: Bool = true,
+    keepFree: [Range<Int64>] = [],
+    taskWindows: [String: Range<Int64>] = [:],
     notBefore: TimeOfDay? = nil,
     compareKeepingTimes: Bool = false
   ) throws -> Proposal {
@@ -189,6 +206,11 @@ public enum DayScheduleProposal {
       day == today
       ? try TaskRepo.Read.getTodayPoolTasks(db, today: day)
       : try TaskRepo.Read.getTasksOnDay(db, day: day)
+    var carriedOver: [TaskRow] = []
+    if day != today {
+      let planned = Set(rows.map(\.core.id))
+      carriedOver = try TaskRepo.Read.getTodayPoolTasks(db, today: day).filter { !planned.contains($0.core.id) }
+    }
     // Only plan work the person holds. Keep an assistant's explicit time
     // in the result, even outside working hours, since saving the full day
     // replaces its times. Never import an earlier day's reservation.
@@ -203,6 +225,14 @@ public enum DayScheduleProposal {
         reservations.append(Slot(task: task, start: time.lowerBound, end: time.upperBound))
       }
     }
+
+    if let stranger = taskWindows.keys.sorted().first(where: { id in !tasks.contains { $0.id == id } }) {
+      throw StoreError.validation(
+        "task_windows names '\(stranger)', which is not a task to place on \(day): it must be open, on that day, "
+          + "and not with the assistant")
+    }
+
+    let waitsOn = try TaskRepo.Read.dependencies(db, among: rows.map(\.core.id))
 
     let blocking =
       includeCalendarEvents
@@ -225,18 +255,18 @@ public enum DayScheduleProposal {
           source: range.source == .canonical ? .canonical : .provider))
     }
     events.sort(by: eventPrecedes)
-    // An event under way occupies only what is left of it.
+    // What is under way occupies only what is left of it.
+    let window = windowStart..<max(windowStart, endMinutes)
     let occupancy = mergedOccupancy(
-      events.map { event in
-        var remaining = event
-        remaining.start = max(event.start, windowStart)
-        return remaining
-      })
-    let totalEventMinutes = occupancy.reduce(Int64(0)) { partial, range in
-      partial + (range.end - range.start)
+      (events.map { $0.start..<$0.end } + keepFree).map { $0.clamped(to: window) }.filter { !$0.isEmpty })
+    let occupiedMinutes = occupancy.reduce(Int64(0)) { $0 + Int64($1.count) }
+
+    func isWithinWindow(_ task: Task, _ start: Int64, _ end: Int64) -> Bool {
+      taskWindows[task.id].map { $0.lowerBound <= start && end <= $0.upperBound } ?? true
     }
 
-    // The saved time the user is working through right now stays put.
+    // The saved time the user is working through right now stays put, unless the task was asked for at
+    // another time.
     var underWay: (task: Task, start: Int64, end: Int64)?
     if let notBefore, hasWindow {
       let now = timeOfDayToMinutes(notBefore)
@@ -249,12 +279,13 @@ public enum DayScheduleProposal {
       {
         let start = max(time.lowerBound, startMinutes)
         let end = min(time.upperBound, endMinutes)
-        if end > windowStart { underWay = (task, start, end) }
+        if end > windowStart, isWithinWindow(task, windowStart, end) { underWay = (task, start, end) }
       }
     }
 
     let free = FreeTime(from: windowStart, until: endMinutes, occupied: occupancy)
-    let flexible = pack(tasks, around: reservations, underWay: underWay, freeTime: free)
+    let flexible = pack(
+      tasks, waitingOn: waitsOn, within: taskWindows, around: reservations, underWay: underWay, freeTime: free)
     var keepingTimes: Layout?
     if compareKeepingTimes {
       // Keep ongoing and upcoming blocks intact, even outside working hours.
@@ -263,7 +294,8 @@ public enum DayScheduleProposal {
       var unplanned: [Task] = []
       for task in tasks {
         if task.plannedDate?.asString == day, let time = task.plannedTime, !time.isEmpty,
-          time.upperBound > (notBefore.map(timeOfDayToMinutes) ?? 0)
+          time.upperBound > (notBefore.map(timeOfDayToMinutes) ?? 0),
+          isWithinWindow(task, max(time.lowerBound, windowStart), time.upperBound)
         {
           fixed.append(Slot(task: task, start: time.lowerBound, end: time.upperBound))
         } else {
@@ -271,7 +303,12 @@ public enum DayScheduleProposal {
         }
       }
       if !unplanned.isEmpty, fixed.count > reservations.count {
-        let preserved = pack(unplanned, around: fixed, underWay: nil, freeTime: free)
+        // What a kept time waits on chooses first, to end before it if it can.
+        let awaited = fixed.reduce(into: Set<String>()) { $0.formUnion(waitsOn[$1.task.id] ?? []) }
+        let ordered = unplanned.filter { awaited.contains($0.id) } + unplanned.filter { !awaited.contains($0.id) }
+        var preserved = pack(
+          ordered, waitingOn: waitsOn, within: taskWindows, around: fixed, underWay: nil, freeTime: free)
+        preserved.unscheduled = unplanned.filter(preserved.unscheduled.contains)
         if preserved != flexible { keepingTimes = preserved }
       }
     }
@@ -279,14 +316,16 @@ public enum DayScheduleProposal {
     return Proposal(
       date: parsedDate,
       workingHours: workingHours,
-      totalMinutesAvailable: endMinutes - windowStart - totalEventMinutes,
+      totalMinutesAvailable: endMinutes - windowStart - occupiedMinutes,
+      longestFreeMinutes: free.longestStretch,
       slots: flexible.slots, events: events, unscheduled: flexible.unscheduled,
+      carriedOver: carriedOver.map(Task.init(row:)).filter { handoffs[$0.id]?.state != .assistant },
       keepingTimes: keepingTimes)
   }
 
   private static func pack(
-    _ tasks: [Task], around reservations: [Slot],
-    underWay: (task: Task, start: Int64, end: Int64)?, freeTime: FreeTime
+    _ tasks: [Task], waitingOn waitsOn: [String: Set<String>], within windows: [String: Range<Int64>],
+    around reservations: [Slot], underWay: (task: Task, start: Int64, end: Int64)?, freeTime: FreeTime
   ) -> Layout {
     var free = freeTime
     for slot in reservations {
@@ -295,23 +334,41 @@ public enum DayScheduleProposal {
     if let underWay {
       free.take(underWay.task, from: underWay.start, until: underWay.end)
     }
-    var unscheduled: [Task] = []
-    unscheduled.reserveCapacity(tasks.count)
+    var ends = Dictionary(free.slots.map { ($0.task.id, $0.end) }, uniquingKeysWith: max)
+    var visited = Set(underWay.map { [$0.task.id] } ?? [])
+    var unscheduled = Set<String>()
 
-    for task in tasks where task.id != underWay?.task.id {
+    func place(_ task: Task) {
+      guard visited.insert(task.id).inserted else { return }
+      let blockers = task.status == StatusName.inProgress ? [] : waitsOn[task.id] ?? []
+      if !blockers.isEmpty {
+        for blocker in tasks where blockers.contains(blocker.id) { place(blocker) }
+      }
       let duration: Int64 = {
         if let estimate = task.estimatedMinutes, estimate > 0 { return estimate }
         if let time = task.plannedTime, !time.isEmpty { return time.upperBound - time.lowerBound }
         return defaultTaskMinutes
       }()
-      if let start = free.earliestStart(holding: duration) {
+      let window = windows[task.id] ?? 0..<dayEnd
+      let floor = max(window.lowerBound, blockers.compactMap { ends[$0] }.max() ?? 0)
+      if blockers.isDisjoint(with: unscheduled),
+        let start = free.earliestStart(holding: duration, from: floor, until: window.upperBound)
+      {
         free.take(task, from: start, until: start + duration)
+        ends[task.id] = start + duration
       } else {
-        unscheduled.append(task)
+        unscheduled.insert(task.id)
       }
     }
+    func latestEnd(_ task: Task) -> Int64 { windows[task.id]?.upperBound ?? dayEnd }
+    let pressing = tasks.enumerated().filter { latestEnd($0.element) < dayEnd }
+      .sorted { (latestEnd($0.element), $0.offset) < (latestEnd($1.element), $1.offset) }
+    pressing.forEach { place($0.element) }
+    tasks.forEach(place)
 
-    return Layout(slots: free.slots.sorted { $0.start < $1.start }, unscheduled: unscheduled)
+    return Layout(
+      slots: free.slots.sorted { $0.start < $1.start },
+      unscheduled: tasks.filter { unscheduled.contains($0.id) })
   }
 
   // MARK: - Free time
@@ -326,20 +383,23 @@ public enum DayScheduleProposal {
 
     /// The window `[start, end)` less `occupied`, which is merged and in start
     /// order.
-    init(from start: Int64, until end: Int64, occupied: [OccupancyRange]) {
+    init(from start: Int64, until end: Int64, occupied: [Range<Int64>]) {
       var ranges: [Range<Int64>] = []
       var cursor = start
-      for range in occupied where range.end > cursor {
-        if range.start > cursor { ranges.append(cursor..<min(range.start, end)) }
-        cursor = range.end
+      for range in occupied where range.upperBound > cursor {
+        if range.lowerBound > cursor { ranges.append(cursor..<min(range.lowerBound, end)) }
+        cursor = range.upperBound
       }
       if cursor < end { ranges.append(cursor..<end) }
       self.ranges = ranges.filter { !$0.isEmpty }
     }
 
-    /// The start of the earliest free range that holds `duration` minutes.
-    func earliestStart(holding duration: Int64) -> Int64? {
-      ranges.first { $0.upperBound - $0.lowerBound >= duration }?.lowerBound
+    var longestStretch: Int64 { ranges.map { $0.upperBound - $0.lowerBound }.max() ?? 0 }
+
+    /// The earliest start, not before `floor`, of `duration` free minutes that end by `ceiling`.
+    func earliestStart(holding duration: Int64, from floor: Int64, until ceiling: Int64) -> Int64? {
+      ranges.lazy.map { (start: max($0.lowerBound, floor), end: min($0.upperBound, ceiling)) }
+        .first { $0.end - $0.start >= duration }?.start
     }
 
     /// Records `task` over `[start, end)` and takes that time out of every free

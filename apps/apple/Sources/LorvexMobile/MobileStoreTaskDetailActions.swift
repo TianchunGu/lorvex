@@ -23,17 +23,30 @@ extension MobileStore {
     }
   }
 
+  func updateChecklistItem(_ item: TaskChecklistItem, text: String) async -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return false }
+    await waitUntilTaskMutationsSettle()
+    return await mutateTaskReturningTask(id: item.taskID) {
+      try await core.updateTaskChecklistItem(itemID: item.id, text: trimmed)
+    }
+  }
+
   public func removeChecklistItem(_ item: TaskChecklistItem) async -> Bool {
     await mutateTaskReturningTask(id: item.taskID) {
       try await core.removeTaskChecklistItem(itemID: item.id)
     }
   }
 
-  public func addReminder(taskID: LorvexTask.ID, date: Date) async -> Bool {
+  /// The controls that add a reminder say themselves why it was refused, so this throws a
+  /// ``MobileReminderRefusal`` and raises no alert.
+  public func addReminder(taskID: LorvexTask.ID, date: Date) async throws {
     let reminderAt = LorvexDateFormatters.iso8601.string(from: date)
-    return await mutateTaskReturningTask(id: taskID) {
+    var failure: (any Error)?
+    let isAdded = await mutateTaskReturningTask(id: taskID, onFailure: { failure = $0 }) {
       try await core.addTaskReminder(taskID: taskID, reminderAt: reminderAt)
     }
+    if !isAdded { throw MobileReminderRefusal(reason: failure.map(userFacingMessage(for:))) }
   }
 
   public func removeReminder(taskID: LorvexTask.ID, reminder: TaskReminder) async -> Bool {
@@ -51,6 +64,20 @@ extension MobileStore {
   /// An edit draft of `task` whose missing dates start on Lorvex's today.
   public func taskEditDraft(for task: LorvexTask) -> MobileTaskEditDraft {
     MobileTaskEditDraft(task: task, defaultDay: logicalTodayPickerDate)
+  }
+
+  /// Saves words typed on the task's own page. The keyboard can leave while a
+  /// completion or another field of the task is still being saved, so this
+  /// waits its turn and starts from the task as it is then. Words the task
+  /// cannot hold are the core's to refuse, which tells the person why.
+  func saveTaskWriting(
+    _ task: LorvexTask, _ change: (inout MobileTaskEditDraft) -> Void
+  ) async -> Bool {
+    await waitUntilTaskMutationsSettle()
+    var draft = taskEditDraft(for: resolveTask(task.id) ?? task)
+    change(&draft)
+    let update = draft.coreUpdateDraft
+    return await mutateTaskReturningTask(id: task.id) { try await core.updateTask(update) }
   }
 
   public func saveTaskEditDraft(_ draft: MobileTaskEditDraft) async -> Bool {

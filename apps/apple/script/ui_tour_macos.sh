@@ -44,12 +44,19 @@
 # Tasks, Calendar, Review and Memory. Choose a word absent from the seed.
 # -uiPreviewBehindDesktop keeps the tour behind the desktop during capture.
 # -uiPreviewScreenWidth 900 simulates the width policy of a portrait Mac.
+# -uiPreviewSetupOnly captures the two first-launch pages.
 # -uiPreviewTasksOnly limits the tour to task lists and inspectors.
 # -uiPreviewReviewsOnly captures the week, a linked entry, and today.
 # -uiPreviewHabitsOnly limits a run to Habits and its inspectors. With stress
 # data it also captures habits-history at the bottom of the habit board.
 # -uiPreviewMemoryOnly shows Memory, a deep search match and an open editor.
 # -uiPreviewCalendarOnly limits a run to Calendar and its detail stops.
+# -uiPreviewPaletteOnly limits a run to the places a line is typed: Quick
+# Capture (also on many details, a long title, and with the title kept), the
+# menu bar field, Today's quick-add, and the command palette, with four stops
+# of its own (palette-launcher, palette-sentence, palette-none, palette-long)
+# and then as the real sheet while its text changes (palette-sheet-0 to -4).
+# The log names the sheet's frame at each of those stops; it has to stay put.
 # LORVEX_TOUR_LAST_STOP=<stop> ends the tour once that stop is captured, for a
 # quick look at the first few stops while working on one surface: the tour
 # opens on today, today-suggestion and today-event.
@@ -57,7 +64,9 @@
 # Output: <outdir>/<workspace>-<appearance>.png for today, today-suggestion
 # (Today with suggested times waiting above its task list), today-event (a
 # timed event from Today's schedule open in the inspector), tasks,
-# tasks-inspector, tasks-inspector-waiting (a task that waits on an unfinished
+# today-selection and tasks-selection (multi-select),
+# tasks-inspector, tasks-inspector-completed (the task finished last),
+# tasks-inspector-waiting (a task that waits on an unfinished
 # one, so its Start is unavailable), tasks-inspector-assistant (a task the
 # assistant handed back, with its reply), tasks-list (Tasks scoped to the first list
 # that is not the Inbox), tasks-search (Tasks searched for a word the notes
@@ -79,7 +88,9 @@
 # its recognized details shown under the field), quick-capture (the Quick
 # Capture window with a capture line typed) and quick-capture-done (the same
 # window once the line is written, naming the list it landed in), list-window (a detached
-# list window, on the list tasks-list scopes to), palette-jump and
+# list window, on the list tasks-list scopes to), assistant-activity (the
+# window that lists what assistants did; -event and -batch have such an entry
+# opened), palette-jump and
 # palette-search, palette-notes and palette-habits (the command palette on a
 # list's name, on a word that names no destination, on a word only the notes
 # hold, and on a word that tasks, a habit and events share),
@@ -94,10 +105,9 @@
 # (that habit's field popovers), sheet-createList, sheet-editList, and
 # sheet-createHabit (the list and habit create sheets and the list edit
 # sheet), sheet-createEvent and sheet-editEvent (the calendar event forms),
-# and setup-welcome, setup-cloudSync,
-# setup-permissions, setup-permissions-answered (Calendar allowed and
-# Notifications denied, the page's tallest state), and setup-done (the
-# first-run wizard's pages); plus tour-<appearance>.log.
+# and setup-welcome and setup-cloudSync (the first-run sheet's pages); plus
+# tour-<appearance>.log. `-uiPreviewCalendarOffer` shows the Calendar page's
+# offer to bring in the system calendar.
 set -u
 APPEARANCE="${1:-light}"
 OUT="${2:?usage: ui_tour_macos.sh <light|dark> <outdir>}"

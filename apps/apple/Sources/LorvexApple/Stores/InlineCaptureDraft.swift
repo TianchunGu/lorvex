@@ -10,7 +10,7 @@ final class InlineCaptureDraft {
     let id = UUID()
     let text: String
     let keepOriginal: Bool
-    let corrections: LorvexCaptureCorrections
+    let corrections: MacCaptureChoices
   }
 
   struct Receipt {
@@ -18,10 +18,16 @@ final class InlineCaptureDraft {
     let listName: String?
   }
 
-  var corrections = LorvexCaptureCorrections()
+  let destination: InlineCaptureDestination
+
+  init(destination: InlineCaptureDestination = .inbox) {
+    self.destination = destination
+  }
+
+  var corrections = MacCaptureChoices()
   var title = "" {
     didSet {
-      if title.isEmpty {
+      if title.trimmedNilIfEmpty == nil {
         keepsOriginalTitle = false
         corrections = .init()
       }
@@ -30,6 +36,7 @@ final class InlineCaptureDraft {
   }
   private(set) var receipt: Receipt?
   @ObservationIgnored private var receiptID: UUID?
+  @ObservationIgnored var receiptLifetime: Duration? = .seconds(7)
 
   /// Each draft has one confirmation slot. Editing or submitting again
   /// retires an earlier write even while it is still waiting on the database.
@@ -44,8 +51,9 @@ final class InlineCaptureDraft {
     guard id == receiptID, title.isEmpty else { return }
     receipt = Receipt(task: task, listName: listName)
     // Expire even when the user has navigated away from this list.
+    guard let receiptLifetime else { return }
     Task { [weak self] in
-      try? await Task.sleep(for: .seconds(7))
+      try? await Task.sleep(for: receiptLifetime)
       self?.expireReceipt(id)
     }
   }

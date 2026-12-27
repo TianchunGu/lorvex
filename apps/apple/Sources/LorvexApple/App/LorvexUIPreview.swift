@@ -128,6 +128,18 @@
           emit("LORVEX_UI_PREVIEW_TOUR_DONE")
           exit(0)
         }
+        if CommandLine.arguments.contains("-uiPreviewSetupOnly") {
+          await emitSetupStops(store: store, settings: settings, beside: window)
+          emit("LORVEX_UI_PREVIEW_TOUR_DONE")
+          exit(0)
+        }
+        if CommandLine.arguments.contains("-uiPreviewPaletteOnly") {
+          await emitCaptureStops(store: store, beside: window)
+          await emitPaletteStops(store: store, beside: window)
+          await emitPaletteSheetStops(store: store, window: window)
+          emit("LORVEX_UI_PREVIEW_TOUR_DONE")
+          exit(0)
+        }
         let assistantOnly = CommandLine.arguments.contains("-uiPreviewAssistantOnly")
         for selection in SidebarSelection.allCases where !assistantOnly && includesWorkspace(selection) {
           if selection == .reviews { store.mainReviewMode = .weekly }
@@ -211,7 +223,7 @@
           (.today, "menubar-capture", Self.tourCaptureLine(in: store)),
         ] {
           previewDefaults.set(scope.rawValue, forKey: "menubar.scope")
-          let panel = makeMenuBarPanelWindow(store: store, typed: typed, beside: window)
+          let panel = await makeMenuBarPanelWindow(store: store, typed: typed, beside: window)
           panel.showForTour()
           try? await Task.sleep(for: .seconds(2.5))
           emit("LORVEX_UI_PREVIEW_WINDOW=\(panel.windowNumber)")
@@ -232,33 +244,29 @@
         // A detached list window, on the same list the tasks-list stop scoped
         // to, announced like the other windows of its own.
         if let list = Self.tourList(in: store) {
-          let listWindow = makeDetachedListWindow(store: store, listID: list.id, beside: window)
+          let listWindow = makeDetachedWindow(
+            DetachedListWindow(store: store, listID: list.id), store: store, width: 720, beside: window)
           listWindow.showForTour()
           try? await Task.sleep(for: .seconds(2.5))
           emit("LORVEX_UI_PREVIEW_WINDOW=\(listWindow.windowNumber)")
           await emitStop("list-window")
           listWindow.orderOut(nil)
         }
-        // The command palette on five typed queries: the start of a list's
-        // name, where the jump leads, a word that begins no destination or
-        // list, where capture leads over the matching tasks, a word only the
-        // notes hold, where the task rows quote them, a word that tasks, a
-        // habit, and events share, and a capture line with details, where the
-        // capture row names the task and its details.
-        let jumpQuery =
-          Self.tourList(in: store)
-          .map { String($0.displayName.prefix(4)) } ?? "Hab"
-        for (stop, query) in [
-          ("palette-jump", jumpQuery), ("palette-search", "offsite"), ("palette-notes", "team"),
-          ("palette-habits", "review"), ("palette-capture", Self.tourCaptureLine(in: store)),
-        ] {
-          let palette = makeCommandPaletteWindow(store: store, query: query, beside: window)
-          palette.showForTour()
+        let openedActivity: [(stop: String, startsOpen: (AssistantActivity) -> Bool)] = [
+          ("assistant-activity", { _ in false }),
+          ("assistant-activity-event", { $0.subject == .event }),
+          ("assistant-activity-batch", { $0.items.count > 1 }),
+        ]
+        for (stop, startsOpen) in openedActivity {
+          let activityWindow = makeDetachedWindow(
+            AssistantActivityView(store: store, startsOpen: startsOpen), store: store, width: 560, beside: window)
+          activityWindow.showForTour()
           try? await Task.sleep(for: .seconds(2.5))
-          emit("LORVEX_UI_PREVIEW_WINDOW=\(palette.windowNumber)")
+          emit("LORVEX_UI_PREVIEW_WINDOW=\(activityWindow.windowNumber)")
           await emitStop(stop)
-          palette.orderOut(nil)
+          activityWindow.orderOut(nil)
         }
+        await emitPaletteStops(store: store, beside: window)
         // The task detail's field editors on the seeded task that waits on
         // another, so the Dependencies editor shows what a blocker's row says
         // under its title. The route loads the task and its draft even when
@@ -355,28 +363,21 @@
         emit("LORVEX_UI_PREVIEW_WINDOW=\(written.windowNumber)")
         await emitStop("quick-capture-done")
         written.orderOut(nil)
-        // The first-run wizard in a window of its own, a stop per page.
-        let wizardState = SetupWizardState()
-        let wizard = makeSetupWizardWindow(
-          store: store, settings: settings, state: wizardState, beside: window)
+        await emitSetupStops(store: store, settings: settings, beside: window)
+        emit("LORVEX_UI_PREVIEW_TOUR_DONE")
+      }
+    }
+
+    @MainActor
+    private static func emitSetupStops(store: AppStore, settings: AppSettingsStore, beside window: NSWindow) async {
+      // The first-run sheet in a window of its own, a stop per page.
+      for step in SetupWizardStep.allCases {
+        let wizard = makeSetupWizardWindow(store: store, settings: settings, step: step, beside: window)
         wizard.showForTour()
         try? await Task.sleep(for: .seconds(2))
         emit("LORVEX_UI_PREVIEW_WINDOW=\(wizard.windowNumber)")
-        for step in SetupWizardStep.allCases {
-          wizardState.currentStep = step
-          try? await Task.sleep(for: .seconds(1.5))
-          await emitStop("setup-\(step)")
-          if step == .permissions {
-            // Answered one each way, the page's tallest state: the denied
-            // row stacks Open Settings under its answer.
-            wizardState.calendarPermissionState = .granted
-            wizardState.notificationsPermissionState = .denied
-            try? await Task.sleep(for: .seconds(1))
-            await emitStop("setup-permissions-answered")
-          }
-        }
+        await emitStop("setup-\(step)")
         wizard.orderOut(nil)
-        emit("LORVEX_UI_PREVIEW_TOUR_DONE")
       }
     }
 
@@ -439,11 +440,15 @@
     /// the panel's preferred size drive the window recursed through Auto
     /// Layout until the stack overflowed.
     @MainActor
-    private static func makeMenuBarPanelWindow(
+    static func makeMenuBarPanelWindow(
       store: AppStore, typed: String = "", beside main: NSWindow
-    ) -> NSWindow {
+    ) async -> NSWindow {
+      // The tour fixes the panel height at its first measurement.
+      let schedule = await MenuBarSchedule.read(.init(store), store: store)
+      let capture = QuickCaptureModel(store: store, surface: .menuBar)
+      capture.text = typed
       let hostingView = NSHostingView(
-        rootView: MenuBarStatusView(store: store, initialQuickAdd: typed)
+        rootView: MenuBarStatusView(capture: capture, initialSchedule: schedule)
           .defaultAppStorage(previewDefaults).lorvexClockLocale()
           .lorvexProductTimeZone(from: store))
       // Measure before disabling constraints. Reversing these steps reports
@@ -473,7 +478,7 @@
     /// content sits on a neutral backdrop. The hosting view gets no sizing
     /// options for the reason the menu bar panel's does not.
     @MainActor
-    private static func makeQuickCaptureWindow(
+    static func makeQuickCaptureWindow(
       model: QuickCaptureModel, store: AppStore, beside main: NSWindow
     ) -> NSWindow {
       let hostingView = NSHostingView(
@@ -481,8 +486,9 @@
           .background(Color(nsColor: .windowBackgroundColor))
           .defaultAppStorage(previewDefaults).lorvexClockLocale()
           .lorvexProductTimeZone(from: store))
-      hostingView.sizingOptions = []
+      // Measured before the options are cleared, as the menu bar panel is.
       let size = hostingView.fittingSize
+      hostingView.sizingOptions = []
       let screen = main.screen?.visibleFrame ?? main.frame
       let origin = NSPoint(
         x: screen.midX - size.width / 2,
@@ -529,14 +535,14 @@
       return settingsWindow
     }
 
-    /// A detached list window at a typical size, centered on the main window's
-    /// screen, hosting the view the value-keyed list `WindowGroup` shows. Its
-    /// title and toolbar are bridged from that view, as the scene would.
+    /// A window beside the main one at a typical size, centered on its screen,
+    /// hosting the view its scene shows. Its title and toolbar are bridged from
+    /// that view, as the scene would.
     @MainActor
-    private static func makeDetachedListWindow(
-      store: AppStore, listID: LorvexList.ID, beside main: NSWindow
+    private static func makeDetachedWindow(
+      _ content: some View, store: AppStore, width: CGFloat, beside main: NSWindow
     ) -> NSWindow {
-      let size = NSSize(width: 720, height: 600)
+      let size = NSSize(width: width, height: 600)
       let screen = main.screen?.visibleFrame ?? main.frame
       let origin = NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2)
       let listWindow = NSWindow(
@@ -547,7 +553,7 @@
       listWindow.isReleasedWhenClosed = false
       listWindow.toolbarStyle = .unified
       let hostingView = NSHostingView(
-        rootView: DetachedListWindow(store: store, listID: listID).lorvexClockLocale()
+        rootView: content.lorvexClockLocale()
           .lorvexProductTimeZone(from: store)
           .defaultAppStorage(previewDefaults))
       hostingView.sceneBridgingOptions = [.toolbars, .title]
@@ -555,39 +561,13 @@
       return listWindow
     }
 
-    /// The command palette at its fixed size in a borderless window, centered
-    /// on the main window's screen, opened on `query` as if it had been typed.
-    /// The real palette is a sheet over the main window; the window stands in
-    /// for the sheet's frame.
-    @MainActor
-    private static func makeCommandPaletteWindow(
-      store: AppStore, query: String, beside main: NSWindow
-    ) -> NSWindow {
-      let size = NSSize(width: 560, height: 420)
-      let screen = main.screen?.visibleFrame ?? main.frame
-      let origin = NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2)
-      let palette = NSWindow(
-        contentRect: NSRect(origin: origin, size: size),
-        styleMask: [.borderless],
-        backing: .buffered,
-        defer: false)
-      palette.isReleasedWhenClosed = false
-      palette.hasShadow = true
-      palette.contentView = NSHostingView(
-        rootView: CommandPaletteView(store: store, initialQuery: query).lorvexClockLocale()
-          .lorvexProductTimeZone(from: store)
-          .defaultAppStorage(previewDefaults))
-      return palette
-    }
-
-    /// The first-run wizard at its sheet's size, in a borderless window
-    /// centered on the main window's screen; the tour turns its pages through
-    /// `state`.
+    /// A page of the first-run sheet at its size, in a borderless window
+    /// centered on the main window's screen.
     @MainActor
     private static func makeSetupWizardWindow(
-      store: AppStore, settings: AppSettingsStore, state: SetupWizardState, beside main: NSWindow
+      store: AppStore, settings: AppSettingsStore, step: SetupWizardStep, beside main: NSWindow
     ) -> NSWindow {
-      let size = NSSize(width: 540, height: 480)
+      let size = NSSize(width: 540, height: step == .welcome ? 340 : 480)
       let screen = main.screen?.visibleFrame ?? main.frame
       let origin = NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2)
       let wizard = NSWindow(
@@ -598,7 +578,7 @@
       wizard.isReleasedWhenClosed = false
       wizard.hasShadow = true
       wizard.contentView = NSHostingView(
-        rootView: SetupWizardSheet(store: store, settings: settings, wizardState: state, onDismiss: {})
+        rootView: SetupWizardSheet(store: store, settings: settings, step: step, onDismiss: {})
           .defaultAppStorage(previewDefaults))
       return wizard
     }
@@ -735,7 +715,7 @@
     /// time, a length, and the tour list as a `#list`, so every kind of
     /// recognized detail has a word under the field.
     @MainActor
-    private static func tourCaptureLine(in store: AppStore) -> String {
+    static func tourCaptureLine(in store: AppStore) -> String {
       let list = tourList(in: store).map { " #" + $0.name.filter { $0.isLetter || $0.isNumber } } ?? ""
       return "Call the caterer tomorrow 3pm 20 min" + list
     }
@@ -760,7 +740,7 @@
       emit("LORVEX_UI_PREVIEW_STOP_UNACKED=\(name)")
     }
 
-    private static func emit(_ line: String) {
+    static func emit(_ line: String) {
       print(line)
       fflush(stdout)
     }

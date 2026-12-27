@@ -8,6 +8,19 @@ import Testing
 
 @Suite("Today work disclosure")
 struct TodayWorkloadTests {
+  @Test("The phone gives the weekday and the calendar date their own localized lines")
+  func dayLines() throws {
+    for (identifier, weekday, date) in [
+      ("en_US", "Tuesday", "September 22"), ("es_ES", "Martes", "22 de septiembre"),
+      ("zh_CN", "星期二", "9月22日"),
+    ] {
+      let lines = try #require(TodayDateLines(logicalDay: "2026-09-22", locale: Locale(identifier: identifier)))
+      #expect(lines.weekday == weekday)
+      #expect(lines.monthDay == date)
+    }
+    #expect(TodayDateLines(logicalDay: "unavailable") == nil)
+  }
+
   @Test("Only the last calendar count is outside the work control on both platforms")
   func separatesCalendar() {
     for work in [120, nil] as [Int?] {
@@ -40,7 +53,7 @@ struct TodayWorkloadTests {
   private func day(_ tasks: [LorvexTask], at minutes: Int) -> LorvexCalmToday {
     LorvexCalmToday.build(
       tasks: tasks, events: [], doneToday: 0, nowMinutes: minutes,
-      logicalDay: "2026-12-20", workingHours: nil)
+      logicalDay: "2026-12-20", workingHours: 540..<1020)
   }
 
   @Test("The breakdown reconciles the exact total across a block boundary")
@@ -66,17 +79,17 @@ struct TodayWorkloadTests {
     let unknown = item("Unscheduled")
     let held = item("With assistant", held: true)
     func estimate(_ tasks: [LorvexTask]) -> TodayWorkloadEstimate {
-      TodayWorkloadEstimate(page: day(tasks, at: 565), missingEstimate: "No Estimate")
+      TodayWorkloadEstimate(page: day(tasks, at: 565), missingEstimate: "No estimate")
     }
     let partial = estimate([booked, unknown, held])
-    #expect(partial.summary == LorvexDurationFormat.hoursAndMinutes(35) + "+")
-    #expect(partial.spoken == [LorvexDurationFormat.hoursAndMinutes(35, style: .spoken), "No Estimate · 1"])
+    #expect(partial.summary == LorvexDurationFormat.minutes(35) + "+")
+    #expect(partial.spoken == [LorvexDurationFormat.minutes(35, style: .spoken), "No estimate · 1"])
     let complete = estimate([booked, held])
-    #expect(complete.summary == LorvexDurationFormat.hoursAndMinutes(35))
+    #expect(complete.summary == LorvexDurationFormat.minutes(35))
     #expect(complete.missing == nil)
     let none = estimate([unknown, held, item("Zero", estimate: 0)])
     #expect(none.summary == nil)
-    #expect(none.missing == "No Estimate · 2")
+    #expect(none.missing == "No estimate · 2")
   }
 
   @MainActor
@@ -96,7 +109,7 @@ struct TodayWorkloadTests {
       var selected = [String]()
       let page = day(tasks, at: 565)
       let view = TodayWorkloadPanel(
-        page: page, nowMinutes: 565, title: "\(tasks.count) tasks left", missingEstimate: "No Estimate",
+        page: page, nowMinutes: 565, title: "\(tasks.count) tasks left", missingEstimate: "No estimate",
         delegated: "With assistant", open: { selected.append($0) }
       ).frame(width: 358).background(Color.white)
       let host = NSHostingView(rootView: view)

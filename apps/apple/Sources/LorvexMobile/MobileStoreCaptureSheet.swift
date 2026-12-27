@@ -11,10 +11,14 @@ struct MobileStoreCaptureSheet: View {
   /// passes it in.
   var showsAsCard = false
 
-  /// Points the form needs as a card at the default text size: the title and a
-  /// two-line preview, the notes box, and the hint under it in a script whose
-  /// lines run tall, such as Telugu.
-  private static let cardHeight: CGFloat = 530
+  // Leave room for the title bar, fields and two lines of guidance.
+  // A second detent lets the keyboard promote even a one-line draft to
+  // full screen. Offer it only once the form has outgrown the short card.
+  private static let shortCard: CGFloat = 340
+  private static let tallCard: CGFloat = 530
+  @ScaledMetric(relativeTo: .body) private var shortFormHeight: CGFloat = MobileStoreCaptureSheet.shortCard - 72
+  @State private var needsTallCard = false
+  @State private var creatingList = false
 
   private func discard() {
     store.closeCaptureEmptyingDraft()
@@ -56,10 +60,19 @@ struct MobileStoreCaptureSheet: View {
           }
         }
       }
+      Divider()
+      Button {
+        creatingList = true
+      } label: {
+        Label(
+          String(localized: "lists.new", defaultValue: "New List", table: "Localizable", bundle: MobileL10n.bundle),
+          systemImage: "folder.badge.plus")
+      }
+      .accessibilityIdentifier("mobileCapture.newList")
     } label: {
       MobileCaptureOption(
         title: current?.displayName ?? inbox,
-        icon: current?.icon, fallback: "tray.fill",
+        icon: current?.icon, fallback: MobileIconTile.fallbackSymbol(for: current),
         tint: current.flatMap { Color(lorvexHex: $0.color) } ?? LorvexDesign.Palette.accent)
     }
     .buttonStyle(.plain)
@@ -71,13 +84,13 @@ struct MobileStoreCaptureSheet: View {
 
   var body: some View {
     let draft = self.draft
-    let lines = draft.wrappedValue.parsedTitles
-    let line =
-      lines.count == 1 && !draft.wrappedValue.keepsOriginalTitle
-      ? lines.first.map(store.captureParse) : nil
+    let plan = draft.wrappedValue.plan
+    let lines = plan.titles
+    let line = store.captureLine(in: plan, keepTitle: draft.wrappedValue.keepsOriginalTitle)
     let today = store.logicalTodayString
     let resolved = line.map { draft.wrappedValue.resolved($0, logicalDay: today) }
     let showDay = line?.recurrence == nil
+    let preview = resolved.map { LorvexCapturePreview(parse: $0, logicalDay: today) } ?? .empty
     let day = Binding<Date?>(
       get: {
         guard let resolved else { return draft.wrappedValue.defaultPlannedDate }
@@ -90,26 +103,36 @@ struct MobileStoreCaptureSheet: View {
       ScrollView {
         MobileCaptureSections(
           draft: draft,
-          isCapturing: store.isCapturing,
-          preview: resolved.map { LorvexCapturePreview(parse: $0, logicalDay: today) } ?? .empty,
-          lines: lines,
+          isCapturing: store.isCapturing || store.closingCaptureDraft != nil,
+          preview: preview,
+          plan: plan,
           previewLine: { store.batchPreview($0, draft: draft.wrappedValue) },
-          showsDayPicker: showDay,
           destinations: {
             LorvexFlowLayout(
               spacing: LorvexDesign.Spacing.s,
               lineSpacing: LorvexDesign.Spacing.xs, fillsWidth: true
             ) {
-              listMenu(line: line, selection: resolved?.listID ?? draft.wrappedValue.defaultListID)
+              listMenu(line: line, selection: store.captureListID(for: draft.wrappedValue, parsed: resolved))
               if showDay {
                 MobileCaptureDayButton(
                   selection: day, logicalDay: today,
                   hasTime: line?.startMinutes != nil, replacesDay: line?.plannedDayOffset != nil)
               }
             }
+            let facts = preview.words.filter { $0.id != "list" && !(showDay && $0.id == "when") }
+            if !facts.isEmpty {
+              MobileCaptureFacts(words: facts)
+            }
           }
         ) {
           await store.submitCaptureDraft()
+        }
+        .onGeometryChange(for: Bool.self) { proxy in
+          showsAsCard && proxy.size.height > shortFormHeight
+        } action: { overflow in
+          // Removing a word or changing a date must not move the cursor
+          // back down the screen while the user is still typing.
+          if overflow { needsTallCard = true }
         }
       }
       .onChange(of: lines) {
@@ -146,6 +169,7 @@ struct MobileStoreCaptureSheet: View {
             }
           }
           .mobileProminentToolbarButtonStyle()
+          .keyboardShortcut(.return, modifiers: .command)
           .disabled(!draft.wrappedValue.canSubmit || store.isCapturing)
           .accessibilityLabel(
             store.isCapturing
@@ -156,11 +180,18 @@ struct MobileStoreCaptureSheet: View {
                 localized: "capture.capture_task.a11y", defaultValue: "Capture task",
                 table: "Localizable", bundle: MobileL10n.bundle)
           )
+          .accessibilityValue(plan.offersChoice ? "\(MobileDestination.tasks.title) (\(lines.count.formatted()))" : "")
           .accessibilityIdentifier("mobileCapture.confirm")
         }
       }
     }
+    .sheet(isPresented: $creatingList) {
+      MobileStoreCreateListSheet(store: store, isPresented: $creatingList, destination: .capture)
+        .mobileSheetErrorAlert()
+    }
     .interactiveDismissDisabled(store.isCapturing || store.captureDraft.requiresDiscardConfirmation)
-    .mobileCompactEditorSheetPresentation(cardHeight: showsAsCard ? Self.cardHeight : nil)
+    .mobileCompactEditorSheetPresentation(
+      cardHeight: showsAsCard ? (needsTallCard ? Self.tallCard : Self.shortCard) : nil,
+      allowsExpansion: !showsAsCard || needsTallCard)
   }
 }

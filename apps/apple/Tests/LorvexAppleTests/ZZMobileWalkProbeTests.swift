@@ -226,7 +226,7 @@ private final class MobileWalk {
       steps.append(
         Step(weight: 2, name: "add-reminder \(brief(task))") { [self] in
           let hours = 2 + Int(rng.next() % 48)
-          _ = await store.addReminder(
+          try? await store.addReminder(
             taskID: task.id, date: Date().addingTimeInterval(Double(hours) * 3600))
         })
     }
@@ -292,7 +292,8 @@ private final class MobileWalk {
           if task.status.isActionable, rng.next() % 2 == 0 {
             _ = try? await core.updateTask(TaskUpdateDraft(id: task.id, priority: .p1))
           } else if task.status.isActionable {
-            _ = try? await core.deferTask(id: task.id, until: Date().addingTimeInterval(4 * 86_400))
+            _ = try? await core.deferTask(
+              id: task.id, until: PlannedDayBridge.storageDate(forLocalInstant: Date().addingTimeInterval(4 * 86_400)))
           } else {
             _ = try? await core.reopenTask(id: task.id)
           }

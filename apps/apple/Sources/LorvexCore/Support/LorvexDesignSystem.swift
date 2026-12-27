@@ -73,6 +73,17 @@ extension LorvexDesign {
       public static let taskMetadata = Color.secondary
     #endif
 
+    /// The words of something beside the point where it stands: a finished
+    /// task's line in a calendar, a day of the month before or after. About
+    /// 4.7:1 on white, where fading a whole line leaves its time under 2:1.
+    #if os(iOS)
+      public static let quietText = Color.primary.opacity(0.57)
+    #elseif os(macOS)
+      public static let quietText = Color.primary.opacity(0.64)
+    #else
+      public static let quietText = Color.secondary
+    #endif
+
     /// The ink of words drawn in a status hue. The system orange and green
     /// measure 2.3:1 and 2.2:1 on white, enough for a symbol and too faint to
     /// read. Mixed toward the label color, every status hue measures at least
@@ -248,14 +259,15 @@ extension LorvexDesign {
 
 extension LorvexDesign.Radius {
   /// Card / grouped-container radius, matching each platform's grouped
-  /// surfaces: 12 on macOS; 26 on iOS and iPadOS, the corner of an
-  /// inset-grouped list section, so a card drawn beside the list's own
-  /// sections has the same corners; 16 on watchOS.
+  /// surfaces: 12 on macOS; the corner of an inset-grouped list section on
+  /// iOS and iPadOS (26, or 10 before iOS 26), so a card drawn beside the
+  /// list's own sections has the same corners; 16 on watchOS.
   public static let card: CGFloat = {
     #if os(macOS)
       return 12
     #elseif os(iOS)
-      return 26
+      if #available(iOS 26, *) { return 26 }
+      return 10
     #else
       return 16
     #endif
