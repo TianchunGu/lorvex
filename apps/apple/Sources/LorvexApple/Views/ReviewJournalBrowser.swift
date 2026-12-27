@@ -47,11 +47,12 @@ struct ReviewJournalBrowser: View {
             Task { await returnToResults() }
           } label: {
             Label(Self.resultsTitle, systemImage: "chevron.backward")
+              .labelStyle(WorkspaceMarkerLabelStyle())
           }
           .buttonStyle(.link)
           .keyboardShortcut("[", modifiers: .command)
           .accessibilityIdentifier("review.search.back")
-          .padding(.leading, ReviewPageLayout.leading)
+          .padding(.leading, WorkspaceTaskColumns.markerLeading)
           .padding(.trailing, ReviewPageLayout.trailing)
           .padding(.vertical, LorvexDesign.Spacing.s)
           Divider()
@@ -78,6 +79,8 @@ struct ReviewJournalBrowser: View {
     LorvexScrollView {
       VStack(alignment: .leading, spacing: 0) {
         Label(Self.resultsTitle, systemImage: "text.magnifyingglass")
+          .labelStyle(WorkspaceMarkerLabelStyle())
+          .padding(.leading, -WorkspaceTaskColumns.markerSpan)
           .font(LorvexDesign.Typography.primaryEmphasis)
           .foregroundStyle(.secondary)
         Text(verbatim: query)
