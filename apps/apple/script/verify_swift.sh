@@ -7,7 +7,7 @@
 # Usage:
 #   script/verify_swift.sh                       build, compile catalogs, run every test
 #   script/verify_swift.sh --changed             the tests that name what differs from
-#                                                `next` (script/changed_suites.py)
+#                                                `main` (script/changed_suites.py)
 #   script/verify_swift.sh --filter MobileHabit  extra arguments go to `swift test`
 #   script/verify_swift.sh --core                also run the core package's own suite
 #
@@ -36,10 +36,10 @@ if [[ "${1:-}" == "--changed" ]]; then
   shift
   CHANGED="$(./script/changed_suites.py)"
   if [[ -z "$CHANGED" ]]; then
-    echo "verify_swift: no test names what differs from next; building only"
+    echo "verify_swift: no test names what differs from origin/main; building only"
     set -- --filter '^$'
   else
-    echo "verify_swift: running $(tr '|' '\n' <<<"$CHANGED" | wc -l | tr -d ' ') suites that name what differs from next"
+    echo "verify_swift: running $(tr '|' '\n' <<<"$CHANGED" | wc -l | tr -d ' ') suites that name what differs from origin/main"
     set -- --filter "$CHANGED" "$@"
   fi
 fi
@@ -50,11 +50,13 @@ swift build -j "$JOBS" --build-tests
 # Bound concurrently running test cases as well as compiler jobs. Thousands
 # of cases competing for the main actor can exhaust a silent push's real deadline.
 # Match verify_all.sh for a full run. Filtered runs still honor the caller's selection.
+options=(--skip-build -j "$JOBS" --experimental-maximum-parallelization-width "$JOBS")
 if (( $# == 0 )); then
-  swift test --skip-build --no-parallel --filter CalendarAllDayInteractionTests
-  set -- --skip CalendarAllDayInteractionTests
+  source "$ROOT_DIR/script/lib_swift_suites.sh"
+  run_full_swift_suites "${options[@]}"
+else
+  swift test "${options[@]}" "$@"
 fi
-swift test --skip-build -j "$JOBS" --experimental-maximum-parallelization-width "$JOBS" "$@"
 if (( RUN_CORE )); then
   (cd core && swift test -j "$JOBS")
 fi
