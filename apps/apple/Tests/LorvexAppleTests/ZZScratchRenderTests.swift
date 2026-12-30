@@ -12,6 +12,65 @@
   @Suite(.enabled(if: ProcessInfo.processInfo.environment["LORVEX_SCRATCH_DIR"] != nil))
   @MainActor
   struct ZZScratchRenderTests {
+    @Test func habitDates() async throws {
+      let key = "2026-12-28"
+      let today = "2026-12-29"
+      let window = try #require(HabitHistoryWindow(today: today))
+      let task = ReviewTaskSummary(id: "task", title: "Confirm the studio booking", status: "open", deferCount: 0)
+      let sheet = ReviewScheduleSheet(task: task, tomorrow: "2026-12-30") { _ in }
+      try await render(sheet.background(Color(nsColor: .windowBackgroundColor)), named: "reschedule")
+      let blocker = ReviewBlocker(day: key, index: 0, text: "Still waiting on a quote for the venue.")
+      let day = try #require(PlannedDayBridge.storageDate(forLogicalDay: key))
+      let followUp = ReviewFollowUpSheet(
+        blocker: blocker, dayLabel: LorvexDateFormatters.string(day, template: "EEEE", timeZone: .gmt),
+        create: { _ in throw CancellationError() }, didCreate: { _ in },
+        logicalToday: today, plannedDate: window.dates.upperBound)
+      try await render(followUp.background(Color(nsColor: .windowBackgroundColor)), named: "followup")
+      for (name, count, target, skipped, calendar) in [
+        ("done", 1, 1, false, false), ("open", 0, 1, false, false), ("month", 1, 1, false, true),
+        ("skipped", 0, 1, true, false), ("counted", 2, 5, false, false), ("count0", 0, 5, false, false),
+      ] {
+        let item = LorvexHabit(
+          id: "demo", name: "Evening walk", icon: "figure.walk", color: nil, cue: nil, frequencyType: "daily",
+          targetCount: target, completionsToday: count, totalCompletions: 0, completionRate30d: 0,
+          archived: false, isSkipped: skipped)
+        let day = try #require(HabitCheckInDay(habit: item, key: key, today: today, count: count, skipped: skipped))
+        let view = HabitHistoryDayView(
+          habit: item, date: .constant(day.date), bounds: window.dates,
+          reading: day, loading: false, retry: {}, change: { _, _ in }, choosingDate: calendar)
+        try await render(
+          view.background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 20)),
+          named: "habit-" + name)
+      }
+    }
+
+    @Test func habitBoardToday() async throws {
+      let core = try makeInMemoryCore()
+      let store = AppStore(core: core)
+      let item = try await core.createHabit(
+        name: "Evening walk", cue: nil, icon: "figure.walk", color: nil, targetCount: 1, cadence: .daily)
+      await store.refresh()
+      let today = store.logicalTodayDateString
+      let board = try #require(HabitBoardLayout(width: 900, habit: item, day: today))
+      // Keep the historical snapshot unchanged while checking in.
+      let stats = try await core.getHabitStats(id: item.id)
+      for state in ["before", "after"] {
+        let habit = try #require(store.habits?.habits.first { $0.id == item.id })
+        let row = HabitMomentumCard(
+          habit: habit, stats: stats, isSelected: false, adjust: { _ in }, reset: {}, toggleSkip: {},
+          select: {}, edit: {}, archive: {}, delete: {}, canMoveUp: false, canMoveDown: false,
+          moveUp: {}, moveDown: {}, historyStore: store, board: board)
+        let view = VStack(alignment: .trailing, spacing: 0) {
+          HabitBoardDates(board: board).padding(.trailing, LorvexDesign.Spacing.m)
+          row
+        }
+        .frame(width: 900)
+        .background(LorvexDesign.Palette.card)
+        try await render(view, named: "board-\(state)")
+        if state == "before" { await store.adjustHabitCompletion(habit, delta: 0) }
+      }
+    }
+
     @Test func habitInspectors() async throws {
       let store = AppStore(core: try await makeSeededInMemoryCore())
       await store.refresh()
